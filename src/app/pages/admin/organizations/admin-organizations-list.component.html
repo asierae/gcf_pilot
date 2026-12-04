@@ -55,13 +55,41 @@
       <table class="ao-table">
         <thead>
           <tr>
-            <th class="col-name">{{ "ADMIN_ORGANIZATIONS.TABLE.NAME" | translate }}</th>
-            <th class="col-acronym">{{ "ADMIN_ORGANIZATIONS.TABLE.ACRONYM" | translate }}</th>
-            <th class="col-country">{{ "ADMIN_ORGANIZATIONS.TABLE.COUNTRY" | translate }}</th>
-            <th class="col-entity-type">{{ "ADMIN_ORGANIZATIONS.TABLE.ENTITY_TYPE" | translate }}</th>
-            <th class="col-risk-score">{{ "ADMIN_ORGANIZATIONS.TABLE.RISK_SCORE" | translate }}</th>
-            <th class="col-accreditation-status">{{ "ADMIN_ORGANIZATIONS.TABLE.ACCREDITATION_STATUS" | translate }}</th>
-            <th class="col-priority">{{ "ADMIN_ORGANIZATIONS.TABLE.PRIORITY" | translate }}</th>
+            <th class="col-name">
+              <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'name'" (click)="sortBy('name')">
+                {{ "ADMIN_ORGANIZATIONS.TABLE.NAME" | translate }} <span class="sort-icon">{{ sortArrow('name') }}</span>
+              </button>
+            </th>
+            <th class="col-acronym">
+              <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'acronym'" (click)="sortBy('acronym')">
+                {{ "ADMIN_ORGANIZATIONS.TABLE.ACRONYM" | translate }} <span class="sort-icon">{{ sortArrow('acronym') }}</span>
+              </button>
+            </th>
+            <th class="col-country">
+              <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'country'" (click)="sortBy('country')">
+                {{ "ADMIN_ORGANIZATIONS.TABLE.COUNTRY" | translate }} <span class="sort-icon">{{ sortArrow('country') }}</span>
+              </button>
+            </th>
+            <th class="col-entity-type">
+              <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'entityType'" (click)="sortBy('entityType')">
+                {{ "ADMIN_ORGANIZATIONS.TABLE.ENTITY_TYPE" | translate }} <span class="sort-icon">{{ sortArrow('entityType') }}</span>
+              </button>
+            </th>
+            <th class="col-risk-score">
+              <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'riskScore'" (click)="sortBy('riskScore')">
+                {{ "ADMIN_ORGANIZATIONS.TABLE.RISK_SCORE" | translate }} <span class="sort-icon">{{ sortArrow('riskScore') }}</span>
+              </button>
+            </th>
+            <th class="col-accreditation-status">
+              <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'accreditationStatus'" (click)="sortBy('accreditationStatus')">
+                {{ "ADMIN_ORGANIZATIONS.TABLE.ACCREDITATION_STATUS" | translate }} <span class="sort-icon">{{ sortArrow('accreditationStatus') }}</span>
+              </button>
+            </th>
+            <th class="col-priority">
+              <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'priority'" (click)="sortBy('priority')">
+                {{ "ADMIN_ORGANIZATIONS.TABLE.PRIORITY" | translate }} <span class="sort-icon">{{ sortArrow('priority') }}</span>
+              </button>
+            </th>
             <th class="col-ai-risk">{{ "ADMIN_ORGANIZATIONS.TABLE.AI_RISK" | translate }}</th>
             <th class="col-actions">{{ "ADMIN_ORGANIZATIONS.TABLE.ACTIONS" | translate }}</th>
           </tr>

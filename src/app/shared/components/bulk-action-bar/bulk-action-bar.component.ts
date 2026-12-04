@@ -28,6 +28,12 @@ export class BulkActionBarComponent {
   /** Readiness submissions can be archived but not deleted. */
   @Input() showDelete = true;
 
+  /**
+   * Hides the built-in archive/delete pair so a page can project its own
+   * actions (e.g. user management's activate/pending/block/delete buttons).
+   */
+  @Input() showArchiveDelete = true;
+
   @Output() toggleArchive = new EventEmitter<void>();
   @Output() remove = new EventEmitter<void>();
   @Output() clear = new EventEmitter<void>();

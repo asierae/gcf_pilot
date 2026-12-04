@@ -120,12 +120,36 @@
                   (change)="toggleSelectAll($any($event.target).checked)"
                 />
               </th>
-              <th>Organization</th>
-              <th>Proposal</th>
-              <th>Country</th>
-              <th>Requested</th>
-              <th>Updated</th>
-              <th>Submitted</th>
+              <th>
+                <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'organization'" (click)="sortBy('organization')">
+                  Organization <span class="sort-icon">{{ sortArrow('organization') }}</span>
+                </button>
+              </th>
+              <th>
+                <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'proposal'" (click)="sortBy('proposal')">
+                  Proposal <span class="sort-icon">{{ sortArrow('proposal') }}</span>
+                </button>
+              </th>
+              <th>
+                <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'country'" (click)="sortBy('country')">
+                  Country <span class="sort-icon">{{ sortArrow('country') }}</span>
+                </button>
+              </th>
+              <th>
+                <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'requested'" (click)="sortBy('requested')">
+                  Requested <span class="sort-icon">{{ sortArrow('requested') }}</span>
+                </button>
+              </th>
+              <th>
+                <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'updated'" (click)="sortBy('updated')">
+                  Updated <span class="sort-icon">{{ sortArrow('updated') }}</span>
+                </button>
+              </th>
+              <th>
+                <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'submitted'" (click)="sortBy('submitted')">
+                  Submitted <span class="sort-icon">{{ sortArrow('submitted') }}</span>
+                </button>
+              </th>
               <th class="col-action">{{ "ACCREDITATION_SUBMISSIONS.COL_ACTIONS" | translate }}</th>
             </tr>
           </thead>

@@ -12,6 +12,14 @@ import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { DatePickerComponent } from '../../../shared/components/date-picker/date-picker.component';
 import { BulkActionBarComponent } from '../../../shared/components/bulk-action-bar/bulk-action-bar.component';
 
+type ReadinessSortColumn =
+  | 'organization'
+  | 'proposal'
+  | 'country'
+  | 'requested'
+  | 'updated'
+  | 'submitted';
+
 @Component({
   selector: 'app-readiness-dashboard',
   standalone: true,
@@ -28,6 +36,8 @@ export class ReadinessDashboardComponent implements OnInit, OnDestroy {
   dateFrom = '';
   dateTo = '';
   selectedIds = new Set<string>();
+  sortColumn: ReadinessSortColumn = 'submitted';
+  sortDir: 'asc' | 'desc' = 'desc';
 
   constructor(
     private readonly api: ApiService,
@@ -139,19 +149,82 @@ export class ReadinessDashboardComponent implements OnInit, OnDestroy {
     const inRange = archived.filter((submission) =>
       this.matchesDateRange(submission.submittedAt),
     );
-    if (!query) return inRange;
-    return inRange.filter((submission) =>
-      [
-        submission.organization?.name,
-        submission.organization?.acronym,
-        submission.organization?.country,
-        submission.proposalTitle,
-        submission.ndaEmail,
-        submission.organizationId,
-      ]
-        .filter(Boolean)
-        .some((value) => String(value).toLowerCase().includes(query)),
-    );
+    const filtered = query
+      ? inRange.filter((submission) =>
+          [
+            submission.organization?.name,
+            submission.organization?.acronym,
+            submission.organization?.country,
+            submission.proposalTitle,
+            submission.ndaEmail,
+            submission.organizationId,
+          ]
+            .filter(Boolean)
+            .some((value) => String(value).toLowerCase().includes(query)),
+        )
+      : inRange;
+    return [...filtered].sort((a, b) => {
+      const primary = this.compareSubmissions(a, b);
+      if (primary !== 0) return primary;
+      return a.organizationId.localeCompare(b.organizationId);
+    });
+  }
+
+  sortBy(column: ReadinessSortColumn): void {
+    if (this.sortColumn === column) {
+      this.sortDir = this.sortDir === 'asc' ? 'desc' : 'asc';
+    } else {
+      this.sortColumn = column;
+      this.sortDir = 'asc';
+    }
+  }
+
+  sortArrow(column: ReadinessSortColumn): string {
+    if (this.sortColumn !== column) return '↕';
+    return this.sortDir === 'asc' ? '↑' : '↓';
+  }
+
+  private compareSubmissions(
+    a: ReadinessSubmissionSummary,
+    b: ReadinessSubmissionSummary,
+  ): number {
+    const direction = this.sortDir === 'asc' ? 1 : -1;
+    switch (this.sortColumn) {
+      case 'organization':
+        return this.compareText(a.organization?.name, b.organization?.name) * direction;
+      case 'proposal':
+        return this.compareText(a.proposalTitle, b.proposalTitle) * direction;
+      case 'country':
+        return this.compareText(a.organization?.country, b.organization?.country) * direction;
+      case 'requested': {
+        const left = a.requestedAmountUSD;
+        const right = b.requestedAmountUSD;
+        if (left === null || left === undefined) {
+          return right === null || right === undefined ? 0 : 1;
+        }
+        if (right === null || right === undefined) return -1;
+        return (left - right) * direction;
+      }
+      case 'updated':
+        return (this.timestamp(a.updatedAt) - this.timestamp(b.updatedAt)) * direction;
+      default:
+        return (this.timestamp(a.submittedAt) - this.timestamp(b.submittedAt)) * direction;
+    }
+  }
+
+  private timestamp(value?: string): number {
+    if (!value) return 0;
+    const time = new Date(value).getTime();
+    return Number.isNaN(time) ? 0 : time;
+  }
+
+  /** Alphabetical comparison that keeps empty values at the end. */
+  private compareText(a: string | null | undefined, b: string | null | undefined): number {
+    const left = (a ?? '').toLowerCase();
+    const right = (b ?? '').toLowerCase();
+    if (!left) return right ? 1 : 0;
+    if (!right) return -1;
+    return left.localeCompare(right);
   }
 
   get hasInvalidDateRange(): boolean {

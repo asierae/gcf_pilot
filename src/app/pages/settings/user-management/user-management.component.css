@@ -36,18 +36,7 @@
 .um-search::placeholder { color: #475569; }
 .um-count { font-size: 0.8rem; color: #64748b; white-space: nowrap; }
 
-/* Bulk actions */
-.bulk-bar {
-  display: flex; align-items: center; justify-content: space-between;
-  gap: 0.75rem; flex-wrap: wrap;
-  margin: -0.5rem 0 1rem; padding: 0.6rem 0.9rem;
-  border: 1px solid rgba(232, 192, 106, 0.28);
-  border-radius: 12px;
-  background: rgba(232, 192, 106, 0.08);
-  animation: slideDown 0.18s ease;
-}
-.bulk-count { font-size: 0.82rem; font-weight: 700; color: #f5dfa8; }
-.bulk-actions { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+/* Bulk actions (projected into the shared sticky bar) */
 .btn-bulk {
   padding: 0.35rem 0.7rem;
   border: 1px solid rgba(255, 255, 255, 0.14);
@@ -63,7 +52,6 @@
 .btn-bulk:hover:not(:disabled) { background: rgba(255, 255, 255, 0.1); color: #f8fafc; }
 .btn-bulk-danger { border-color: rgba(239, 68, 68, 0.3); color: #fca5a5; }
 .btn-bulk-danger:hover:not(:disabled) { background: rgba(239, 68, 68, 0.14); border-color: rgba(239, 68, 68, 0.5); }
-.btn-bulk-clear { border-color: transparent; background: transparent; color: #94a3b8; }
 .btn-bulk:disabled { opacity: 0.5; cursor: default; }
 
 /* Form panel */
@@ -139,6 +127,20 @@
   font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
   color: #475569; white-space: nowrap;
 }
+
+.sort-btn {
+  display: inline-flex; align-items: center; gap: 0.35rem;
+  width: 100%; padding: 0.1rem 0;
+  border: none; background: none; color: inherit;
+  font: inherit; font-size: inherit; font-weight: inherit;
+  letter-spacing: inherit; text-transform: inherit;
+  white-space: nowrap; cursor: pointer;
+  transition: color 0.15s;
+}
+.sort-btn:hover { color: #cbd5e1; }
+.sort-btn.sort-active { color: #f5dfa8; }
+.sort-icon { font-size: 0.65rem; opacity: 0.6; line-height: 1; }
+.sort-btn.sort-active .sort-icon { opacity: 1; }
 .um-table td { padding: 0.8rem 0.7rem; border-top: 1px solid rgba(255,255,255,0.05); vertical-align: middle; }
 .um-table tbody tr:hover { background: rgba(255,255,255,0.025); }
 .um-table tbody tr.row-editing { background: rgba(212,169,78,0.05); }
@@ -169,6 +171,38 @@
 }
 .badge-admin { background: rgba(232,192,106,0.14); color: #f5dfa8; border: 1px solid rgba(232,192,106,0.28); }
 .badge-applicant { background: rgba(212,169,78,0.12); color: #f5dfa8; border: 1px solid rgba(212,169,78,0.25); }
+
+/* Inline role control */
+.role-select {
+  appearance: none;
+  padding: 0.3rem 1.6rem 0.3rem 0.6rem;
+  border-radius: 7px;
+  border: 1px solid rgba(232, 192, 106, 0.28);
+  background-color: rgba(232, 192, 106, 0.12);
+  color: #f5dfa8;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  color-scheme: dark;
+  background-image: linear-gradient(45deg, transparent 50%, #94a3b8 50%),
+    linear-gradient(135deg, #94a3b8 50%, transparent 50%);
+  background-position: calc(100% - 13px) 50%, calc(100% - 8px) 50%;
+  background-size: 5px 5px, 5px 5px;
+  background-repeat: no-repeat;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+.role-select:hover:not(:disabled) { border-color: rgba(232, 192, 106, 0.5); }
+.role-select:focus {
+  outline: none;
+  border-color: rgba(232, 192, 106, 0.6);
+  box-shadow: 0 0 0 3px rgba(232, 192, 106, 0.12);
+}
+.role-select option { background: #0c1729; color: #f8fafc; }
+.role-select.role-admin { border-color: rgba(232, 192, 106, 0.45); background-color: rgba(232, 192, 106, 0.18); }
+.role-select.role-applicant { color: #cbd5e1; border-color: rgba(255, 255, 255, 0.14); background-color: rgba(255, 255, 255, 0.05); }
+.role-select.is-saving { opacity: 0.55; cursor: progress; }
+.role-select:disabled { cursor: default; }
 
 .status-badge {
   display: inline-block; padding: 0.22rem 0.6rem;

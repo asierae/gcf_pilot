@@ -78,6 +78,7 @@ export class LeadsImportComponent implements OnInit, OnDestroy {
   currentPage = 1;
   sortColumn: LeadSortColumn = "priority";
   sortDir: "asc" | "desc" = "asc";
+  editingCommentId: string | null = null;
 
   // Tab state
   activeTab: "import" | "single" = "import";
@@ -459,6 +460,25 @@ export class LeadsImportComponent implements OnInit, OnDestroy {
   onSearchInput(event: Event): void {
     this.searchQuery = (event.target as HTMLInputElement).value;
     this.currentPage = 1;
+  }
+
+  /** Turns the compact comments input into a textarea while it is edited. */
+  startEditComment(lead: LeadRecord): void {
+    if (!lead.id) return;
+    const id = lead.id;
+    this.editingCommentId = id;
+    setTimeout(() => {
+      const el = document.querySelector<HTMLTextAreaElement>(
+        `textarea[data-comment-id="${id}"]`,
+      );
+      if (!el) return;
+      el.focus();
+      el.setSelectionRange(el.value.length, el.value.length);
+    }, 0);
+  }
+
+  finishEditComment(): void {
+    this.editingCommentId = null;
   }
 
   clearSearch(): void {

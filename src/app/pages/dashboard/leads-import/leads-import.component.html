@@ -552,14 +552,25 @@
             </td>
             <td class="col-comments">
               <textarea
+                *ngIf="editingCommentId === lead.id; else commentInput"
                 class="cell-input cell-input-wide cell-textarea"
-                rows="2"
+                rows="3"
+                [attr.data-comment-id]="lead.id"
                 [value]="lead.comments"
                 aria-label="Comments"
+                (blur)="finishEditComment()"
                 (change)="
                   updateSavedField(lead, 'comments', $any($event.target).value)
                 "
               ></textarea>
+              <ng-template #commentInput>
+                <input
+                  class="cell-input cell-input-wide cell-comment-input"
+                  [value]="lead.comments"
+                  aria-label="Comments"
+                  (focus)="startEditComment(lead)"
+                />
+              </ng-template>
             </td>
             <td>
               <select

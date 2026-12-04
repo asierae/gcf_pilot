@@ -244,6 +244,43 @@
   white-space: nowrap;
 }
 
+.sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: 100%;
+  padding: 0.1rem 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.sort-btn:hover {
+  color: #cbd5e1;
+}
+
+.sort-btn.sort-active {
+  color: #f5dfa8;
+}
+
+.sort-icon {
+  font-size: 0.65rem;
+  opacity: 0.6;
+  line-height: 1;
+}
+
+.sort-btn.sort-active .sort-icon {
+  opacity: 1;
+}
+
 .submissions-table td {
   padding: 0.8rem 0.75rem;
   border-bottom: 1px solid rgba(255, 255, 255, 0.045);

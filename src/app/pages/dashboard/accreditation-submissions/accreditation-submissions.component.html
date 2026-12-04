@@ -112,14 +112,24 @@
                 (change)="toggleSelectAll($any($event.target).checked)"
               />
             </th>
-            <th (click)="sortBy('type')">{{ "ACCREDITATION_SUBMISSIONS.COL_TYPE" | translate }}</th>
+            <th (click)="sortBy('type')">
+              {{ "ACCREDITATION_SUBMISSIONS.COL_TYPE" | translate }}
+              <span class="sort-icon">{{ sortArrow("type") }}</span>
+            </th>
             <th (click)="sortBy('organizationName')">
               {{ "ACCREDITATION_SUBMISSIONS.COL_ORGANIZATION" | translate }}
+              <span class="sort-icon">{{ sortArrow("organizationName") }}</span>
             </th>
-            <th (click)="sortBy('country')">{{ "ACCREDITATION_SUBMISSIONS.COL_COUNTRY" | translate }}</th>
+            <th (click)="sortBy('country')">
+              {{ "ACCREDITATION_SUBMISSIONS.COL_COUNTRY" | translate }}
+              <span class="sort-icon">{{ sortArrow("country") }}</span>
+            </th>
             <th>{{ "ACCREDITATION_SUBMISSIONS.COL_STATUS" | translate }}</th>
             <th>{{ "ACCREDITATION_SUBMISSIONS.COL_CONTACT" | translate }}</th>
-            <th (click)="sortBy('submittedAt')">{{ "ACCREDITATION_SUBMISSIONS.COL_SUBMITTED" | translate }}</th>
+            <th (click)="sortBy('submittedAt')">
+              {{ "ACCREDITATION_SUBMISSIONS.COL_SUBMITTED" | translate }}
+              <span class="sort-icon">{{ sortArrow("submittedAt") }}</span>
+            </th>
             <th>{{ "ACCREDITATION_SUBMISSIONS.COL_ACTIONS" | translate }}</th>
           </tr>
         </thead>

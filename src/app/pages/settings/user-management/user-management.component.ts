@@ -5,9 +5,17 @@ import { RouterLink } from '@angular/router';
 import { ApiService, ApiUser } from '../../../services/api.service';
 import { NotificationService } from '../../../services/notification.service';
 import { BreadcrumbService } from '../../../services/breadcrumb.service';
+import { BulkActionBarComponent } from '../../../shared/components/bulk-action-bar/bulk-action-bar.component';
 
 type UserRole = ApiUser['role'];
 type UserStatus = ApiUser['status'];
+type UserSortColumn =
+  | 'username'
+  | 'role'
+  | 'organization'
+  | 'status'
+  | 'access'
+  | 'createdAt';
 
 interface UserFormData {
   username: string;
@@ -23,7 +31,7 @@ interface UserFormData {
 @Component({
   selector: 'app-user-management',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, BulkActionBarComponent],
   templateUrl: './user-management.component.html',
   styleUrl: './user-management.component.css',
 })
@@ -40,8 +48,16 @@ export class UserManagementComponent implements OnInit, OnDestroy {
   invitingId: string | null = null;
   deletingId: string | null = null;
   statusSavingId: string | null = null;
+  roleSavingId: string | null = null;
   bulkBusy = false;
   selectedIds = new Set<string>();
+  sortColumn: UserSortColumn = 'createdAt';
+  sortDir: 'asc' | 'desc' = 'asc';
+
+  readonly roleOptions: { value: UserRole; label: string }[] = [
+    { value: 'applicant', label: 'Applicant' },
+    { value: 'admin', label: 'Admin' },
+  ];
 
   readonly statusOptions: { value: UserStatus; label: string }[] = [
     { value: 'active', label: 'Active' },
@@ -83,12 +99,62 @@ export class UserManagementComponent implements OnInit, OnDestroy {
 
   get filteredUsers(): ApiUser[] {
     const q = this.userSearch.trim().toLowerCase();
-    if (!q) return this.users;
-    return this.users.filter((u) =>
-      [u.username, u.email, u.organizationName, u.organizationId, u.organizationAcronym]
-        .filter(Boolean)
-        .some((value) => String(value).toLowerCase().includes(q)),
-    );
+    const users = q
+      ? this.users.filter((u) =>
+          [u.username, u.email, u.organizationName, u.organizationId, u.organizationAcronym]
+            .filter(Boolean)
+            .some((value) => String(value).toLowerCase().includes(q)),
+        )
+      : this.users;
+    return [...users].sort((a, b) => {
+      const primary = this.compareUsers(a, b);
+      if (primary !== 0) return primary;
+      return a.username.localeCompare(b.username);
+    });
+  }
+
+  sortBy(column: UserSortColumn): void {
+    if (this.sortColumn === column) {
+      this.sortDir = this.sortDir === 'asc' ? 'desc' : 'asc';
+    } else {
+      this.sortColumn = column;
+      this.sortDir = 'asc';
+    }
+  }
+
+  sortArrow(column: UserSortColumn): string {
+    if (this.sortColumn !== column) return '↕';
+    return this.sortDir === 'asc' ? '↑' : '↓';
+  }
+
+  private compareUsers(a: ApiUser, b: ApiUser): number {
+    const direction = this.sortDir === 'asc' ? 1 : -1;
+    if (this.sortColumn === 'createdAt') {
+      return this.compareTimestamps(a.createdAt, b.createdAt) * direction;
+    }
+    if (this.sortColumn === 'access') {
+      return (Number(a.hasPassword) - Number(b.hasPassword)) * direction;
+    }
+    return this.userSortValue(a).localeCompare(this.userSortValue(b)) * direction;
+  }
+
+  private userSortValue(user: ApiUser): string {
+    switch (this.sortColumn) {
+      case 'role':
+        return user.role;
+      case 'organization':
+        return (user.organizationName || user.organizationId || '').toLowerCase();
+      case 'status':
+        return user.status;
+      default:
+        return user.username.toLowerCase();
+    }
+  }
+
+  private compareTimestamps(a?: string, b?: string): number {
+    const left = a ? new Date(a).getTime() : 0;
+    const right = b ? new Date(b).getTime() : 0;
+    return left - right;
   }
 
   /* ── Selection & status ─────────────────────────────────── */
@@ -160,6 +226,32 @@ export class UserManagementComponent implements OnInit, OnDestroy {
       await this.loadUsers();
     } finally {
       this.statusSavingId = null;
+    }
+  }
+
+  async changeRole(user: ApiUser, role: string): Promise<void> {
+    const next = role as UserRole;
+    if (next === user.role || this.roleSavingId) {
+      return;
+    }
+
+    this.roleSavingId = user.id;
+    try {
+      const updated = await this.api.updateUser(user.id, { role: next });
+      user.role = updated?.role ?? next;
+      if (this.editingUser?.id === user.id) this.form.role = user.role;
+      this.notificationService.success(
+        `${user.username} is now ${user.role}.`,
+      );
+    } catch (error) {
+      this.notificationService.error(
+        error instanceof Error
+          ? error.message
+          : 'Could not change the user role.',
+      );
+      await this.loadUsers();
+    } finally {
+      this.roleSavingId = null;
     }
   }
 

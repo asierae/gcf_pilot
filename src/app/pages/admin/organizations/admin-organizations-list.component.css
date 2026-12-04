@@ -44,6 +44,11 @@
   font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
   color: #475569; white-space: nowrap;
 }
+
+.sort-btn{display:inline-flex;align-items:center;gap:.3rem;width:100%;padding:.1rem 0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;white-space:nowrap;cursor:pointer}
+.sort-btn:hover,.sort-btn.sort-active{color:#f5dfa8}
+.sort-icon{opacity:.6;line-height:1}
+.sort-btn.sort-active .sort-icon{opacity:1}
 .ao-table td { padding: 0.8rem 0.45rem; border-top: 1px solid rgba(255,255,255,0.05); vertical-align: middle; }
 .ao-table tbody tr:hover { background: rgba(255,255,255,0.025); }
 

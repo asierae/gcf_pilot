@@ -172,6 +172,17 @@
   white-space: nowrap;
 }
 
+.as-table th:hover {
+  color: #cbd5e1;
+}
+
+.sort-icon {
+  font-size: 0.65rem;
+  opacity: 0.6;
+  line-height: 1;
+  margin-left: 0.15rem;
+}
+
 .as-table td {
   padding: 0.8rem 0.9rem;
   border-top: 1px solid rgba(148, 163, 184, 0.1);

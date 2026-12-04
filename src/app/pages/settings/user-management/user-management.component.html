@@ -23,55 +23,6 @@
     </span>
   </div>
 
-  <!-- Bulk actions -->
-  @if (selectedCount > 0) {
-    <div class="bulk-bar">
-      <span class="bulk-count">{{ selectedCount }} selected</span>
-      <div class="bulk-actions">
-        <button
-          type="button"
-          class="btn-bulk"
-          (click)="bulkSetStatus('active')"
-          [disabled]="bulkBusy"
-        >
-          Activate
-        </button>
-        <button
-          type="button"
-          class="btn-bulk"
-          (click)="bulkSetStatus('pending')"
-          [disabled]="bulkBusy"
-        >
-          Set pending
-        </button>
-        <button
-          type="button"
-          class="btn-bulk btn-bulk-danger"
-          (click)="bulkSetStatus('suspended')"
-          [disabled]="bulkBusy"
-        >
-          Block
-        </button>
-        <button
-          type="button"
-          class="btn-bulk btn-bulk-danger"
-          (click)="bulkDelete()"
-          [disabled]="bulkBusy"
-        >
-          Delete
-        </button>
-        <button
-          type="button"
-          class="btn-bulk btn-bulk-clear"
-          (click)="clearSelection()"
-          [disabled]="bulkBusy"
-        >
-          Clear
-        </button>
-      </div>
-    </div>
-  }
-
   <!-- Create / Edit form -->
   @if (showForm) {
     <div class="user-form-panel">
@@ -179,12 +130,36 @@
                 (change)="toggleSelectAll($any($event.target).checked)"
               />
             </th>
-            <th>User</th>
-            <th>Role</th>
-            <th>Organization</th>
-            <th>Status</th>
-            <th>Access</th>
-            <th>Created</th>
+            <th>
+              <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'username'" (click)="sortBy('username')">
+                User <span class="sort-icon">{{ sortArrow('username') }}</span>
+              </button>
+            </th>
+            <th>
+              <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'role'" (click)="sortBy('role')">
+                Role <span class="sort-icon">{{ sortArrow('role') }}</span>
+              </button>
+            </th>
+            <th>
+              <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'organization'" (click)="sortBy('organization')">
+                Organization <span class="sort-icon">{{ sortArrow('organization') }}</span>
+              </button>
+            </th>
+            <th>
+              <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'status'" (click)="sortBy('status')">
+                Status <span class="sort-icon">{{ sortArrow('status') }}</span>
+              </button>
+            </th>
+            <th>
+              <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'access'" (click)="sortBy('access')">
+                Access <span class="sort-icon">{{ sortArrow('access') }}</span>
+              </button>
+            </th>
+            <th>
+              <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'createdAt'" (click)="sortBy('createdAt')">
+                Created <span class="sort-icon">{{ sortArrow('createdAt') }}</span>
+              </button>
+            </th>
             <th></th>
           </tr>
         </thead>
@@ -213,7 +188,19 @@
                 </div>
               </td>
               <td>
-                <span class="role-badge" [class]="getRoleClass(user.role)">{{ user.role }}</span>
+                <select
+                  class="role-select"
+                  [class]="'role-select role-' + user.role"
+                  [class.is-saving]="roleSavingId === user.id"
+                  [ngModel]="user.role"
+                  (ngModelChange)="changeRole(user, $event)"
+                  [disabled]="roleSavingId === user.id || bulkBusy"
+                  [attr.aria-label]="'Role for ' + user.username"
+                >
+                  @for (option of roleOptions; track option.value) {
+                    <option [value]="option.value">{{ option.label }}</option>
+                  }
+                </select>
               </td>
               <td class="col-org">
                 {{ user.organizationName || user.organizationId || '—' }}
@@ -290,4 +277,24 @@
       </table>
     }
   </div>
+
+  <app-bulk-action-bar
+    [count]="selectedCount"
+    [busy]="bulkBusy"
+    [showArchiveDelete]="false"
+    (clear)="clearSelection()"
+  >
+    <button type="button" class="btn-bulk" (click)="bulkSetStatus('active')" [disabled]="bulkBusy">
+      Activate
+    </button>
+    <button type="button" class="btn-bulk" (click)="bulkSetStatus('pending')" [disabled]="bulkBusy">
+      Set pending
+    </button>
+    <button type="button" class="btn-bulk btn-bulk-danger" (click)="bulkSetStatus('suspended')" [disabled]="bulkBusy">
+      Block
+    </button>
+    <button type="button" class="btn-bulk btn-bulk-danger" (click)="bulkDelete()" [disabled]="bulkBusy">
+      Delete
+    </button>
+  </app-bulk-action-bar>
 </div>

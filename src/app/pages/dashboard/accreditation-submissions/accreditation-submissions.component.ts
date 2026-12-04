@@ -239,6 +239,11 @@ export class AccreditationSubmissionsComponent implements OnInit {
     this.currentPage = 1;
   }
 
+  sortArrow(column: keyof AccreditationSubmissionSummary): string {
+    if (this.sortColumn !== column) return "↕";
+    return this.sortDir === "asc" ? "↑" : "↓";
+  }
+
   previousPage(): void {
     if (this.currentPage > 1) this.currentPage -= 1;
   }

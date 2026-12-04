@@ -15,6 +15,15 @@ import { TranslateService } from "@ngx-translate/core";
 
 interface OrgRow extends OrganizationRecord {}
 
+type OrgSortColumn =
+  | "name"
+  | "acronym"
+  | "country"
+  | "entityType"
+  | "riskScore"
+  | "accreditationStatus"
+  | "priority";
+
 @Component({
   selector: "app-admin-organizations-list",
   standalone: true,
@@ -34,6 +43,8 @@ export class AdminOrganizationsListComponent {
   loading = true;
   loadError = "";
   deletingId: string | null = null;
+  sortColumn: OrgSortColumn = "name";
+  sortDir: "asc" | "desc" = "asc";
 
   // Global risk-analysis skills (side drawer)
   skillsOpen = false;
@@ -258,14 +269,67 @@ export class AdminOrganizationsListComponent {
 
   get filteredOrganizations(): OrgRow[] {
     const q = this.search.trim().toLowerCase();
-    if (!q) return this.organizations;
-    return this.organizations.filter(
-      (org) =>
-        org.name.toLowerCase().includes(q) ||
-        (org.acronym ?? "").toLowerCase().includes(q) ||
-        org.country.toLowerCase().includes(q) ||
-        org.id.toLowerCase().includes(q),
-    );
+    const filtered = !q
+      ? this.organizations
+      : this.organizations.filter(
+          (org) =>
+            org.name.toLowerCase().includes(q) ||
+            (org.acronym ?? "").toLowerCase().includes(q) ||
+            org.country.toLowerCase().includes(q) ||
+            org.id.toLowerCase().includes(q),
+        );
+    return [...filtered].sort((a, b) => {
+      const primary = this.compareOrganizations(a, b);
+      if (primary !== 0) return primary;
+      return a.name.localeCompare(b.name);
+    });
+  }
+
+  sortBy(column: OrgSortColumn): void {
+    if (this.sortColumn === column) {
+      this.sortDir = this.sortDir === "asc" ? "desc" : "asc";
+    } else {
+      this.sortColumn = column;
+      this.sortDir = "asc";
+    }
+  }
+
+  sortArrow(column: OrgSortColumn): string {
+    if (this.sortColumn !== column) return "↕";
+    return this.sortDir === "asc" ? "↑" : "↓";
+  }
+
+  private compareOrganizations(a: OrgRow, b: OrgRow): number {
+    const direction = this.sortDir === "asc" ? 1 : -1;
+    switch (this.sortColumn) {
+      case "acronym":
+        return this.compareText(a.acronym, b.acronym) * direction;
+      case "country":
+        return this.compareText(a.country, b.country) * direction;
+      case "entityType":
+        return this.compareText(a.entityType, b.entityType) * direction;
+      case "riskScore":
+        return ((a.riskScore ?? -1) - (b.riskScore ?? -1)) * direction;
+      case "accreditationStatus":
+        return this.compareText(a.accreditationStatus, b.accreditationStatus) * direction;
+      case "priority": {
+        const rank: Record<string, number> = { critical: 0, high: 1, medium: 2, low: 3 };
+        return (
+          (rank[a.priorityLevel ?? ""] ?? 4) - (rank[b.priorityLevel ?? ""] ?? 4)
+        ) * direction;
+      }
+      default:
+        return this.compareText(a.name, b.name) * direction;
+    }
+  }
+
+  /** Alphabetical comparison that keeps empty values at the end. */
+  private compareText(a: string | null | undefined, b: string | null | undefined): number {
+    const left = (a ?? "").toLowerCase();
+    const right = (b ?? "").toLowerCase();
+    if (!left) return right ? 1 : 0;
+    if (!right) return -1;
+    return left.localeCompare(right);
   }
 
   get countMessage(): string {
