@@ -1,0 +1,18 @@
+@if (count > 0) {
+  <div class="bulk-bar" role="region" [attr.aria-label]="'ARCHIVE.SELECTED_COUNT' | translate: { count: count }">
+    <span class="bulk-count">{{ "ARCHIVE.SELECTED_COUNT" | translate: { count: count } }}</span>
+    <div class="bulk-actions">
+      <button type="button" class="bulk-btn" [disabled]="busy" (click)="toggleArchive.emit()">
+        {{ (archivedView ? "ARCHIVE.RESTORE_SELECTED" : "ARCHIVE.ARCHIVE_SELECTED") | translate: { count: count } }}
+      </button>
+      @if (showDelete) {
+        <button type="button" class="bulk-btn bulk-btn-danger" [disabled]="busy" (click)="remove.emit()">
+          {{ "ARCHIVE.DELETE_SELECTED" | translate: { count: count } }}
+        </button>
+      }
+      <button type="button" class="bulk-btn bulk-btn-ghost" (click)="clear.emit()">
+        {{ "ARCHIVE.CLEAR_SELECTION" | translate }}
+      </button>
+    </div>
+  </div>
+}

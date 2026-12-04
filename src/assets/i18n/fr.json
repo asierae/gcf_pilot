@@ -1246,6 +1246,8 @@
     "EMAIL_CONTACT": "Envoyer un email au contact",
     "ARCHIVE_SELECTED": "Archiver la sélection ({{count}})",
     "RESTORE_SELECTED": "Restaurer la sélection ({{count}})",
+    "SELECTED_COUNT": "{{count}} sélectionné(s)",
+    "CLEAR_SELECTION": "Effacer la sélection",
     "COL_STATUS": "Statut",
     "EDIT": "Modifier la soumission"
   },

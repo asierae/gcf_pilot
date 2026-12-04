@@ -1,6 +1,6 @@
 :host { display: block; color: #e2e8f0; font-family: 'Inter', 'Segoe UI', Roboto, sans-serif; }
 
-.ao-page { max-width: 1240px; margin: 0 auto; padding: 1.5rem; }
+.ao-page { width: 100%; }
 
 .ao-page-header {
   margin-bottom: 1.5rem;
@@ -37,28 +37,28 @@
   border: 1px solid rgba(255,255,255,0.07);
   background: rgba(255,255,255,0.02);
 }
-.ao-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; min-width: 800px; }
+.ao-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
 .ao-table thead { background: rgba(0,0,0,0.2); }
 .ao-table th {
-  padding: 0.75rem 0.7rem; text-align: left; font-size: 0.7rem;
+  padding: 0.75rem 0.45rem; text-align: left; font-size: 0.7rem;
   font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em;
   color: #475569; white-space: nowrap;
 }
-.ao-table td { padding: 0.8rem 0.7rem; border-top: 1px solid rgba(255,255,255,0.05); vertical-align: middle; }
+.ao-table td { padding: 0.8rem 0.45rem; border-top: 1px solid rgba(255,255,255,0.05); vertical-align: middle; }
 .ao-table tbody tr:hover { background: rgba(255,255,255,0.025); }
 
-.col-name { min-width: 180px; }
+.col-name { min-width: 160px; }
 .org-link { display: flex; align-items: center; gap: 0.5rem; color: #38bdf8; text-decoration: none; }
 .org-link:hover { text-decoration: underline; }
 .org-name { font-weight: 600; }
 .org-acronym { color: #94a3b8; font-size: 0.8rem; }
 
-.col-acronym { min-width: 100px; }
-.col-country { min-width: 120px; }
-.col-entity-type { min-width: 140px; }
+.col-acronym { min-width: 60px; }
+.col-country { min-width: 90px; }
+.col-entity-type { min-width: 110px; }
 
 /* Risk score */
-.col-risk-score { min-width: 120px; text-align: center; }
+.col-risk-score { min-width: 90px; text-align: center; }
 .risk-score-badge {
   display: inline-block; padding: 0.25rem 0.6rem;
   border-radius: 6px; font-size: 0.75rem; font-weight: 600;
@@ -70,7 +70,7 @@
 .risk-band-high { background: rgba(239, 68, 68, 0.15); color: #ef4444; border: 1px solid rgba(239, 68, 68, 0.3); }
 
 /* Accreditation status */
-.col-accreditation-status { min-width: 140px; }
+.col-accreditation-status { min-width: 110px; }
 .status-badge {
   display: inline-block; padding: 0.22rem 0.6rem;
   border-radius: 6px; font-size: 0.72rem; font-weight: 700; text-transform: capitalize;
@@ -83,7 +83,7 @@
 .status-badge.status-not-accredited { background: rgba(100, 116, 187, 0.1); color: #64748b; border: 1px solid rgba(100, 116, 187, 0.25); }
 
 /* Priority */
-.col-priority { min-width: 100px; }
+.col-priority { min-width: 80px; }
 .priority-badge {
   display: inline-block; padding: 0.22rem 0.55rem;
   border-radius: 6px; font-size: 0.7rem; font-weight: 600; text-transform: capitalize;
@@ -257,10 +257,10 @@
 }
 
 /* ── AI risk analysis column ── */
-.col-ai-risk { min-width: 165px; }
+.col-ai-risk { min-width: 140px; }
 .btn-analyze-risk {
   display: inline-flex; align-items: center; justify-content: center; gap: 0.4rem;
-  min-width: 8.5rem; padding: 0.4rem 0.7rem;
+  min-width: 7.5rem; padding: 0.4rem 0.7rem;
   border: 1px solid rgba(124, 58, 237, 0.35); border-radius: 8px;
   background: rgba(124, 58, 237, 0.12); color: #c4b5fd;
   font-size: 0.72rem; font-weight: 650; cursor: pointer;
@@ -277,7 +277,5 @@
 @keyframes ao-spin { to { transform: rotate(360deg); } }
 
 @media (max-width: 768px) {
-  .ao-page { padding: 1rem; }
-  .ao-table { min-width: 600px; }
   .ao-skills { padding: 0.9rem; }
 }

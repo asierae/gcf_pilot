@@ -1,0 +1,115 @@
+:host {
+  display: block;
+  position: sticky;
+  bottom: 0;
+  z-index: 30;
+  margin-top: 0.75rem;
+  padding-bottom: calc(0.75rem + env(safe-area-inset-bottom, 0px));
+  pointer-events: none;
+}
+
+.bulk-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.75rem;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 0.65rem 0.9rem;
+  border: 1px solid rgba(232, 192, 106, 0.28);
+  border-radius: 14px;
+  background: #0b1726;
+  box-shadow: 0 18px 42px -20px rgba(0, 0, 0, 0.9);
+  pointer-events: auto;
+  animation: bulk-bar-in 0.16s ease-out;
+}
+
+@keyframes bulk-bar-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.bulk-count {
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #f5dfa8;
+  white-space: nowrap;
+}
+
+.bulk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-left: auto;
+}
+
+.bulk-btn {
+  padding: 0.42rem 0.8rem;
+  border: 1px solid rgba(232, 192, 106, 0.35);
+  border-radius: 8px;
+  background: rgba(232, 192, 106, 0.1);
+  color: #f5dfa8;
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  white-space: nowrap;
+  transition:
+    background 0.15s,
+    border-color 0.15s;
+}
+
+.bulk-btn:hover:not(:disabled) {
+  background: rgba(232, 192, 106, 0.2);
+  border-color: rgba(232, 192, 106, 0.5);
+}
+
+.bulk-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.bulk-btn-danger {
+  border-color: rgba(239, 68, 68, 0.35);
+  background: rgba(239, 68, 68, 0.12);
+  color: #fca5a5;
+}
+
+.bulk-btn-danger:hover:not(:disabled) {
+  background: rgba(239, 68, 68, 0.22);
+  border-color: rgba(239, 68, 68, 0.5);
+  color: #fecaca;
+}
+
+.bulk-btn-ghost {
+  border-color: rgba(255, 255, 255, 0.12);
+  background: transparent;
+  color: #94a3b8;
+}
+
+.bulk-btn-ghost:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.08);
+  color: #e2e8f0;
+}
+
+@media (max-width: 640px) {
+  .bulk-bar {
+    align-items: stretch;
+  }
+
+  .bulk-actions {
+    width: 100%;
+    margin-left: 0;
+  }
+
+  .bulk-btn {
+    flex: 1 1 auto;
+    text-align: center;
+  }
+}

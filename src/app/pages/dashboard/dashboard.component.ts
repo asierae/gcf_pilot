@@ -12,11 +12,12 @@ import { ApiService } from "../../services/api.service";
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { getSubmissionSummary } from "../../shared/data/stage1-display.config";
 import { DatePickerComponent } from "../../shared/components/date-picker/date-picker.component";
+import { BulkActionBarComponent } from "../../shared/components/bulk-action-bar/bulk-action-bar.component";
 
 @Component({
   selector: "app-dashboard",
   standalone: true,
-  imports: [CommonModule, RouterLink, DatePickerComponent, TranslatePipe],
+  imports: [CommonModule, RouterLink, DatePickerComponent, TranslatePipe, BulkActionBarComponent],
   templateUrl: "./dashboard.component.html",
   styleUrl: "./dashboard.component.css",
 })
@@ -251,6 +252,10 @@ export class DashboardComponent implements OnInit {
 
   get archivedCount(): number {
     return this.submissions.filter((submission) => submission.archived).length;
+  }
+
+  clearSelection(): void {
+    this.selectedIds = new Set();
   }
 
   toggleArchivedView(): void {

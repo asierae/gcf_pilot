@@ -1246,6 +1246,8 @@
     "EMAIL_CONTACT": "إرسال بريد إلى جهة الاتصال",
     "ARCHIVE_SELECTED": "أرشفة المحدد ({{count}})",
     "RESTORE_SELECTED": "استعادة المحدد ({{count}})",
+    "SELECTED_COUNT": "تم تحديد {{count}}",
+    "CLEAR_SELECTION": "مسح التحديد",
     "COL_STATUS": "الحالة",
     "EDIT": "تعديل الطلب"
   },

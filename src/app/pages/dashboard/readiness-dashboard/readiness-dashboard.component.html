@@ -20,11 +20,6 @@
           {{ "ARCHIVE.SHOW_ARCHIVED" | translate: { count: archivedCount } }}
         }
       </button>
-      @if (selectedIds.size > 0) {
-        <button type="button" class="btn-retry" (click)="setArchive(!showArchived)">
-          {{ (showArchived ? "ARCHIVE.RESTORE_SELECTED" : "ARCHIVE.ARCHIVE_SELECTED") | translate: { count: selectedIds.size } }}
-        </button>
-      }
     </div>
   </header>
 
@@ -170,6 +165,14 @@
           </tbody>
         </table>
       </div>
+
+      <app-bulk-action-bar
+        [count]="selectedIds.size"
+        [archivedView]="showArchived"
+        [showDelete]="false"
+        (toggleArchive)="setArchive(!showArchived)"
+        (clear)="clearSelection()"
+      />
     }
   }
 </div>

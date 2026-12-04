@@ -10,11 +10,12 @@ import { BreadcrumbService } from '../../../services/breadcrumb.service';
 import { NotificationService } from '../../../services/notification.service';
 import { TranslatePipe } from '@ngx-translate/core';
 import { DatePickerComponent } from '../../../shared/components/date-picker/date-picker.component';
+import { BulkActionBarComponent } from '../../../shared/components/bulk-action-bar/bulk-action-bar.component';
 
 @Component({
   selector: 'app-readiness-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, DatePickerComponent, TranslatePipe],
+  imports: [CommonModule, FormsModule, RouterLink, DatePickerComponent, TranslatePipe, BulkActionBarComponent],
   templateUrl: './readiness-dashboard.component.html',
   styleUrl: './readiness-dashboard.component.css',
 })
@@ -84,6 +85,10 @@ export class ReadinessDashboardComponent implements OnInit, OnDestroy {
       if (checked) this.selectedIds.add(id);
       else this.selectedIds.delete(id);
     }
+  }
+
+  clearSelection(): void {
+    this.selectedIds.clear();
   }
 
   toggleArchivedView(): void {

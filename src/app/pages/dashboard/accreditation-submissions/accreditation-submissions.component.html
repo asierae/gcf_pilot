@@ -85,14 +85,6 @@
           {{ "ARCHIVE.SHOW_ARCHIVED" | translate: { count: archivedCount } }}
         }
       </button>
-      @if (selectedIds.size > 0) {
-        <button type="button" class="as-btn" (click)="setArchive(!showArchived)">
-          {{ (showArchived ? "ARCHIVE.RESTORE_SELECTED" : "ARCHIVE.ARCHIVE_SELECTED") | translate: { count: selectedIds.size } }}
-        </button>
-        <button type="button" class="as-btn as-btn-danger" (click)="deleteSelected()">
-          {{ "ARCHIVE.DELETE_SELECTED" | translate: { count: selectedIds.size } }}
-        </button>
-      }
     </div>
 
     @if (filteredSubmissions.length === 0) {
@@ -223,6 +215,14 @@
         </button>
       </div>
     </footer>
+
+    <app-bulk-action-bar
+      [count]="selectedIds.size"
+      [archivedView]="showArchived"
+      (toggleArchive)="setArchive(!showArchived)"
+      (remove)="deleteSelected()"
+      (clear)="clearSelection()"
+    />
     }
   }
 </div>

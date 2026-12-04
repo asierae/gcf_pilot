@@ -7,13 +7,14 @@ import { NotificationService } from "../../../services/notification.service";
 import { AccreditationSubmissionSummary } from "../../../models/organization.model";
 import { SUBMISSION_STATUSES } from "../../../models/applicant.model";
 import { DatePickerComponent } from "../../../shared/components/date-picker/date-picker.component";
+import { BulkActionBarComponent } from "../../../shared/components/bulk-action-bar/bulk-action-bar.component";
 
 type TypeFilter = "all" | "accreditation" | "prescreening";
 
 @Component({
   selector: "app-accreditation-submissions",
   standalone: true,
-  imports: [CommonModule, RouterLink, DatePickerComponent, TranslatePipe],
+  imports: [CommonModule, RouterLink, DatePickerComponent, TranslatePipe, BulkActionBarComponent],
   templateUrl: "./accreditation-submissions.component.html",
   styleUrl: "./accreditation-submissions.component.css",
 })
@@ -162,6 +163,10 @@ export class AccreditationSubmissionsComponent implements OnInit {
       if (checked) this.selectedIds.add(id);
       else this.selectedIds.delete(id);
     }
+  }
+
+  clearSelection(): void {
+    this.selectedIds.clear();
   }
 
   toggleArchivedView(): void {

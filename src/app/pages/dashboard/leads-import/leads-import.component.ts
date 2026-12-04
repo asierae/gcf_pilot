@@ -21,6 +21,7 @@ import { ApiService } from "../../../services/api.service";
 import { NotificationService } from "../../../services/notification.service";
 import { TranslatePipe } from "@ngx-translate/core";
 import { ConfirmDialogComponent } from "../../../shared/components/confirm-dialog/confirm-dialog.component";
+import { BulkActionBarComponent } from "../../../shared/components/bulk-action-bar/bulk-action-bar.component";
 
 type LeadField = keyof Omit<LeadRecord, "id" | "createdAt" | "updatedAt">;
 
@@ -34,6 +35,7 @@ type LeadField = keyof Omit<LeadRecord, "id" | "createdAt" | "updatedAt">;
     ConfirmDialogComponent,
     CountrySelectComponent,
     TranslatePipe,
+    BulkActionBarComponent,
   ],
   templateUrl: "./leads-import.component.html",
   styleUrls: ["./leads-import.component.css"],
@@ -533,6 +535,10 @@ export class LeadsImportComponent implements OnInit, OnDestroy {
 
   get archivedCount(): number {
     return this.savedLeads.filter((lead) => lead.archived).length;
+  }
+
+  clearSelection(): void {
+    this.selectedIds.clear();
   }
 
   toggleArchivedView(): void {

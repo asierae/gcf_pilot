@@ -21,14 +21,6 @@
           {{ "ARCHIVE.SHOW_ARCHIVED" | translate: { count: archivedCount } }}
         }
       </button>
-      @if (selectedCount > 0) {
-        <button type="button" class="btn-clear-filter" (click)="setArchive(!showArchived)">
-          {{ (showArchived ? "ARCHIVE.RESTORE_SELECTED" : "ARCHIVE.ARCHIVE_SELECTED") | translate: { count: selectedCount } }}
-        </button>
-        <button type="button" class="btn-delete" (click)="deleteSelected()">
-          {{ "ARCHIVE.DELETE_SELECTED" | translate: { count: selectedCount } }}
-        </button>
-      }
     </div>
   </header>
 
@@ -409,6 +401,14 @@
           </div>
         </div>
       </div>
+
+      <app-bulk-action-bar
+        [count]="selectedCount"
+        [archivedView]="showArchived"
+        (toggleArchive)="setArchive(!showArchived)"
+        (remove)="deleteSelected()"
+        (clear)="clearSelection()"
+      />
     }
   }
 </div>

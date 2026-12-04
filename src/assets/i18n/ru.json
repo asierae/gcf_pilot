@@ -1246,6 +1246,8 @@
     "EMAIL_CONTACT": "Отправить письмо контакту",
     "ARCHIVE_SELECTED": "В архив ({{count}})",
     "RESTORE_SELECTED": "Восстановить ({{count}})",
+    "SELECTED_COUNT": "Выбрано: {{count}}",
+    "CLEAR_SELECTION": "Снять выделение",
     "COL_STATUS": "Статус",
     "EDIT": "Редактировать заявку"
   },

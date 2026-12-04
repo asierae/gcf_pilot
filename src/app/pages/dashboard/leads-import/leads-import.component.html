@@ -241,24 +241,6 @@
           {{ "ARCHIVE.SHOW_ARCHIVED" | translate: { count: archivedCount } }}
         }
       </button>
-      <button
-        type="button"
-        class="btn-retry"
-        *ngIf="selectedCount > 0"
-        (click)="setArchive(!showArchived)"
-        [disabled]="loading"
-      >
-        {{ (showArchived ? "ARCHIVE.RESTORE_SELECTED" : "ARCHIVE.ARCHIVE_SELECTED") | translate: { count: selectedCount } }}
-      </button>
-      <button
-        type="button"
-        class="btn-delete"
-        *ngIf="selectedCount > 0"
-        (click)="openDeleteConfirm()"
-        [disabled]="loading"
-      >
-        {{ "ARCHIVE.DELETE_SELECTED" | translate: { count: selectedCount } }}
-      </button>
     </div>
 
     <div class="table-toolbar" *ngIf="!tableLoading && savedLeads.length">
@@ -593,6 +575,15 @@
         </div>
       </div>
     </div>
+
+    <app-bulk-action-bar
+      [count]="selectedCount"
+      [archivedView]="showArchived"
+      [busy]="loading"
+      (toggleArchive)="setArchive(!showArchived)"
+      (remove)="openDeleteConfirm()"
+      (clear)="clearSelection()"
+    />
   </section>
 
   <!-- ── Lead intake drawer ── -->

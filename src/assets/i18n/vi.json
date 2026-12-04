@@ -1246,6 +1246,8 @@
     "EMAIL_CONTACT": "Gửi email cho người liên hệ",
     "ARCHIVE_SELECTED": "Lưu trữ đã chọn ({{count}})",
     "RESTORE_SELECTED": "Khôi phục đã chọn ({{count}})",
+    "SELECTED_COUNT": "Đã chọn {{count}}",
+    "CLEAR_SELECTION": "Bỏ chọn",
     "COL_STATUS": "Trạng thái",
     "EDIT": "Chỉnh sửa hồ sơ"
   },

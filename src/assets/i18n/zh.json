@@ -1246,6 +1246,8 @@
     "EMAIL_CONTACT": "给联系人发送邮件",
     "ARCHIVE_SELECTED": "归档所选 ({{count}})",
     "RESTORE_SELECTED": "恢复所选 ({{count}})",
+    "SELECTED_COUNT": "已选择 {{count}} 项",
+    "CLEAR_SELECTION": "清除选择",
     "COL_STATUS": "状态",
     "EDIT": "编辑提交"
   },
