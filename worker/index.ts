@@ -1789,6 +1789,31 @@ async function listReadiness(env: Env): Promise<Response> {
   return json({ submissions: (results ?? []).map(readinessSummary) });
 }
 
+/** Admin bulk delete of readiness submissions (and their autosaved drafts). */
+async function deleteReadinessSubmissions(
+  request: Request,
+  env: Env,
+): Promise<Response> {
+  const body = await readJson<{ ids?: unknown }>(request);
+  const ids = Array.isArray(body.ids)
+    ? body.ids.filter(
+        (id): id is string => typeof id === 'string' && id.length > 0,
+      )
+    : [];
+  if (!ids.length) return empty();
+
+  const statements = ids.flatMap((id) => [
+    env.DB.prepare(
+      'DELETE FROM readiness_applications WHERE organization_id = ?',
+    ).bind(id),
+    env.DB.prepare('DELETE FROM readiness_drafts WHERE organization_id = ?').bind(
+      id,
+    ),
+  ]);
+  await env.DB.batch(statements);
+  return empty();
+}
+
 /**
  * Admin edit: rewrites the readiness answers without bumping `submitted_at`
  * and without sending another pair of submission emails.
@@ -6275,8 +6300,13 @@ async function handleApi(request: Request, env: Env, path: string): Promise<Resp
   }
 
   if (path === '/api/readiness') {
-    if (method !== 'GET') return methodNotAllowed('GET');
-    return withAdmin(env, request, () => listReadiness(env));
+    if (method === 'GET') {
+      return withAdmin(env, request, () => listReadiness(env));
+    }
+    if (method === 'DELETE') {
+      return withAdmin(env, request, () => deleteReadinessSubmissions(request, env));
+    }
+    return methodNotAllowed('GET, DELETE');
   }
 
   const readinessMatch = /^\/api\/readiness\/([^/]+)$/.exec(path);

@@ -741,6 +741,14 @@ export class ApiService {
     return payload.submissions ?? [];
   }
 
+  async deleteReadinessSubmissions(ids: string[]): Promise<void> {
+    await this.request<void>(
+      "/api/readiness",
+      { method: "DELETE", body: JSON.stringify({ ids }) },
+      true,
+    );
+  }
+
   async updateReadinessAdmin(
     organizationId: string,
     data: Record<string, unknown>,

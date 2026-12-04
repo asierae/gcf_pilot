@@ -34,7 +34,18 @@
 .ao-error-icon { font-size: 1.25rem; }
 
 /* Edit form */
-.ao-edit-form { max-width: 900px; }
+.ao-edit-form { max-width: 1240px; }
+
+/* Basic data on the left, admin-only controls as a sidebar on the right. */
+.ao-details-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+  margin-bottom: 1.5rem;
+}
+.ao-details-grid > .ao-section { margin-bottom: 0; }
+.ao-section-admin .ao-form-grid { grid-template-columns: 1fr; }
 
 .ao-section {
   background: rgba(255,255,255,0.03); border: 1px solid rgba(212,169,78,0.2);
@@ -128,6 +139,10 @@
 .btn-retry:hover { background: rgba(232, 192, 106, 0.2); }
 
 .select-placeholder { color: #475569; }
+
+@media (max-width: 1100px) {
+  .ao-details-grid { grid-template-columns: 1fr; }
+}
 
 @media (max-width: 768px) {
   .ao-page-header { flex-wrap: wrap; }

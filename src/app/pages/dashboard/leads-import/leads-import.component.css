@@ -404,6 +404,44 @@
   white-space: nowrap;
 }
 
+/* Sortable headers mirror the pre-screening submissions table. */
+.sort-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  width: 100%;
+  padding: 0.1rem 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  letter-spacing: inherit;
+  text-transform: inherit;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: color 0.15s;
+}
+
+.sort-btn:hover {
+  color: #cbd5e1;
+}
+
+.sort-btn.sort-active {
+  color: #f5dfa8;
+}
+
+.sort-icon {
+  font-size: 0.65rem;
+  opacity: 0.6;
+  line-height: 1;
+}
+
+.sort-btn.sort-active .sort-icon {
+  opacity: 1;
+}
+
 .leads-table tbody td {
   border-bottom: 1px solid rgba(255, 255, 255, 0.045);
 }
@@ -490,6 +528,28 @@
 
 .cell-input-wide {
   min-width: 9rem;
+}
+
+/* Comments grow into a textarea that spans the full column width. */
+.col-comments {
+  width: 22%;
+  min-width: 240px;
+}
+
+.cell-textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  line-height: 1.45;
+  resize: vertical;
+  overflow-y: auto;
+}
+
+.col-submitted {
+  white-space: nowrap;
+  color: #94a3b8;
+  font-size: 0.8rem;
 }
 
 /* Editable cell with a separate icon that opens the link. */

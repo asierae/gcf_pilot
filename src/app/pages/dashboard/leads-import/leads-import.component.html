@@ -347,16 +347,61 @@
                 <span class="checkbox-box"></span>
               </label>
             </th>
-            <th>Organization</th>
-            <th>Country</th>
-            <th>Acronym</th>
-            <th>Entity Type</th>
-            <th>Website</th>
-            <th>Contact Email</th>
-            <th>Climate Specialty</th>
-            <th>Priority</th>
-            <th>Comments</th>
-            <th>Status</th>
+            <th>
+              <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'organization'" (click)="sortBy('organization')">
+                Organization <span class="sort-icon">{{ sortArrow("organization") }}</span>
+              </button>
+            </th>
+            <th>
+              <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'country'" (click)="sortBy('country')">
+                Country <span class="sort-icon">{{ sortArrow("country") }}</span>
+              </button>
+            </th>
+            <th>
+              <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'acronym'" (click)="sortBy('acronym')">
+                Acronym <span class="sort-icon">{{ sortArrow("acronym") }}</span>
+              </button>
+            </th>
+            <th>
+              <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'entityType'" (click)="sortBy('entityType')">
+                Entity Type <span class="sort-icon">{{ sortArrow("entityType") }}</span>
+              </button>
+            </th>
+            <th>
+              <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'website'" (click)="sortBy('website')">
+                Website <span class="sort-icon">{{ sortArrow("website") }}</span>
+              </button>
+            </th>
+            <th>
+              <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'contactEmail'" (click)="sortBy('contactEmail')">
+                Contact Email <span class="sort-icon">{{ sortArrow("contactEmail") }}</span>
+              </button>
+            </th>
+            <th>
+              <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'climateSpecialty'" (click)="sortBy('climateSpecialty')">
+                Climate Specialty <span class="sort-icon">{{ sortArrow("climateSpecialty") }}</span>
+              </button>
+            </th>
+            <th>
+              <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'priority'" (click)="sortBy('priority')">
+                Priority <span class="sort-icon">{{ sortArrow("priority") }}</span>
+              </button>
+            </th>
+            <th class="col-comments">
+              <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'comments'" (click)="sortBy('comments')">
+                Comments <span class="sort-icon">{{ sortArrow("comments") }}</span>
+              </button>
+            </th>
+            <th>
+              <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'status'" (click)="sortBy('status')">
+                Status <span class="sort-icon">{{ sortArrow("status") }}</span>
+              </button>
+            </th>
+            <th>
+              <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'createdAt'" (click)="sortBy('createdAt')">
+                Submitted <span class="sort-icon">{{ sortArrow("createdAt") }}</span>
+              </button>
+            </th>
             <th>Actions</th>
           </tr>
         </thead>
@@ -505,15 +550,16 @@
                 </option>
               </select>
             </td>
-            <td>
-              <input
-                class="cell-input cell-input-wide"
+            <td class="col-comments">
+              <textarea
+                class="cell-input cell-input-wide cell-textarea"
+                rows="2"
                 [value]="lead.comments"
                 aria-label="Comments"
                 (change)="
                   updateSavedField(lead, 'comments', $any($event.target).value)
                 "
-              />
+              ></textarea>
             </td>
             <td>
               <select
@@ -527,6 +573,7 @@
                 </option>
               </select>
             </td>
+            <td class="col-submitted">{{ formatCreatedAt(lead.createdAt) }}</td>
             <td>
               <button
                 type="button"

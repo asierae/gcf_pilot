@@ -83,6 +83,7 @@
       }
 
       <form class="ao-edit-form" (ngSubmit)="save()">
+        <div class="ao-details-grid">
         <!-- Basic fields -->
         <div class="ao-section">
           <h3>{{ "ADMIN_ORGANIZATION_EDIT.BASIC_FIELDS" | translate }}</h3>
@@ -193,6 +194,7 @@
               </select>
             </label>
           </div>
+        </div>
         </div>
 
         <!-- AI risk analysis (Groq + web search) -->

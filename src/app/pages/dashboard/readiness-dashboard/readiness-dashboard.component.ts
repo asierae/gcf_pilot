@@ -8,7 +8,7 @@ import {
 } from '../../../services/api.service';
 import { BreadcrumbService } from '../../../services/breadcrumb.service';
 import { NotificationService } from '../../../services/notification.service';
-import { TranslatePipe } from '@ngx-translate/core';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { DatePickerComponent } from '../../../shared/components/date-picker/date-picker.component';
 import { BulkActionBarComponent } from '../../../shared/components/bulk-action-bar/bulk-action-bar.component';
 
@@ -33,6 +33,7 @@ export class ReadinessDashboardComponent implements OnInit, OnDestroy {
     private readonly api: ApiService,
     private readonly breadcrumb: BreadcrumbService,
     private readonly notification: NotificationService,
+    private readonly translate: TranslateService,
   ) {}
 
   ngOnInit(): void {
@@ -108,6 +109,23 @@ export class ReadinessDashboardComponent implements OnInit, OnDestroy {
         error instanceof Error
           ? error.message
           : 'Could not update the archive state.',
+      );
+    }
+  }
+
+  async deleteSelected(): Promise<void> {
+    const ids = [...this.selectedIds];
+    if (!ids.length) return;
+    if (!window.confirm(this.translate.instant('ARCHIVE.CONFIRM_DELETE'))) return;
+    try {
+      await this.api.deleteReadinessSubmissions(ids);
+      this.selectedIds.clear();
+      await this.load();
+    } catch (error) {
+      this.notification.error(
+        error instanceof Error
+          ? error.message
+          : 'Could not delete the readiness submissions.',
       );
     }
   }

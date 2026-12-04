@@ -24,6 +24,18 @@ import { ConfirmDialogComponent } from "../../../shared/components/confirm-dialo
 import { BulkActionBarComponent } from "../../../shared/components/bulk-action-bar/bulk-action-bar.component";
 
 type LeadField = keyof Omit<LeadRecord, "id" | "createdAt" | "updatedAt">;
+type LeadSortColumn =
+  | "organization"
+  | "country"
+  | "acronym"
+  | "entityType"
+  | "website"
+  | "contactEmail"
+  | "climateSpecialty"
+  | "priority"
+  | "comments"
+  | "status"
+  | "createdAt";
 
 @Component({
   selector: "app-leads-import",
@@ -64,6 +76,8 @@ export class LeadsImportComponent implements OnInit, OnDestroy {
   };
   readonly pageSize = 20;
   currentPage = 1;
+  sortColumn: LeadSortColumn = "priority";
+  sortDir: "asc" | "desc" = "asc";
 
   // Tab state
   activeTab: "import" | "single" = "import";
@@ -473,12 +487,62 @@ export class LeadsImportComponent implements OnInit, OnDestroy {
       ? visible.filter((lead) => this.getSearchableText(lead).includes(query))
       : visible;
 
-    // Highest priority first; leads with the same level keep their order.
-    return [...leads].sort(
-      (a, b) =>
-        this.priorityRank[a.priority ?? "low"] -
-        this.priorityRank[b.priority ?? "low"],
-    );
+    // Highest priority first, then the most recently added lead. Header
+    // clicks switch the primary column while keeping that tie-breaker.
+    return [...leads].sort((a, b) => {
+      const primary = this.compareLeads(a, b);
+      if (primary !== 0) return primary;
+      return this.compareTimestamps(b.createdAt, a.createdAt);
+    });
+  }
+
+  sortBy(column: LeadSortColumn): void {
+    if (this.sortColumn === column) {
+      this.sortDir = this.sortDir === "asc" ? "desc" : "asc";
+    } else {
+      this.sortColumn = column;
+      this.sortDir = "asc";
+    }
+    this.currentPage = 1;
+  }
+
+  sortArrow(column: LeadSortColumn): string {
+    if (this.sortColumn !== column) return "↕";
+    return this.sortDir === "asc" ? "↑" : "↓";
+  }
+
+  formatCreatedAt(value?: string): string {
+    if (!value) return "—";
+    const date = new Date(value);
+    if (Number.isNaN(date.getTime())) return "—";
+    return date.toLocaleDateString(undefined, {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+    });
+  }
+
+  private compareLeads(a: LeadRecord, b: LeadRecord): number {
+    const direction = this.sortDir === "asc" ? 1 : -1;
+    if (this.sortColumn === "priority") {
+      return (
+        (this.priorityRank[a.priority ?? "low"] -
+          this.priorityRank[b.priority ?? "low"]) *
+        direction
+      );
+    }
+    if (this.sortColumn === "createdAt") {
+      return this.compareTimestamps(a.createdAt, b.createdAt) * direction;
+    }
+    const left = String(a[this.sortColumn] ?? "").toLowerCase();
+    const right = String(b[this.sortColumn] ?? "").toLowerCase();
+    return left.localeCompare(right) * direction;
+  }
+
+  private compareTimestamps(a?: string, b?: string): number {
+    const left = a ? new Date(a).getTime() : 0;
+    const right = b ? new Date(b).getTime() : 0;
+    return left - right;
   }
 
   get paginatedLeads(): LeadRecord[] {
