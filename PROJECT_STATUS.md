@@ -1,7 +1,7 @@
 # PROJECT_STATUS.md — registro de desarrollo
 
-> Estado a **2026-11-26** (tras el análisis de riesgo IA y la tarjeta de requisitos pendientes). `git status -sb`: `master...origin/master` **sin divergencia** (push al día).
-> Hay trabajo sin commitear en curso (ver "En desarrollo"). Este archivo se actualiza al terminar cada tarea importante. Para contexto permanente, ver `AGENTS.md`.
+> Estado a **2026-12-04** (tras el análisis de riesgo IA, la tarjeta de requisitos pendientes y la barra sticky de acciones masivas). `git status -sb`: `master...origin/master` **sin divergencia** (push al día).
+> Este archivo se actualiza al terminar cada tarea importante. Para contexto permanente, ver `AGENTS.md`.
 
 ## Resumen
 
@@ -64,16 +64,14 @@ Verificación 2026-12-04 (tablas fluidas + barra sticky): `tsc --noEmit`, `worke
 
 ## En desarrollo
 
-Ninguna tarea activa. Listado admin de presentaciones de acreditación terminado: tabla `/dashboard/accreditation` con historial de Stage 2 y pre-screenings aprobados, filtro por vía, búsqueda, orden, paginación, archivado/restauración, borrado con checkbox (incluye pre-screenings) y sobre `mailto:` en Contact. Las cuatro tablas admin (Leads, Pre-screening, Readiness, Accreditation) comparten el patrón de "Archivados (N)": archivar/restaurar se hace con los checkboxes (botón masivo tipo "Borrar seleccionados"), sin columna Archive por fila; la migración `2026-11-21_archived_tables.sql` está aplicada en local (default y `gcf-verify`) y remota. Accreditation Subm. usa un lápiz para editar, tiene una única columna Status editable (Pending/Passed/Failed) con la migración `2026-11-21_accreditation_status.sql`, y ya no muestra la columna de pre-screening. El pre-screening del full form ya no es la versión antigua: `/stage1` y `/stage2` usan el mismo `app-stage1-steps` y el mismo builder/validador condicional; los extras exclusivos de Stage 2 siguen detrás de `applicationMode`. Breadcrumbs añadidos para `/stage2?submission=…`, `/dashboard/readiness/:id`, `/admin/organizations/:id` (nombre de la org), `/dashboard/accreditation`, `/settings/send-email`, `/my-forms` y `/readiness`. Las tablas admin comparten ahora el mismo diseño: dropdown de Status con colores como en Leads, botones de borrar idénticos, filtro de fechas en Accreditation y Readiness Subm., columna Submitted al final (justo antes de Actions) y sin botones "volver" redundantes. Falta commitear y redesplegar el Worker.
+Ninguna tarea activa. Listado admin de presentaciones de acreditación terminado: tabla `/dashboard/accreditation` con historial de Stage 2 y pre-screenings aprobados, filtro por vía, búsqueda, orden, paginación, archivado/restauración, borrado con checkbox (incluye pre-screenings) y sobre `mailto:` en Contact. Las cuatro tablas admin (Leads, Pre-screening, Readiness, Accreditation) comparten el patrón de "Archivados (N)": archivar/restaurar se hace con los checkboxes (botón masivo tipo "Borrar seleccionados"), sin columna Archive por fila; la migración `2026-11-21_archived_tables.sql` está aplicada en local (default y `gcf-verify`) y remota. Accreditation Subm. usa un lápiz para editar, tiene una única columna Status editable (Pending/Passed/Failed) con la migración `2026-11-21_accreditation_status.sql`, y ya no muestra la columna de pre-screening. El pre-screening del full form ya no es la versión antigua: `/stage1` y `/stage2` usan el mismo `app-stage1-steps` y el mismo builder/validador condicional; los extras exclusivos de Stage 2 siguen detrás de `applicationMode`. Breadcrumbs añadidos para `/stage2?submission=…`, `/dashboard/readiness/:id`, `/admin/organizations/:id` (nombre de la org), `/dashboard/accreditation`, `/settings/send-email`, `/my-forms` y `/readiness`. Las tablas admin comparten ahora el mismo diseño: dropdown de Status con colores como en Leads, botones de borrar idénticos, filtro de fechas en Accreditation y Readiness Subm., columna Submitted al final (justo antes de Actions) y sin botones "volver" redundantes. El trabajo está commiteado (`d56914e`) y el Worker se redesplegó (versión `81d48e7d-daf9-4775-a90b-e000230f476a`).
 
 ## Pendientes
 
-1. **Commitear** el trabajo de archivado/borrado, componente compartido y breadcrumbs (migrations aplicadas, 3 chequeos en verde y verificación en navegador hecha).
-2. Redesplegar el Worker cuando se consolidate el trabajo en curso: el despliegue actual sirve código anterior aunque Git ya esté sincronizado.
-3. Sustituir la comprobación de email duplicado por una consulta al backend (D1 `users`): `UserService.findByEmail()` solo conoce las cuentas semilla del navegador, por lo que no detecta cuentas creadas en producción.
-4. Ampliar tests: hay 9 specs (mayoría de servicios); ninguno cubre prioridad de leads, notas de revisión, borradores de Stage 2 ni el aviso de email.
-5. Probar el envío real de correos con `RESEND_API_KEY` (en local no hay clave; el worker omite el envío).
-6. Rotar/quitar las cuentas demo con contraseñas conocidas que siembra `worker/schema.sql` (documentado en `worker/README.md`).
+1. Sustituir la comprobación de email duplicado por una consulta al backend (D1 `users`): `UserService.findByEmail()` solo conoce las cuentas semilla del navegador, por lo que no detecta cuentas creadas en producción.
+2. Ampliar tests: hay 9 specs (mayoría de servicios); ninguno cubre prioridad de leads, notas de revisión, borradores de Stage 2 ni el aviso de email.
+3. Probar el envío real de correos con `RESEND_API_KEY` (en local no hay clave; el worker omite el envío).
+4. Rotar/quitar las cuentas demo con contraseñas conocidas que siembra `worker/schema.sql` (documentado en `worker/README.md`).
 
 ## Bugs conocidos
 
