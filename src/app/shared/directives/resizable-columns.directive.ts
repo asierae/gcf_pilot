@@ -14,9 +14,9 @@ const STORAGE_PREFIX = "avera.table-column-widths.v1:";
 
 interface ResizeSession {
   index: number;
-  neighbor: number;
   startX: number;
-  total: number;
+  startWidth: number;
+  min: number;
   handle: HTMLElement;
   pointerId: number;
 }
@@ -177,22 +177,17 @@ export class ResizableColumnsDirective implements AfterViewInit, OnDestroy {
     event.stopPropagation();
 
     const col = this.cols[index];
-    const neighbor = this.neighborFor(index);
-    if (!col || neighbor === -1) {
-      return;
-    }
     const startWidth = this.widthOf(col);
-    const neighborWidth = this.widthOf(this.cols[neighbor]);
-    if (startWidth <= 0 || neighborWidth <= 0) {
+    if (!col || startWidth <= 0) {
       return;
     }
 
     event.preventDefault();
     this.resize = {
       index,
-      neighbor,
       startX: event.clientX,
-      total: startWidth + neighborWidth,
+      startWidth,
+      min: this.minimumWidthFor(index),
       handle,
       pointerId: event.pointerId,
     };
@@ -207,58 +202,44 @@ export class ResizableColumnsDirective implements AfterViewInit, OnDestroy {
     if (!this.resize || event.pointerId !== this.resize.pointerId) {
       return;
     }
-    const { index, neighbor, total, startX } = this.resize;
+    const { index, startX, startWidth, min } = this.resize;
     const col = this.cols[index];
-    const neighborCol = this.cols[neighbor];
-    if (!col || !neighborCol) {
+    if (!col) {
       return;
     }
 
-    const dragged = this.widthOf(col);
-    const neighborWidth = this.widthOf(neighborCol);
-    const delta = event.clientX - startX;
-    const bounds = this.resizeBounds(index, neighbor, total);
-    const next = Math.min(
-      bounds.max,
-      Math.max(bounds.min, Math.round(dragged + delta)),
+    // Always measure from the width captured on pointerdown, never from the
+    // live width: otherwise every move would add the full displacement again
+    // and the column would run away from the pointer.
+    const next = Math.max(
+      min,
+      Math.round(startWidth + event.clientX - startX),
     );
+    if (next === this.widthOf(col)) {
+      return;
+    }
 
-    // Give the space to (or take it from) the adjacent column so the table
-    // keeps its width and every drag maps to the pointer movement.
     col.style.width = `${next}px`;
-    neighborCol.style.width = `${total - next}px`;
+    this.applyTableWidth();
   };
 
   /**
-   * The dragged column can grow until its neighbour reaches its own minimum,
-   * and shrink down to its own minimum. Very narrow columns (select boxes,
-   * icons) are allowed to keep their initial size instead of jumping to the
-   * global minimum on the first drag.
+   * Very narrow columns (select boxes, icons) keep their initial size as the
+   * minimum instead of jumping to the global minimum on the first drag.
    */
-  private resizeBounds(
-    index: number,
-    neighbor: number,
-    total: number,
-  ): { min: number; max: number } {
-    const ownMin = Math.min(
+  private minimumWidthFor(index: number): number {
+    return Math.min(
       this.minColumnWidth,
       Math.max(1, this.defaults[index] ?? this.minColumnWidth),
     );
-    const neighborMin = Math.min(
-      this.minColumnWidth,
-      Math.max(1, this.defaults[neighbor] ?? this.minColumnWidth),
-    );
-    return { min: ownMin, max: Math.max(ownMin, total - neighborMin) };
   }
 
-  private neighborFor(index: number): number {
-    if (this.cols.length < 2) {
-      return -1;
-    }
-    if (index < this.cols.length - 1) {
-      return index + 1;
-    }
-    return index - 1;
+  private applyTableWidth(): void {
+    const total = this.cols.reduce(
+      (sum, col) => sum + this.widthOf(col),
+      0,
+    );
+    this.host.nativeElement.style.width = `${total}px`;
   }
 
   private widthOf(col: HTMLTableColElement | undefined): number {
@@ -294,16 +275,10 @@ export class ResizableColumnsDirective implements AfterViewInit, OnDestroy {
   private resetColumn(index: number): void {
     const col = this.cols[index];
     const fallback = this.defaults[index];
-    const neighbor = this.neighborFor(index);
-    if (!col || !fallback || neighbor === -1) {
+    if (!col || !fallback) {
       return;
     }
-    const neighborCol = this.cols[neighbor];
-    const total = this.widthOf(col) + this.widthOf(neighborCol);
-    const bounds = this.resizeBounds(index, neighbor, total);
-    const next = Math.min(bounds.max, Math.max(bounds.min, fallback));
-    col.style.width = `${next}px`;
-    neighborCol.style.width = `${total - next}px`;
+    col.style.width = `${fallback}px`;
     this.saveWidths();
   }
 
