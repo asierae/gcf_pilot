@@ -12,6 +12,7 @@ import {
 import { NotificationService } from "../../../services/notification.service";
 import { BreadcrumbService } from "../../../services/breadcrumb.service";
 import { TranslateService } from "@ngx-translate/core";
+import { ResizableColumnsDirective } from "../../../shared/directives/resizable-columns.directive";
 
 interface OrgRow extends OrganizationRecord {}
 
@@ -27,7 +28,7 @@ type OrgSortColumn =
 @Component({
   selector: "app-admin-organizations-list",
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule, TranslatePipe],
+  imports: [CommonModule, RouterLink, FormsModule, TranslatePipe, ResizableColumnsDirective],
   templateUrl: "./admin-organizations-list.component.html",
   styleUrl: "./admin-organizations-list.component.css",
 })

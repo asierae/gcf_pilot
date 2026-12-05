@@ -6,6 +6,7 @@ import { ApiService, ApiUser } from '../../../services/api.service';
 import { NotificationService } from '../../../services/notification.service';
 import { BreadcrumbService } from '../../../services/breadcrumb.service';
 import { BulkActionBarComponent } from '../../../shared/components/bulk-action-bar/bulk-action-bar.component';
+import { ResizableColumnsDirective } from '../../../shared/directives/resizable-columns.directive';
 
 type UserRole = ApiUser['role'];
 type UserStatus = ApiUser['status'];
@@ -31,7 +32,7 @@ interface UserFormData {
 @Component({
   selector: 'app-user-management',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, BulkActionBarComponent],
+  imports: [CommonModule, FormsModule, RouterLink, BulkActionBarComponent, ResizableColumnsDirective],
   templateUrl: './user-management.component.html',
   styleUrl: './user-management.component.css',
 })

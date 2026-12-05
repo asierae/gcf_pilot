@@ -22,6 +22,7 @@ import { NotificationService } from "../../../services/notification.service";
 import { TranslatePipe } from "@ngx-translate/core";
 import { ConfirmDialogComponent } from "../../../shared/components/confirm-dialog/confirm-dialog.component";
 import { BulkActionBarComponent } from "../../../shared/components/bulk-action-bar/bulk-action-bar.component";
+import { ResizableColumnsDirective } from "../../../shared/directives/resizable-columns.directive";
 
 type LeadField = keyof Omit<LeadRecord, "id" | "createdAt" | "updatedAt">;
 type LeadSortColumn =
@@ -48,6 +49,7 @@ type LeadSortColumn =
     CountrySelectComponent,
     TranslatePipe,
     BulkActionBarComponent,
+    ResizableColumnsDirective,
   ],
   templateUrl: "./leads-import.component.html",
   styleUrls: ["./leads-import.component.css"],

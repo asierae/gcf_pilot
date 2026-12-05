@@ -1409,6 +1409,10 @@
     "NOTE": "All durations are proposed AVERA advisory delivery targets, not guaranteed completion periods or historical averages. The 4–8-week range assumes a prepared institution, timely document access, and prompt management approvals. Significant policy changes or institutional remediation may require a longer workplan. The separate 14-business-day pre-screening advisory programme is not included in this chart.",
     "LINK": "GCF accreditation requirements"
   },
+  "TABLE_TOOLS": {
+    "RESIZE_COLUMN": "Resize column",
+    "RESIZE_HINT": "Drag to resize · double-click to reset"
+  },
   "FORM_ISSUES": {
     "TITLE": "Complete these items before submitting",
     "PENDING": "{{count}} items pending",

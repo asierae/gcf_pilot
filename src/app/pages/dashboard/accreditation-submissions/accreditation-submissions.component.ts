@@ -8,13 +8,14 @@ import { AccreditationSubmissionSummary } from "../../../models/organization.mod
 import { SUBMISSION_STATUSES } from "../../../models/applicant.model";
 import { DatePickerComponent } from "../../../shared/components/date-picker/date-picker.component";
 import { BulkActionBarComponent } from "../../../shared/components/bulk-action-bar/bulk-action-bar.component";
+import { ResizableColumnsDirective } from "../../../shared/directives/resizable-columns.directive";
 
 type TypeFilter = "all" | "accreditation" | "prescreening";
 
 @Component({
   selector: "app-accreditation-submissions",
   standalone: true,
-  imports: [CommonModule, RouterLink, DatePickerComponent, TranslatePipe, BulkActionBarComponent],
+  imports: [CommonModule, RouterLink, DatePickerComponent, TranslatePipe, BulkActionBarComponent, ResizableColumnsDirective],
   templateUrl: "./accreditation-submissions.component.html",
   styleUrl: "./accreditation-submissions.component.css",
 })

@@ -1408,6 +1408,10 @@
     "NOTE": "Todas las duraciones son objetivos de entrega indicativos de AVERA, no periodos de finalización garantizados ni promedios históricos. El rango de 4–8 semanas asume una institución preparada, acceso oportuno a la documentación y aprobaciones gerenciales rápidas. Cambios significativos de políticas o remediación institucional pueden requerir un plan de trabajo más largo. El programa asesor de 14 días hábiles de pre-screening no está incluido en este gráfico.",
     "LINK": "requisitos de acreditación del GCF"
   },
+  "TABLE_TOOLS": {
+    "RESIZE_COLUMN": "Redimensionar columna",
+    "RESIZE_HINT": "Arrastra para redimensionar · doble clic para restablecer"
+  },
   "FORM_ISSUES": {
     "TITLE": "Completa estos puntos antes de enviar",
     "PENDING": "{{count}} puntos pendientes",

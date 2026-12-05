@@ -1408,6 +1408,10 @@
     "NOTE": "Toutes les durées sont des objectifs indicatifs de livraison AVERA, et non des délais garantis ni des moyennes historiques. La fourchette de 4 à 8 semaines suppose une institution préparée, un accès rapide aux documents et des approbations de gestion rapides. Des changements de politiques importants ou une remédiation institutionnelle peuvent nécessiter un plan de travail plus long. Le programme de conseil de 14 jours ouvrables pour le pré-sélection n'est pas inclus dans ce graphique.",
     "LINK": "exigences d'accréditation du GCF"
   },
+  "TABLE_TOOLS": {
+    "RESIZE_COLUMN": "Redimensionner la colonne",
+    "RESIZE_HINT": "Faites glisser pour redimensionner · double-clic pour réinitialiser"
+  },
   "FORM_ISSUES": {
     "TITLE": "Complétez ces éléments avant d’envoyer",
     "PENDING": "{{count}} éléments en attente",

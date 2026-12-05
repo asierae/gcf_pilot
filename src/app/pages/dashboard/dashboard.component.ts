@@ -13,11 +13,12 @@ import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { getSubmissionSummary } from "../../shared/data/stage1-display.config";
 import { DatePickerComponent } from "../../shared/components/date-picker/date-picker.component";
 import { BulkActionBarComponent } from "../../shared/components/bulk-action-bar/bulk-action-bar.component";
+import { ResizableColumnsDirective } from "../../shared/directives/resizable-columns.directive";
 
 @Component({
   selector: "app-dashboard",
   standalone: true,
-  imports: [CommonModule, RouterLink, DatePickerComponent, TranslatePipe, BulkActionBarComponent],
+  imports: [CommonModule, RouterLink, DatePickerComponent, TranslatePipe, BulkActionBarComponent, ResizableColumnsDirective],
   templateUrl: "./dashboard.component.html",
   styleUrl: "./dashboard.component.css",
 })

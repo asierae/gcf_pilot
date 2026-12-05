@@ -78,3 +78,49 @@ body {
   outline: 2px solid rgba(232, 192, 106, 0.55);
   outline-offset: 2px;
 }
+
+/* ── Resizable table columns ── */
+th.col-resizable {
+  position: relative;
+}
+
+.col-resizer {
+  position: absolute;
+  top: 0;
+  right: -5px;
+  z-index: 6;
+  width: 11px;
+  height: 100%;
+  cursor: col-resize;
+  touch-action: none;
+  user-select: none;
+}
+
+.col-resizer::after {
+  content: "";
+  position: absolute;
+  top: 22%;
+  bottom: 22%;
+  left: 50%;
+  width: 1px;
+  background: rgba(232, 192, 106, 0.22);
+  transform: translateX(-50%);
+  transition:
+    top 0.15s,
+    bottom 0.15s,
+    background 0.15s;
+}
+
+.col-resizer:hover::after,
+.col-resizer:focus-visible::after,
+body.is-resizing-columns .col-resizer::after {
+  top: 8%;
+  bottom: 8%;
+  background: var(--app-accent);
+}
+
+body.is-resizing-columns {
+  cursor: col-resize;
+  user-select: none;
+}
+

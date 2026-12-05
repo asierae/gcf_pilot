@@ -62,7 +62,7 @@
     </div>
 
     <div class="table-scroll">
-      <table class="leads-table preview-table">
+      <table class="leads-table preview-table" appResizableColumns="leads-preview">
         <thead>
           <tr>
             <th class="col-organization">Organization</th>
@@ -329,7 +329,7 @@
       class="table-scroll"
       *ngIf="!tableLoading && !loadError && filteredLeads.length > 0"
     >
-      <table class="leads-table">
+      <table class="leads-table" appResizableColumns="leads">
         <thead>
           <tr>
             <th class="col-check">

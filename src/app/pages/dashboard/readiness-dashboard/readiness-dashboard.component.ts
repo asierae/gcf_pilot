@@ -11,6 +11,7 @@ import { NotificationService } from '../../../services/notification.service';
 import { TranslatePipe, TranslateService } from '@ngx-translate/core';
 import { DatePickerComponent } from '../../../shared/components/date-picker/date-picker.component';
 import { BulkActionBarComponent } from '../../../shared/components/bulk-action-bar/bulk-action-bar.component';
+import { ResizableColumnsDirective } from '../../../shared/directives/resizable-columns.directive';
 
 type ReadinessSortColumn =
   | 'organization'
@@ -23,7 +24,7 @@ type ReadinessSortColumn =
 @Component({
   selector: 'app-readiness-dashboard',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, DatePickerComponent, TranslatePipe, BulkActionBarComponent],
+  imports: [CommonModule, FormsModule, RouterLink, DatePickerComponent, TranslatePipe, BulkActionBarComponent, ResizableColumnsDirective],
   templateUrl: './readiness-dashboard.component.html',
   styleUrl: './readiness-dashboard.component.css',
 })

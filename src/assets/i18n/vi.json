@@ -1408,6 +1408,10 @@
     "NOTE": "Tất cả thời lượng là mục tiêu phân phối tư vấn đề xuất của AVERA, không phải thời hạn hoàn thành được đảm bảo hay ước tính lịch sử. Khoảng 4–8 tuần giả định một tổ chức đã chuẩn bị, truy cập tài liệu kịp thời và sự phê duyệt nhanh chóng của ban quản lý. Những thay đổi chính sách đáng kể hoặc việc khắc phục thể chế có thể đòi hỏi kế hoạch làm việc dài hơn. Chương trình tư vấn sàng lọc 14 ngày làm việc riêng biệt không được tính trong biểu đồ này.",
     "LINK": "yêu cầu công nhận của GCF"
   },
+  "TABLE_TOOLS": {
+    "RESIZE_COLUMN": "Thay đổi độ rộng cột",
+    "RESIZE_HINT": "Kéo để thay đổi kích thước · nhấp đúp để đặt lại"
+  },
   "FORM_ISSUES": {
     "TITLE": "Hoàn thành các mục sau trước khi gửi",
     "PENDING": "{{count}} mục còn lại",
