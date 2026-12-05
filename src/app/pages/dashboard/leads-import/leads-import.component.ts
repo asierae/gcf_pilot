@@ -68,6 +68,7 @@ export class LeadsImportComponent implements OnInit, OnDestroy {
   selectedIds = new Set<string>();
   deleteConfirmOpen = false;
   searchQuery = "";
+  statusFilter: string = "all";
   readonly statusOptions = LEAD_STATUS_OPTIONS;
   readonly priorityOptions = LEAD_PRIORITY_OPTIONS;
   private readonly priorityRank: Record<LeadPriority, number> = {
@@ -485,6 +486,12 @@ export class LeadsImportComponent implements OnInit, OnDestroy {
 
   clearSearch(): void {
     this.searchQuery = "";
+    this.statusFilter = "all";
+    this.currentPage = 1;
+  }
+
+  onStatusFilterChange(event: Event): void {
+    this.statusFilter = (event.target as HTMLSelectElement).value;
     this.currentPage = 1;
   }
 
@@ -505,9 +512,17 @@ export class LeadsImportComponent implements OnInit, OnDestroy {
     const visible = this.savedLeads.filter(
       (lead) => Boolean(lead.archived) === this.showArchived,
     );
+    const byStatus =
+      this.statusFilter === "all"
+        ? visible
+        : visible.filter(
+            (lead) =>
+              (lead.status || "Pending").toLowerCase() ===
+              this.statusFilter.toLowerCase(),
+          );
     const leads = query
-      ? visible.filter((lead) => this.getSearchableText(lead).includes(query))
-      : visible;
+      ? byStatus.filter((lead) => this.getSearchableText(lead).includes(query))
+      : byStatus;
 
     // Highest priority first, then the most recently added lead. Header
     // clicks switch the primary column while keeping that tie-breaker.

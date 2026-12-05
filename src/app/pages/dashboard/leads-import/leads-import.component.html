@@ -267,12 +267,18 @@
           [value]="searchQuery"
           (input)="onSearchInput($event)"
         />
+        <select class="as-filter add-select" [value]="statusFilter" (change)="onStatusFilterChange($event)" aria-label="Filter by status">
+          <option value="all">All statuses</option>
+          @for (s of statusOptions; track s) {
+            <option [value]="s">{{ s }}</option>
+          }
+        </select>
         <button
           type="button"
           class="search-clear"
-          *ngIf="hasSearch"
+          *ngIf="hasSearch || statusFilter !== 'all'"
           (click)="clearSearch()"
-          aria-label="Clear search"
+          aria-label="Clear filter"
         >
           ×
         </button>
