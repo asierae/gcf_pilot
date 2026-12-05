@@ -12,21 +12,16 @@ import { TranslateService } from "@ngx-translate/core";
 
 const STORAGE_PREFIX = "avera.table-column-widths.v1:";
 
-interface ResizeSession {
-  index: number;
-  startX: number;
-  startWidth: number;
-  min: number;
-  handle: HTMLElement;
-  pointerId: number;
-}
-
 /**
  * Adds draggable resize handles to a table's header cells and remembers the
  * resulting widths in localStorage, per table key and browser.
  *
  * Usage: `<table appResizableColumns="leads">`. The key must be unique per
  * table layout; change it if the number of columns changes.
+ *
+ * Resizing: dragging a column's handle shifts the total width between that
+ * column and its right neighbor, keeping the table width constant. Double-click
+ * resets the column to its default width.
  */
 @Directive({
   selector: "table[appResizableColumns]",
@@ -177,17 +172,24 @@ export class ResizableColumnsDirective implements AfterViewInit, OnDestroy {
     event.stopPropagation();
 
     const col = this.cols[index];
+    const neighbor = this.neighborFor(index);
+    if (!col || neighbor === -1) {
+      return;
+    }
+
     const startWidth = this.widthOf(col);
-    if (!col || startWidth <= 0) {
+    const neighborWidth = this.widthOf(this.cols[neighbor]);
+    if (startWidth <= 0 || neighborWidth <= 0) {
       return;
     }
 
     event.preventDefault();
     this.resize = {
       index,
+      neighbor,
       startX: event.clientX,
       startWidth,
-      min: this.minimumWidthFor(index),
+      total: startWidth + neighborWidth,
       handle,
       pointerId: event.pointerId,
     };
@@ -202,25 +204,28 @@ export class ResizableColumnsDirective implements AfterViewInit, OnDestroy {
     if (!this.resize || event.pointerId !== this.resize.pointerId) {
       return;
     }
-    const { index, startX, startWidth, min } = this.resize;
+    const { index, neighbor, total, startX, startWidth } = this.resize;
     const col = this.cols[index];
-    if (!col) {
+    const neighborCol = this.cols[neighbor];
+    if (!col || !neighborCol) {
       return;
     }
 
     // Always measure from the width captured on pointerdown, never from the
     // live width: otherwise every move would add the full displacement again
     // and the column would run away from the pointer.
-    const next = Math.max(
-      min,
-      Math.round(startWidth + event.clientX - startX),
-    );
-    if (next === this.widthOf(col)) {
-      return;
-    }
+    const min = this.minimumWidthFor(index);
+    const neighborMin = this.minimumWidthFor(neighbor);
 
+    const next = Math.min(
+      Math.max(min, total - neighborMin), // max we can grow: total - neighbor's min
+      Math.min(total - min, Math.round(startWidth + event.clientX - startX)), // min we can shrink
+    );
+
+    // Give the space to (or take it from) the adjacent column so the table
+    // keeps its width and every drag maps to the pointer movement.
     col.style.width = `${next}px`;
-    this.applyTableWidth();
+    neighborCol.style.width = `${total - next}px`;
   };
 
   /**
@@ -234,12 +239,15 @@ export class ResizableColumnsDirective implements AfterViewInit, OnDestroy {
     );
   }
 
-  private applyTableWidth(): void {
-    const total = this.cols.reduce(
-      (sum, col) => sum + this.widthOf(col),
-      0,
-    );
-    this.host.nativeElement.style.width = `${total}px`;
+  private neighborFor(index: number): number {
+    if (this.cols.length < 2) {
+      return -1;
+    }
+    // Drag left on columns (0 to right neighbor), drag right on last column (to left neighbor)
+    if (index < this.cols.length - 1) {
+      return index + 1;
+    }
+    return index - 1;
   }
 
   private widthOf(col: HTMLTableColElement | undefined): number {
@@ -275,10 +283,28 @@ export class ResizableColumnsDirective implements AfterViewInit, OnDestroy {
   private resetColumn(index: number): void {
     const col = this.cols[index];
     const fallback = this.defaults[index];
-    if (!col || !fallback) {
+    const neighbor = this.neighborFor(index);
+    if (!col || !fallback || neighbor === -1) {
       return;
     }
-    col.style.width = `${fallback}px`;
+
+    const neighborCol = this.cols[neighbor];
+    const total = this.widthOf(col) + this.widthOf(neighborCol);
+
+    // Calculate the new widths with the column restored to its default,
+    // keeping the total constant by adjusting the neighbor.
+    const neighborMin = this.minimumWidthFor(neighbor);
+    let next = fallback;
+    let neighborWidth = total - next;
+
+    // Clamp to ensure neither goes below minimum
+    if (neighborWidth < neighborMin) {
+      next = total - neighborMin;
+      neighborWidth = neighborMin;
+    }
+
+    col.style.width = `${next}px`;
+    neighborCol.style.width = `${neighborWidth}px`;
     this.saveWidths();
   }
 
@@ -316,4 +342,14 @@ export class ResizableColumnsDirective implements AfterViewInit, OnDestroy {
       // Storage can be unavailable (private mode, quota); resizing still works.
     }
   }
+}
+
+interface ResizeSession {
+  index: number;
+  neighbor: number;
+  startX: number;
+  startWidth: number;
+  total: number;
+  handle: HTMLElement;
+  pointerId: number;
 }
