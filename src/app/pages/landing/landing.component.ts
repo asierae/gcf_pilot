@@ -30,6 +30,7 @@ export class LandingComponent implements AfterViewInit, OnDestroy {
   readonly contactMailto = `mailto:${CONTACT_EMAIL}?subject=GCF%20pathway%20guidance`;
 
   private revealObserver?: IntersectionObserver;
+  private counterObserver?: IntersectionObserver;
   private readonly previousTitle = 'Avera — GCF Accreditation Portal';
   private readonly destroyRef = inject(DestroyRef);
   /** Plans & Pricing is admin-only for now. */
@@ -108,11 +109,13 @@ export class LandingComponent implements AfterViewInit, OnDestroy {
       document.documentElement.style.scrollBehavior = 'smooth';
     }
     this.setupReveals();
+    this.setupCounters();
   }
 
   ngOnDestroy(): void {
     document.documentElement.style.scrollBehavior = '';
     this.revealObserver?.disconnect();
+    this.counterObserver?.disconnect();
     this.title.setTitle(this.previousTitle);
   }
 
@@ -159,5 +162,59 @@ export class LandingComponent implements AfterViewInit, OnDestroy {
     );
 
     elements.forEach((el) => this.revealObserver?.observe(el));
+  }
+
+  private setupCounters(): void {
+    const elements = Array.from(
+      document.querySelectorAll<HTMLElement>('[data-count]'),
+    );
+    if (!elements.length) {
+      return;
+    }
+
+    this.counterObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) {
+            continue;
+          }
+          this.counterObserver?.unobserve(entry.target);
+          this.animateCounter(entry.target as HTMLElement);
+        }
+      },
+      { threshold: 0.5 },
+    );
+
+    elements.forEach((el) => this.counterObserver?.observe(el));
+  }
+
+  private animateCounter(element: HTMLElement): void {
+    const target = Number(element.dataset['count'] ?? '0');
+    const decimals = Number(element.dataset['decimals'] ?? '0');
+    const prefix = element.dataset['prefix'] ?? '';
+    const suffix = element.dataset['suffix'] ?? '';
+
+    if (
+      !Number.isFinite(target) ||
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      element.textContent = `${prefix}${target.toFixed(decimals)}${suffix}`;
+      return;
+    }
+
+    const duration = 1500;
+    const start = performance.now();
+
+    const tick = (now: number) => {
+      const progress = Math.min((now - start) / duration, 1);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const value = target * eased;
+      element.textContent = `${prefix}${value.toFixed(decimals)}${suffix}`;
+      if (progress < 1) {
+        requestAnimationFrame(tick);
+      }
+    };
+
+    requestAnimationFrame(tick);
   }
 }
