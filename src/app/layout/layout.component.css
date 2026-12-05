@@ -426,6 +426,16 @@
   color: #334155;
 }
 
+.footer-copy a {
+  color: #64748b;
+  text-decoration: none;
+  transition: color 0.15s;
+}
+
+.footer-copy a:hover {
+  color: #e8c06a;
+}
+
 @media (max-width: 768px) {
   .layout-header {
     padding: 0.75rem 1rem;

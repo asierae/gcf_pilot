@@ -1,6 +1,7 @@
 import { Routes } from "@angular/router";
 import { LayoutComponent } from "./layout/layout.component";
 import { LandingComponent } from "./pages/landing/landing.component";
+import { PrivacyComponent } from "./pages/privacy/privacy.component";
 import { Stage1Component } from "./pages/stage1/stage1.component";
 import { Stage2Component } from "./pages/stage2/stage2.component";
 import { LoginComponent } from "./pages/login/login.component";
@@ -29,6 +30,7 @@ export const routes: Routes = [
   { path: "reset-password", component: PasswordTokenComponent },
   { path: "accept-invite", component: PasswordTokenComponent },
   { path: "home", component: LandingComponent },
+  { path: "privacy", component: PrivacyComponent },
   { path: "get-assessed", component: GetAssessedComponent },
   { path: "profile-assessment", component: ProfileAssessmentComponent },
   { path: "", redirectTo: "home", pathMatch: "full" },
