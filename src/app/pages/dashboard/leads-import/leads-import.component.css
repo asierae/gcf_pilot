@@ -377,13 +377,13 @@
 
 .leads-table {
   width: 100%;
-  min-width: 1720px;
+  min-width: 1830px;
   border-collapse: separate;
   border-spacing: 0;
 }
 
 .preview-table {
-  min-width: 1620px;
+  min-width: 1730px;
 }
 
 .leads-table th,
@@ -530,9 +530,18 @@
   min-width: 9rem;
 }
 
+/* Organization is the key field; Website only needs enough room to read. */
+.col-organization {
+  min-width: 260px;
+}
+
+.col-website {
+  min-width: 200px;
+}
+
 /* Comments grow into a textarea that spans the full column width. */
 .col-comments {
-  width: 22%;
+  width: 20%;
   min-width: 240px;
 }
 
@@ -663,7 +672,7 @@
   border-color: rgba(251, 146, 60, 0.35);
 }
 
-.priority-critical {
+.priority-very-high {
   background-color: rgba(239, 68, 68, 0.13);
   color: #fca5a5;
   border-color: rgba(239, 68, 68, 0.35);

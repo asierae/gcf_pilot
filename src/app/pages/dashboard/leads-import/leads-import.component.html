@@ -65,11 +65,11 @@
       <table class="leads-table preview-table">
         <thead>
           <tr>
-            <th>Organization</th>
+            <th class="col-organization">Organization</th>
             <th>Country</th>
             <th>Acronym</th>
             <th>Entity Type</th>
-            <th>Website</th>
+            <th class="col-website">Website</th>
             <th>Contact Email</th>
             <th>Climate Specialty</th>
             <th>Priority</th>
@@ -79,7 +79,7 @@
         </thead>
         <tbody>
           <tr *ngFor="let lead of pendingLeads; index as i">
-            <td>
+            <td class="col-organization">
               <input
                 class="cell-input"
                 [value]="lead.organization"
@@ -118,7 +118,7 @@
                 "
               />
             </td>
-            <td>
+            <td class="col-website">
               <div class="cell-with-action">
                 <input
                   class="cell-input"
@@ -347,7 +347,7 @@
                 <span class="checkbox-box"></span>
               </label>
             </th>
-            <th>
+            <th class="col-organization">
               <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'organization'" (click)="sortBy('organization')">
                 Organization <span class="sort-icon">{{ sortArrow("organization") }}</span>
               </button>
@@ -367,7 +367,7 @@
                 Entity Type <span class="sort-icon">{{ sortArrow("entityType") }}</span>
               </button>
             </th>
-            <th>
+            <th class="col-website">
               <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'website'" (click)="sortBy('website')">
                 Website <span class="sort-icon">{{ sortArrow("website") }}</span>
               </button>
@@ -424,7 +424,7 @@
                 <span class="checkbox-box"></span>
               </label>
             </td>
-            <td>
+            <td class="col-organization">
               <input
                 class="cell-input cell-strong"
                 [value]="lead.organization"
@@ -470,7 +470,7 @@
                 "
               />
             </td>
-            <td>
+            <td class="col-website">
               <div class="cell-with-action">
                 <input
                   class="cell-input"

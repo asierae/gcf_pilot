@@ -69,7 +69,7 @@ export class LeadsImportComponent implements OnInit, OnDestroy {
   readonly statusOptions = LEAD_STATUS_OPTIONS;
   readonly priorityOptions = LEAD_PRIORITY_OPTIONS;
   private readonly priorityRank: Record<LeadPriority, number> = {
-    critical: 0,
+    "very high": 0,
     high: 1,
     medium: 2,
     low: 3,
@@ -597,7 +597,7 @@ export class LeadsImportComponent implements OnInit, OnDestroy {
   }
 
   getPriorityClass(priority: LeadPriority): string {
-    return `priority-select priority-${priority.toLowerCase()}`;
+    return `priority-select priority-${priority.toLowerCase().replace(/\s+/g, "-")}`;
   }
 
   /** Adds a scheme only when missing so the link stays a safe http(s) URL. */
@@ -803,8 +803,11 @@ export class LeadsImportComponent implements OnInit, OnDestroy {
   }
 
   private normalizePriority(value: string): LeadPriority {
+    const normalized = String(value).trim().toLowerCase();
+    // Imported files may still carry the old top-level label.
+    if (normalized === "critical") return "very high";
     const priorityOption = this.priorityOptions.find(
-      (priority) => priority.toLowerCase() === String(value).trim().toLowerCase(),
+      (priority) => priority.toLowerCase() === normalized,
     );
     return priorityOption ?? "low";
   }

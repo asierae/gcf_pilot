@@ -123,7 +123,7 @@ type SubmissionStatus = 'Pending' | 'Passed' | 'Failed';
 
 const SUBMISSION_STATUSES: SubmissionStatus[] = ['Pending', 'Passed', 'Failed'];
 const LEAD_STATUSES = ['Pending', 'Contacted', 'Qualified', 'Rejected'];
-const LEAD_PRIORITIES = ['low', 'medium', 'high', 'critical'];
+const LEAD_PRIORITIES = ['low', 'medium', 'high', 'very high'];
 
 interface StagePayload {
   submittedAt: string;
@@ -195,7 +195,7 @@ interface LeadRecord {
   readinessScore: number;
   suggestedRoute: string;
   source: string;
-  /** Drives the admin leads ordering: critical first, low last. */
+  /** Drives the admin leads ordering: very high first, low last. */
   priority?: string;
   createdAt: string;
   updatedAt: string;
@@ -232,7 +232,7 @@ interface LeadRow {
   readiness_score: number | null;
   suggested_route: string | null;
   source: string | null;
-  /** low | medium | high | critical. */
+  /** low | medium | high | very high. */
   priority: string | null;
   created_at: string;
   updated_at: string;
@@ -4969,7 +4969,7 @@ async function listLeads(env: Env): Promise<Response> {
   const { results } = await env.DB.prepare(
     `SELECT * FROM leads
       ORDER BY CASE priority
-        WHEN 'critical' THEN 0 WHEN 'high' THEN 1
+        WHEN 'very high' THEN 0 WHEN 'high' THEN 1
         WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END,
         created_at DESC`,
   ).all<LeadRow>();

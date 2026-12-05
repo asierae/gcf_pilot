@@ -54,7 +54,7 @@ CREATE TABLE IF NOT EXISTS leads (
   suggested_route   TEXT NOT NULL DEFAULT '',
   -- manual | import | profile
   source            TEXT NOT NULL DEFAULT 'manual',
-  -- low | medium | high | critical (drives the admin leads ordering).
+  -- low | medium | high | very high (drives the admin leads ordering).
   priority          TEXT NOT NULL DEFAULT 'low',
   created_at        TEXT NOT NULL,
   updated_at        TEXT NOT NULL,

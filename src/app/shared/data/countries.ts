@@ -93,6 +93,8 @@ const CODE_ALIASES: Record<string, string> = {
   vietnam: "VN",
   "viet nam": "VN",
   laos: "LA",
+  "lao pdr": "LA",
+  "kyrgyz republic": "KG",
   syria: "SY",
   iran: "IR",
   moldova: "MD",
