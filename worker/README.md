@@ -55,6 +55,14 @@ npx wrangler d1 execute averacapital-db --local --file=worker/migrations/2026-11
 npx wrangler d1 execute averacapital-db --remote --file=worker/migrations/2026-11-20_leads_priority.sql
 ```
 
+Leads now store the top priority as `very high` instead of `critical`. Run
+the rename migration once on existing databases:
+
+```powershell
+npx wrangler d1 execute averacapital-db --local --file=worker/migrations/2026-12-05_leads_priority_very_high.sql
+npx wrangler d1 execute averacapital-db --remote --file=worker/migrations/2026-12-05_leads_priority_very_high.sql
+```
+
 ## 3. Configure secrets
 
 ```powershell
