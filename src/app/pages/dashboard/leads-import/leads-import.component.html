@@ -267,22 +267,37 @@
           [value]="searchQuery"
           (input)="onSearchInput($event)"
         />
-        <select class="as-filter add-select" [value]="statusFilter" (change)="onStatusFilterChange($event)" aria-label="Filter by status">
-          <option value="all">All statuses</option>
-          @for (s of statusOptions; track s) {
-            <option [value]="s">{{ s }}</option>
-          }
-        </select>
         <button
           type="button"
           class="search-clear"
-          *ngIf="hasSearch || statusFilter !== 'all'"
+          *ngIf="hasSearch"
           (click)="clearSearch()"
-          aria-label="Clear filter"
+          aria-label="Clear search"
         >
           ×
         </button>
       </label>
+      <select
+        [class]="statusFilter === 'all' ? 'status-select status-filter-all' : getStatusClass($any(statusFilter))"
+        [value]="statusFilter"
+        (change)="onStatusFilterChange($event)"
+        aria-label="Filter by status"
+      >
+        <option value="all">All statuses</option>
+        @for (s of statusOptions; track s) {
+          <option [value]="s">{{ s }}</option>
+        }
+      </select>
+      <button
+        type="button"
+        class="search-clear"
+        *ngIf="statusFilter !== 'all'"
+        (click)="statusFilter = 'all'; currentPage = 1"
+        aria-label="Clear status filter"
+        title="Clear status filter"
+      >
+        ×
+      </button>
       <span class="toolbar-hint">
         Click any cell to edit it inline
       </span>
