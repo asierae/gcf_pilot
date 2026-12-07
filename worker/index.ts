@@ -10,8 +10,8 @@
  *  - R2  (binding DOCUMENTS) -> uploaded PDFs/documents, served via /api/files/*
  *
  * Auth
- *  - POST /api/login exchanges admin credentials for API_TOKEN.
- *  - Every admin route requires `Authorization: Bearer <API_TOKEN>`.
+ *  - Staff logins issue expiring, per-user bearer sessions.
+ *  - The legacy API token grants admin API access, but never superadmin access.
  *  - Applicant submissions and file uploads stay public, matching the
  *    previous direct-to-browser storage behaviour.
  */
@@ -166,6 +166,8 @@ interface ApplicantRow {
 }
 
 interface LeadRecord {
+  contacts: { email: string; role: string }[];
+  contactedBy?: string;
   id: string;
   region: string;
   country: string;
@@ -203,6 +205,8 @@ interface LeadRecord {
 }
 
 interface LeadRow {
+  contacts: string | null;
+  contacted_by: string | null;
   id: string;
   region: string | null;
   country: string | null;
@@ -611,7 +615,11 @@ function rowToApplicant(row: ApplicantRow): ApplicantRecord {
 }
 
 function rowToLead(row: LeadRow): LeadRecord {
+  const contacts = parseJson<LeadRecord['contacts'] | null>(row.contacts, null)
+    ?? legacyContacts(row.contact_email ?? '', row.contact_role ?? '');
   return {
+    contacts,
+    contactedBy: row.contacted_by ?? undefined,
     id: row.id,
     region: row.region ?? '',
     country: row.country ?? '',
@@ -619,7 +627,7 @@ function rowToLead(row: LeadRow): LeadRecord {
     acronym: row.acronym ?? '',
     entityType: row.entity_type ?? '',
     website: row.website ?? '',
-    contactEmail: row.contact_email ?? '',
+    contactEmail: contacts.find(c => c.email === row.contact_email)?.email ?? contacts[0]?.email ?? '',
     climateSpecialty: row.climate_specialty ?? '',
     comments: row.comments ?? '',
     status: row.status ?? 'Pending',
@@ -2911,7 +2919,7 @@ async function sendEmail(env: Env, message: OutgoingEmail): Promise<boolean> {
 type SubmissionForm = 'pre-screening' | 'stage 2' | 'readiness';
 
 interface SubmissionNotice {
-  form: SubmissionForm;
+  form: SubmissionForm | 'profile';
   organizationName: string;
   contactName: string;
   contactEmail: string;
@@ -2922,19 +2930,19 @@ interface SubmissionNotice {
 async function notifySubmission(env: Env, notice: SubmissionNotice): Promise<void> {
   if (!env.RESEND_API_KEY) return;
 
-  const label =
-    notice.form === 'readiness'
-      ? 'readiness application'
-      : notice.form === 'stage 2'
-        ? 'stage 2 application'
-        : 'pre-screening questionnaire';
+  const label = {
+    readiness: 'readiness application',
+    profile: 'profile assessment',
+    'stage 2': 'accreditation application',
+    'pre-screening': 'pre-screening questionnaire',
+  }[notice.form];
   const org = notice.organizationName || 'your organization';
   const site = siteUrl(env);
   const brand = { site, inbox: contactEmail(env) };
-  const wizardPath = notice.form === 'readiness' ? '/readiness' : '/stage1';
+  const wizardPath = notice.form === 'readiness' ? '/readiness' : notice.form === 'stage 2' ? '/stage2' : '/stage1';
 
   try {
-    if (EMAIL_PATTERN.test(notice.contactEmail)) {
+    if (notice.form !== 'profile' && EMAIL_PATTERN.test(notice.contactEmail)) {
       const receipt: EmailContent = {
         kicker: 'Submission received',
         title: `Thank you, ${notice.contactName || 'there'}`,
@@ -2977,7 +2985,8 @@ async function notifySubmission(env: Env, notice: SubmissionNotice): Promise<voi
     };
 
     await sendEmail(env, {
-      to: contactEmail(env),
+      to: notice.form === 'profile' ? 'advisory@averacapitalaccess.com'
+        : [...new Set([contactEmail(env).toLowerCase(), 'advisory@averacapitalaccess.com'])],
       subject: `New ${label}: ${org}`,
       html: renderEmailHtml(internal, brand),
       text: renderEmailText(internal, brand),
@@ -3079,21 +3088,43 @@ function checkCredentials(env: Env, username: string, password: string): boolean
   return false;
 }
 
-function checkAdmin(env: Env, request: Request): Response | null {
-  if (!env.API_TOKEN) {
-    return json(
-      { error: 'API_TOKEN is not configured on the Worker. Run: wrangler secret put API_TOKEN' },
-      503,
-    );
+interface StaffActor { id: string; username: string; role: string }
+const actors = new WeakMap<Request, StaffActor>();
+
+async function sessionDigest(token: string): Promise<string> {
+  return toHex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))));
+}
+
+async function recordLogin(env: Env, user: StaffActor, legacy = false): Promise<string | undefined> {
+  const statements = [env.DB.prepare("INSERT INTO user_activity(user_id, username, kind) VALUES (?, ?, 'login')")
+    .bind(user.id, user.username)];
+  let token: string | undefined;
+  if (user.role === 'admin' || user.role === 'superadmin') {
+    token = randomToken();
+    statements.push(env.DB.prepare("DELETE FROM staff_sessions WHERE expires_at <= CURRENT_TIMESTAMP"),
+      env.DB.prepare("INSERT INTO staff_sessions VALUES (?, ?, ?, datetime('now','+12 hours'))")
+        .bind(await sessionDigest(token), user.id, legacy ? user.username : null));
   }
+  await env.DB.batch(statements);
+  return token;
+}
+
+async function checkAdmin(env: Env, request: Request): Promise<Response | null> {
   const header = request.headers.get('Authorization') ?? '';
   const token = header.toLowerCase().startsWith('bearer ')
     ? header.slice(7).trim()
     : (request.headers.get('X-API-Token') ?? '').trim();
 
-  if (!token || !safeEqual(token, env.API_TOKEN)) {
-    return json({ error: 'Unauthorized. Sign in again.' }, 401);
-  }
+  if (token && env.API_TOKEN && safeEqual(token, env.API_TOKEN)) return null;
+  const actor = token && await env.DB.prepare(`SELECT s.user_id AS id,
+    coalesce(s.legacy_name,u.username) AS username,
+    CASE WHEN s.legacy_name IS NOT NULL THEN 'admin' ELSE u.role END AS role
+    FROM staff_sessions s LEFT JOIN users u ON u.id=s.user_id
+    WHERE s.digest=? AND s.expires_at>CURRENT_TIMESTAMP AND
+    (s.legacy_name IS NOT NULL OR (u.status='active' AND u.role IN ('admin','superadmin')))`)
+    .bind(await sessionDigest(token)).first<StaffActor>();
+  if (!actor) return json({ error: 'Unauthorized. Sign in again.' }, 401);
+  actors.set(request, actor);
   return null;
 }
 
@@ -3130,7 +3161,7 @@ async function login(request: Request, env: Env): Promise<Response> {
 
       return json({
         user: publicUser(account),
-        token: account.role === 'admin' ? env.API_TOKEN : undefined,
+        token: await recordLogin(env, account),
       });
     }
 
@@ -3153,7 +3184,7 @@ async function login(request: Request, env: Env): Promise<Response> {
   }
 
   return json({
-    token: env.API_TOKEN,
+    token: await recordLogin(env, { id: `legacy-${usernameOrEmail}`, username: usernameOrEmail, role: 'admin' }, true),
     username: usernameOrEmail,
     user: {
       id: `legacy-${usernameOrEmail}`,
@@ -3171,6 +3202,7 @@ async function login(request: Request, env: Env): Promise<Response> {
  * ------------------------------------------------------------------ */
 
 interface UserRow {
+  invited_until: string | null;
   id: string;
   username: string;
   email: string;
@@ -3185,6 +3217,7 @@ interface UserRow {
 }
 
 interface PublicUser {
+  invitationPending: boolean;
   id: string;
   username: string;
   email: string;
@@ -3285,6 +3318,7 @@ function randomToken(): string {
 
 function publicUser(row: UserRow): PublicUser {
   return {
+    invitationPending: !row.password_hash && !!row.invited_until && Date.parse(row.invited_until) > Date.now(),
     id: row.id,
     username: row.username,
     email: row.email,
@@ -3334,7 +3368,7 @@ async function listUsers(env: Env): Promise<Response> {
 function readUserInput(body: JsonObject): {
   username: string;
   email: string;
-  role: 'admin' | 'applicant';
+  role: 'admin' | 'superadmin' | 'applicant';
   status: 'active' | 'pending' | 'suspended';
   organizationId?: string;
   organizationName?: string;
@@ -3353,7 +3387,7 @@ function readUserInput(body: JsonObject): {
     throw new HttpError(400, 'Enter a valid email address.');
   }
 
-  const role = body.role === 'admin' ? 'admin' : 'applicant';
+  const role = body.role === 'superadmin' || body.role === 'admin' ? body.role : 'applicant';
   const status =
     body.status === 'active' || body.status === 'suspended'
       ? body.status
@@ -3377,6 +3411,7 @@ function optionalString(value: unknown): string | undefined {
 async function createUser(request: Request, env: Env): Promise<Response> {
   const body = await readJson<JsonObject>(request);
   const input = readUserInput(body);
+  if (input.role === 'superadmin' && actors.get(request)?.role !== 'superadmin') throw new HttpError(403, 'Superadmin required.');
 
   const existingUsername = await findUser(env, 'username', input.username);
   if (existingUsername) {
@@ -3390,7 +3425,7 @@ async function createUser(request: Request, env: Env): Promise<Response> {
 
   const now = new Date().toISOString();
   const id = `usr-${crypto.randomUUID()}`;
-  const status = input.status;
+  const status = body.invite === true ? 'pending' : input.status;
 
   await env.DB.prepare(
     `INSERT INTO users (
@@ -3425,7 +3460,7 @@ async function createUser(request: Request, env: Env): Promise<Response> {
   }
 
   return json(
-    { user: row ? publicUser(row) : null, invited, inviteError },
+    { user: row ? { ...publicUser(row), invitationPending: invited } : null, invited, inviteError },
     201,
   );
 }
@@ -3444,7 +3479,8 @@ async function updateUser(
   if (!EMAIL_PATTERN.test(email)) {
     return json({ error: 'Enter a valid email address.' }, 400);
   }
-  const role = body.role === 'admin' ? 'admin' : body.role === 'applicant' ? 'applicant' : row.role;
+  const role = body.role === 'superadmin' || body.role === 'admin' || body.role === 'applicant' ? body.role : row.role;
+  if ((role === 'superadmin' || row.role === 'superadmin') && actors.get(request)?.role !== 'superadmin') throw new HttpError(403, 'Superadmin required.');
   const status =
     body.status === 'active' || body.status === 'pending' || body.status === 'suspended'
       ? body.status
@@ -3460,12 +3496,13 @@ async function updateUser(
     if (taken) return json({ error: 'That email is already registered.' }, 409);
   }
 
-  await env.DB.prepare(
+  const result = await env.DB.prepare(
     `UPDATE users SET
        username = ?, email = ?, role = ?, status = ?,
        organization_id = ?, organization_name = ?, organization_acronym = ?,
+       invited_until = CASE WHEN role <> ? OR email <> ? THEN NULL ELSE invited_until END,
        updated_at = ?
-     WHERE id = ?`,
+     WHERE id = ? AND role = ? RETURNING *`,
   )
     .bind(
       username,
@@ -3475,18 +3512,26 @@ async function updateUser(
       optionalString(body.organizationId) ?? row.organization_id,
       optionalString(body.organizationName) ?? row.organization_name,
       optionalString(body.organizationAcronym) ?? row.organization_acronym,
+      role,
+      email,
       new Date().toISOString(),
       id,
+      row.role,
     )
-    .run();
+    .first<UserRow>();
 
-  const updated = await findUser(env, 'id', id);
-  return json({ user: updated ? publicUser(updated) : null });
+  if (!result) throw new HttpError(409, 'Account changed. Reload and try again.');
+  return json({ user: publicUser(result) });
 }
 
-async function deleteUser(env: Env, id: string): Promise<Response> {
-  await env.DB.prepare('DELETE FROM user_tokens WHERE user_id = ?').bind(id).run();
-  await env.DB.prepare('DELETE FROM users WHERE id = ?').bind(id).run();
+async function deleteUser(env: Env, id: string, request: Request): Promise<Response> {
+  const row = await findUser(env, 'id', id);
+  if (!row) return empty();
+  if (row.role === 'superadmin' && actors.get(request)?.role !== 'superadmin') throw new HttpError(403, 'Superadmin required.');
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM user_tokens WHERE user_id IN (SELECT id FROM users WHERE id=? AND role=?)').bind(id, row.role),
+    env.DB.prepare('DELETE FROM users WHERE id=? AND role=?').bind(id, row.role),
+  ]);
   return empty();
 }
 
@@ -3845,6 +3890,9 @@ async function sendInvite(
 
   const token = await issueUserToken(env, user.id, 'invite', 7 * 24 * 60);
   const sent = await sendAccountEmail(env, user, 'invite', token);
+  if (!sent) await env.DB.prepare('DELETE FROM user_tokens WHERE token=?').bind(token).run();
+  await env.DB.prepare(`UPDATE users SET invited_until=(SELECT expires_at FROM user_tokens WHERE token=? AND used_at IS NULL)
+    WHERE id=?`).bind(token, user.id).run();
   return sent
     ? { sent: true }
     : { sent: false, error: 'Resend could not deliver the invitation email.' };
@@ -3858,6 +3906,8 @@ async function inviteUser(
   const user = await findUser(env, 'id', id);
   if (!user) return json({ error: 'User not found.' }, 404);
 
+  if (user.role === 'superadmin' && actors.get(request)?.role !== 'superadmin') throw new HttpError(403, 'Superadmin required.');
+  if (user.password_hash || user.status === 'suspended') throw new HttpError(409, 'Account is not awaiting activation.');
   const result = await sendInvite(env, user);
   if (!result.sent) {
     return json({ error: result.error ?? 'Could not send the invitation.' }, 502);
@@ -4910,6 +4960,11 @@ async function patchApplicant(
  * Leads
  * ------------------------------------------------------------------ */
 
+function legacyContacts(addresses: string, role: string): LeadRecord['contacts'] {
+  return addresses.split(';').map(email => email.trim()).filter(Boolean)
+    .map((email, index) => ({ email, role: index === 0 ? role : '' }));
+}
+
 function normalizeLeadInput(raw: unknown): Omit<LeadRecord, 'id' | 'createdAt' | 'updatedAt'> {
   const lead = asObject(raw, 'lead');
   const read = (key: string): string =>
@@ -4917,6 +4972,15 @@ function normalizeLeadInput(raw: unknown): Omit<LeadRecord, 'id' | 'createdAt' |
 
   const status = read('status');
   const priority = read('priority');
+  const contacts = Array.isArray(lead.contacts)
+    ? lead.contacts.map(item => {
+        const contact = asObject(item, 'contact');
+        const email = asString(contact.email, 'email').trim();
+        if (!email || email.includes(';')) throw new HttpError(400, 'Enter one email per contact.');
+        return { email, role: optionalString(contact.role) ?? '' };
+      })
+    : legacyContacts(read('contactEmail'), read('contactRole'));
+  const selected = contacts.find(c => c.email === read('contactEmail')) ?? contacts[0];
   const documents = Array.isArray(lead.availableDocuments)
     ? lead.availableDocuments.filter((item): item is string => typeof item === 'string')
     : typeof lead.availableDocuments === 'string'
@@ -4930,12 +4994,13 @@ function normalizeLeadInput(raw: unknown): Omit<LeadRecord, 'id' | 'createdAt' |
     acronym: read('acronym'),
     entityType: read('entityType'),
     website: read('website'),
-    contactEmail: read('contactEmail'),
+    contacts,
+    contactEmail: selected?.email ?? '',
     climateSpecialty: read('climateSpecialty'),
     comments: read('comments'),
     status: LEAD_STATUSES.includes(status) ? status : 'Pending',
     contactName: read('contactName'),
-    contactRole: read('contactRole'),
+    contactRole: selected?.role ?? '',
     objective: read('objective'),
     financing: read('financing'),
     timeline: read('timeline'),
@@ -4992,7 +5057,9 @@ async function createLeads(request: Request, env: Env): Promise<Response> {
   const now = new Date().toISOString();
   const created: LeadRecord[] = body.leads.map((raw) => {
     const lead = normalizeLeadInput(raw);
-    return { ...lead, id: generateId(), createdAt: now, updatedAt: now };
+    if (lead.status === 'Contacted' && !actors.has(request)) throw new HttpError(401, 'Sign in again to record who contacted this lead.');
+    return { ...lead, contactedBy: lead.status === 'Contacted' ? actors.get(request)?.username : undefined,
+      id: generateId(), createdAt: now, updatedAt: now };
   });
 
   await env.DB.batch(
@@ -5005,8 +5072,8 @@ async function createLeads(request: Request, env: Env): Promise<Response> {
             operating_history, available_documents, project_stage, project_country,
             project_sector, access_type, compliance_issues, challenge, engagement,
             consent, readiness_score, suggested_route, source, priority,
-            created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            created_at, updated_at, contacts, contacted_by, contacted_by_id)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       ).bind(
         lead.id,
         lead.region,
@@ -5040,6 +5107,9 @@ async function createLeads(request: Request, env: Env): Promise<Response> {
         lead.priority,
         lead.createdAt,
         lead.updatedAt,
+        JSON.stringify(lead.contacts),
+        lead.contactedBy ?? null,
+        lead.contactedBy ? actors.get(request)!.id : null,
       ),
     ),
   );
@@ -5052,11 +5122,23 @@ async function updateLead(
   env: Env,
   id: string,
 ): Promise<Response> {
-  const body = await readJson<{ lead?: unknown }>(request);
-  const lead = normalizeLeadInput(body.lead);
+  const body = await readJson<{ lead?: unknown; expectedUpdatedAt?: string }>(request);
+  const current = await env.DB.prepare('SELECT * FROM leads WHERE id=?').bind(id).first<LeadRow>();
+  if (!current) throw new HttpError(404, 'Lead not found.');
+  const input = asObject(body.lead, 'lead');
+  // Older clients send a single email even for unrelated edits.
+  if (!Array.isArray(input.contacts) && current.contacts) {
+    const saved = rowToLead(current);
+    input.contacts = input.contactEmail === saved.contactEmail ? saved.contacts : [
+      ...legacyContacts(optionalString(input.contactEmail) ?? '', optionalString(input.contactRole) ?? ''),
+      ...saved.contacts.filter(c => c.email !== saved.contactEmail && c.email !== input.contactEmail),
+    ];
+  }
+  const lead = normalizeLeadInput(input);
   const now = new Date().toISOString();
-
-  await env.DB.prepare(
+  const actor = actors.get(request);
+  if (!actor && lead.status === 'Contacted' && current.status !== lead.status) throw new HttpError(401, 'Sign in again to record who contacted this lead.');
+  const saved = await env.DB.prepare(
     `UPDATE leads
         SET region = ?, country = ?, organization = ?, acronym = ?, entity_type = ?,
             website = ?, contact_email = ?, climate_specialty = ?, comments = ?,
@@ -5065,8 +5147,10 @@ async function updateLead(
             available_documents = ?, project_stage = ?, project_country = ?,
             project_sector = ?, access_type = ?, compliance_issues = ?,
             challenge = ?, engagement = ?, consent = ?, readiness_score = ?,
-            suggested_route = ?, source = ?, priority = ?, updated_at = ?
-      WHERE id = ?`,
+            suggested_route = ?, source = ?, priority = ?, updated_at = ?, contacts = ?,
+            contacted_by = CASE WHEN status IS NOT 'Contacted' AND ?='Contacted' THEN ? ELSE contacted_by END,
+            contacted_by_id = CASE WHEN status IS NOT 'Contacted' AND ?='Contacted' THEN ? ELSE contacted_by_id END
+      WHERE id = ? AND updated_at = ? RETURNING *`,
   )
     .bind(
       lead.region,
@@ -5099,11 +5183,14 @@ async function updateLead(
       lead.source,
       lead.priority,
       now,
+      JSON.stringify(lead.contacts),
+      lead.status, actor?.username ?? null,
+      lead.status, actor?.id ?? null,
       id,
+      body.expectedUpdatedAt ?? current.updated_at,
     )
-    .run();
-
-  return empty();
+    .first<LeadRow>();
+  return saved ? json({ lead: rowToLead(saved) }) : json({ error: 'This lead has changed. Reload before saving.' }, 409);
 }
 
 /* ------------------------------------------------------------------ *
@@ -5728,6 +5815,12 @@ async function createProfileAssessment(
     )
     .run();
 
+  await notifySubmission(env, {
+    form: 'profile', organizationName: created.organization, contactName: created.contactName,
+    contactEmail: created.contactEmail,
+    details: [{ label: 'Country', value: created.country }, { label: 'Submitted', value: now }],
+  });
+
   // An unknown contact becomes an inactive applicant account so an admin can
   // review and send an invitation manually. Never fail the saved lead if the
   // account cannot be provisioned (e.g. users table not applied yet).
@@ -6021,7 +6114,7 @@ async function withAdmin(
   request: Request,
   handler: () => Promise<Response>,
 ): Promise<Response> {
-  const authError = checkAdmin(env, request);
+  const authError = await checkAdmin(env, request);
   if (authError) return authError;
   return handler();
 }
@@ -6065,6 +6158,26 @@ async function handleApi(request: Request, env: Env, path: string): Promise<Resp
     return methodNotAllowed('GET, POST');
   }
 
+  if (path === '/api/admin/activity' && method === 'GET') {
+    return withAdmin(env, request, async () => {
+      if (actors.get(request)?.role !== 'superadmin') throw new HttpError(403, 'Superadmin required.');
+      const users = await env.DB.prepare(`WITH identities AS (
+        SELECT id, username FROM users UNION ALL
+        SELECT user_id, max(username) FROM user_activity WHERE user_id NOT IN (SELECT id FROM users) GROUP BY user_id
+      ) SELECT i.id, i.username, max(a.occurred_at) AS lastLogin
+        FROM identities i LEFT JOIN user_activity a ON a.user_id=i.id AND a.kind='login'
+        GROUP BY i.id,i.username ORDER BY i.username`).all();
+      const scale = new URL(request.url).searchParams.get('period') === 'month' ? 'month' : 'week';
+      const bucket = scale === 'month' ? "date(occurred_at,'start of month')" : "date(occurred_at,'-6 days','weekday 1')";
+      const start = scale === 'month' ? "date('now','start of month','-11 months')" : "date('now','-6 days','weekday 1','-77 days')";
+      const activity = await env.DB.prepare(`SELECT user_id AS userId, ${bucket} AS period,
+        count(DISTINCT CASE WHEN kind='contact' THEN lead_id END) AS contacts,
+        sum(kind='login') AS logins FROM user_activity WHERE occurred_at >= ${start}
+        GROUP BY user_id,period ORDER BY period`).all();
+      return json({ users: users.results, activity: activity.results });
+    });
+  }
+
   const userInviteMatch = /^\/api\/users\/([^/]+)\/invite$/.exec(path);
   if (userInviteMatch) {
     if (method !== 'POST') return methodNotAllowed('POST');
@@ -6079,7 +6192,7 @@ async function handleApi(request: Request, env: Env, path: string): Promise<Resp
       return withAdmin(env, request, () => updateUser(request, env, id));
     }
     if (method === 'DELETE') {
-      return withAdmin(env, request, () => deleteUser(env, id));
+      return withAdmin(env, request, () => deleteUser(env, id, request));
     }
     return methodNotAllowed('PATCH, DELETE');
   }

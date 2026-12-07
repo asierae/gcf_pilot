@@ -29,6 +29,9 @@ CREATE TABLE IF NOT EXISTS leads (
   acronym           TEXT NOT NULL DEFAULT '',
   entity_type       TEXT NOT NULL DEFAULT '',
   website           TEXT NOT NULL DEFAULT '',
+  contacts TEXT,
+  contacted_by TEXT,
+  contacted_by_id TEXT,
   contact_email     TEXT NOT NULL DEFAULT '',
   climate_specialty TEXT NOT NULL DEFAULT '',
   comments          TEXT NOT NULL DEFAULT '',
@@ -212,6 +215,7 @@ CREATE TABLE IF NOT EXISTS users (
   username             TEXT NOT NULL COLLATE NOCASE UNIQUE,
   email                TEXT NOT NULL DEFAULT '' COLLATE NOCASE UNIQUE,
   password_hash        TEXT,
+  invited_until TEXT,
   role                 TEXT NOT NULL DEFAULT 'applicant',
   status               TEXT NOT NULL DEFAULT 'pending',
   organization_id      TEXT,
@@ -262,3 +266,30 @@ SELECT
 FROM applicants a
 WHERE a.stage1 IS NOT NULL
   AND COALESCE(json_extract(a.stage1, '$.data.applicantAcronym'), '') <> '';
+
+CREATE TABLE IF NOT EXISTS staff_sessions (
+  digest TEXT PRIMARY KEY, user_id TEXT NOT NULL, legacy_name TEXT, expires_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS user_activity (
+  user_id TEXT NOT NULL, username TEXT NOT NULL, kind TEXT NOT NULL,
+  lead_id TEXT, occurred_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+);
+CREATE INDEX IF NOT EXISTS idx_activity_user_time ON user_activity(user_id, occurred_at);
+CREATE TRIGGER IF NOT EXISTS revoke_staff_access AFTER UPDATE OF role,status,email,password_hash ON users
+WHEN OLD.role IS NOT NEW.role OR OLD.status IS NOT NEW.status OR OLD.email IS NOT NEW.email OR OLD.password_hash IS NOT NEW.password_hash
+BEGIN
+  DELETE FROM staff_sessions WHERE user_id = NEW.id;
+  DELETE FROM user_tokens WHERE user_id = NEW.id AND (OLD.role IS NOT NEW.role OR OLD.email IS NOT NEW.email);
+END;
+CREATE TRIGGER IF NOT EXISTS lead_contact_update AFTER UPDATE OF status ON leads
+WHEN NEW.status = 'Contacted' AND OLD.status IS NOT 'Contacted' AND NEW.contacted_by_id IS NOT NULL
+BEGIN
+  INSERT INTO user_activity(user_id,username,kind,lead_id)
+  VALUES (NEW.contacted_by_id,NEW.contacted_by,'contact',NEW.id);
+END;
+CREATE TRIGGER IF NOT EXISTS lead_contact_insert AFTER INSERT ON leads
+WHEN NEW.status = 'Contacted' AND NEW.contacted_by_id IS NOT NULL
+BEGIN
+  INSERT INTO user_activity(user_id,username,kind,lead_id)
+  VALUES (NEW.contacted_by_id,NEW.contacted_by,'contact',NEW.id);
+END;

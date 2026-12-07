@@ -239,8 +239,8 @@ Public (no token):
   account yet, a passwordless `applicant` user with status `pending` is created
   for manual approval through Settings → Users.
 - `POST /api/login` — `{ username, password }` → `{ user, token? }`. Portal
-  accounts are verified against the D1 `users` table; `token` (the admin API
-  token) is only returned for admins. The env-based `ADMIN_ACCOUNTS` /
+  accounts are verified against D1. Admins and superadmins get individual
+  12-hour bearer sessions. The env-based `ADMIN_ACCOUNTS` /
   `ADMIN_USERNAME` fallback still works.
 - `POST /api/auth/forgot-password` — `{ username }` (username or email). Emails
   a one-time reset link from `CONTACT_EMAIL`. 501 without `RESEND_API_KEY`.
@@ -251,7 +251,12 @@ Public (no token):
 - `GET /api/auth/token/:token` — `{ token: { kind, username, email } }` used by
   the reset / invite pages to greet the account holder.
 
-Admin (`Authorization: Bearer <API_TOKEN>`):
+Admin (`Authorization: Bearer <session>`; the legacy API token also works for automation):
+
+- `GET /api/admin/activity?period=week|month` requires a superadmin session.
+  The first superadmin must be designated in D1 by promoting a verified active
+  staff account. Subsequent superadmins can be assigned through User Management.
+  Users must sign in again after promotion. Shared tokens cannot assign this role.
 
 - `GET /api/accreditation/submissions` — every Stage 2 submission from
   `accreditation_submissions`, plus approved (`Passed`) pre-screenings that never
