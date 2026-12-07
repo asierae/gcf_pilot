@@ -1,9 +1,13 @@
 # PROJECT_STATUS.md — registro de desarrollo
 
-> Estado a **2026-12-05** (tras añadir columnas redimensionables con ancho recordado en las tablas admin y una política de privacidad pública en `/privacy`; antes, ajustes de la tabla de Leads: columnas Organization/Website más anchas y prioridad `very high` en lugar de `critical`). `git status -sb`: `master` **5 commits por delante de `origin/master`** (sin push todavía).
+> Estado a **2026-12-08** (tras añadir el rol superadmin con actividad por usuario, sesiones individuales de 12 h, contactos múltiples en Leads y avisos internos de los cuatro formularios). `git status -sb`: `master` **por delante de `origin/master`** hasta el push de esta entrega.
 > Este archivo se actualiza al terminar cada tarea importante. Para contexto permanente, ver `AGENTS.md`.
 
 ## Resumen
+
+2026-12-08: el login abre el dashboard del rol y `/dashboard` redirige a `/dashboard/overview`; la tabla de pre-screening pasa a `/dashboard/prescreening` (enlace del menú y breadcrumbs actualizados). Superadmin añade actividad por usuario (último acceso, accesos y leads distintos contactados por semana/mes en UTC). La atribución comienza con el nuevo Worker; no se ha asignado un superadmin inicial ni se ha inventado historial. Leads admite varios contactos con correo y puesto y recuerda el destinatario. User Management distingue invitaciones pendientes de cuentas por invitar. Guardar organización está también en la cabecera.
+
+Migración `2026-12-07_lead_contacts_activity.sql` aplicada en D1 local y remota: 339 leads con correo migrados, cuatro con varios contactos, sin discrepancias en el destinatario inicial. Verificados permisos y métricas en SQLite y los avisos de los cuatro formularios a `advisory@averacapitalaccess.com` con entrega simulada. Pendientes: entrega real de correos, comprobación en navegador y designación del primer superadmin.
 
 Leads regionales (2026-12-04): verificados en producción `entity_type`, `climate_specialty` y `comments` en inglés para las 488 altas. De los 489 leads sin correo, se completaron 239 con direcciones publicadas y se verificaron en D1; quedan 250 sin dirección confirmada. Las fuentes y pendientes están en el CSV de revisión local, fuera del repositorio.
 
