@@ -23,7 +23,7 @@ const ROUTE_MAP: Record<string, CrumbDef[]> = {
   "/my-organization": [{ key: "NAV.MY_ORGANIZATION" }],
   "/dashboard/overview": [{ key: "DASHBOARD.TITLE" }],
   "/dashboard/applicant": [{ key: "APPLICANT_DASHBOARD.TITLE" }],
-  "/dashboard": [{ key: "NAV.ACCREDITATION_SUBM" }],
+  "/dashboard/prescreening": [{ key: "NAV.ACCREDITATION_SUBM" }],
   "/dashboard/accreditation": [
     { key: "DASHBOARD.TITLE", link: "/dashboard/overview" },
     { key: "ACCREDITATION_SUBMISSIONS.TITLE" },
@@ -121,7 +121,7 @@ export class BreadcrumbComponent {
       this.crumbs = [
         {
           label: this.translate.instant("NAV.ACCREDITATION_SUBM"),
-          link: "/dashboard",
+          link: "/dashboard/prescreening",
         },
         { label: ctx ?? this.translate.instant("NAV.SUBMISSION") },
       ];

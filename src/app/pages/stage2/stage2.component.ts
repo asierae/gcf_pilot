@@ -167,7 +167,7 @@ export class Stage2Component implements OnInit, OnDestroy {
     watchStage1ConditionalRequirements(this.form);
     this.buildQuestionMeta();
 
-    this.isAdmin = this.authService.currentUserValue?.role === 'admin';
+    this.isAdmin = this.authService.isAdmin;
     this.isLoggedIn = this.authService.isLoggedIn;
     if (!this.isAdmin) {
       this.viewMode = 'grid';

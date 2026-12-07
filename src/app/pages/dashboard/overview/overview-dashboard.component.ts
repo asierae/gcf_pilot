@@ -20,6 +20,8 @@ import {
   type GeoPermissibleObjects,
 } from "d3";
 import { ApiService } from "../../../services/api.service";
+import { AuthService } from "../../../services/auth.service";
+import { UserActivityComponent } from "./user-activity.component";
 import { BreadcrumbService } from "../../../services/breadcrumb.service";
 import {
   AdminStats,
@@ -280,11 +282,13 @@ interface StatusRow {
 @Component({
   selector: "app-overview-dashboard",
   standalone: true,
-  imports: [CommonModule, RouterLink, TranslatePipe],
+  imports: [CommonModule, RouterLink, TranslatePipe, UserActivityComponent],
   templateUrl: "./overview-dashboard.component.html",
   styleUrl: "./overview-dashboard.component.css",
 })
 export class OverviewDashboardComponent implements OnInit {
+  readonly auth = inject(AuthService);
+  showActivity = false;
   private readonly destroyRef = inject(DestroyRef);
   private world: WorldCollection | null = null;
   private lastUpdatedAt: Date | null = null;

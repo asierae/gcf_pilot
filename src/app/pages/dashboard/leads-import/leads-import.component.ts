@@ -19,7 +19,7 @@ import {
 import { StorageService } from "../../../services/storage.service";
 import { ApiService } from "../../../services/api.service";
 import { NotificationService } from "../../../services/notification.service";
-import { TranslatePipe } from "@ngx-translate/core";
+import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { ConfirmDialogComponent } from "../../../shared/components/confirm-dialog/confirm-dialog.component";
 import { BulkActionBarComponent } from "../../../shared/components/bulk-action-bar/bulk-action-bar.component";
 import { ResizableColumnsDirective } from "../../../shared/directives/resizable-columns.directive";
@@ -122,8 +122,6 @@ export class LeadsImportComponent implements OnInit, OnDestroy {
       title: "Enquiry",
       fields: [
         { key: "contactName", label: "Contact name" },
-        { key: "contactRole", label: "Contact role" },
-        { key: "contactEmail", label: "Contact email", type: "email" },
         { key: "climateSpecialty", label: "Climate specialty", wide: true },
         { key: "objective", label: "Primary objective", wide: true },
         { key: "financing", label: "Indicative financing need" },
@@ -147,7 +145,7 @@ export class LeadsImportComponent implements OnInit, OnDestroy {
   ];
 
   openLeadDetail(lead: LeadRecord): void {
-    this.detailLead = { ...lead };
+    this.detailLead = { ...lead, contacts: lead.contacts?.map(contact => ({ ...contact })) ?? [] };
     this.detailDocumentsText = (lead.availableDocuments ?? []).join(", ");
     this.detailError = "";
     this.detailOpen = true;
@@ -165,11 +163,19 @@ export class LeadsImportComponent implements OnInit, OnDestroy {
     const lead = this.detailLead;
     if (!lead?.id) return;
 
+    const contacts = (lead.contacts ?? []).map(c => ({ email: c.email.trim(), role: c.role.trim() }));
+    if (contacts.some(c => !/^[^\s@;]+@[^\s@;]+\.[^\s@;]+$/.test(c.email)) ||
+        new Set(contacts.map(c => c.email.toLowerCase())).size !== contacts.length) {
+      this.detailError = this.translate.instant("PORTAL_ACTIVITY.INVALID_EMAILS");
+      return;
+    }
     this.detailSaving = true;
     this.detailError = "";
 
     const updated: LeadRecord = {
       ...lead,
+      contacts,
+      contactEmail: contacts.find(c => c.email === lead.contactEmail)?.email ?? contacts[0]?.email ?? "",
       availableDocuments: this.detailDocumentsText
         .split(",")
         .map((item) => item.trim())
@@ -179,12 +185,9 @@ export class LeadsImportComponent implements OnInit, OnDestroy {
     const index = this.savedLeads.findIndex((item) => item.id === lead.id);
     try {
       const { id, createdAt, updatedAt, ...payload } = updated;
-      await this.storageService.updateLead(lead.id, payload);
+      const saved = await this.storageService.updateLead(lead.id, payload, updatedAt);
       if (index !== -1) {
-        this.savedLeads[index] = {
-          ...updated,
-          updatedAt: new Date().toISOString(),
-        };
+        this.savedLeads[index] = saved;
       }
       this.successMessage = `Lead "${updated.organization}" updated.`;
       this.closeLeadDetail();
@@ -281,6 +284,7 @@ export class LeadsImportComponent implements OnInit, OnDestroy {
     private storageService: StorageService,
     private api: ApiService,
     private notification: NotificationService,
+    private translate: TranslateService,
   ) {}
 
   ngOnInit(): void {
@@ -451,9 +455,10 @@ export class LeadsImportComponent implements OnInit, OnDestroy {
 
     try {
       const { id, createdAt, updatedAt, ...payload } = updatedLead;
-      await this.storageService.updateLead(lead.id, payload);
+      const saved = await this.storageService.updateLead(lead.id, payload, updatedAt);
+      if (this.savedLeads[index] === updatedLead) this.savedLeads[index] = saved;
     } catch {
-      this.savedLeads[index] = { ...lead, [field]: previous };
+      if (this.savedLeads[index] === updatedLead) this.savedLeads[index] = { ...lead, [field]: previous };
       this.parseError = "Could not update the row on the server.";
     } finally {
       this.savingFieldId = null;
@@ -781,7 +786,10 @@ export class LeadsImportComponent implements OnInit, OnDestroy {
       normalizedRow["lead status"] ||
       normalizedRow["estado"];
 
+    const contacts = (normalizedRow["contact email"] || normalizedRow["email"] || "")
+      .split(";").map(email => email.trim()).filter(Boolean).map(email => ({ email, role: "" }));
     return {
+      contacts,
       region:
         normalizedRow["region"] ||
         normalizedRow["region/area"] ||
@@ -797,8 +805,7 @@ export class LeadsImportComponent implements OnInit, OnDestroy {
       entityType:
         normalizedRow["entity type"] || normalizedRow["type of entity"] || "",
       website: normalizedRow["website"] || "",
-      contactEmail:
-        normalizedRow["contact email"] || normalizedRow["email"] || "",
+      contactEmail: contacts[0]?.email ?? "",
       climateSpecialty:
         normalizedRow["climate specialty/profile"] ||
         normalizedRow["climate specialty"] ||
@@ -859,6 +866,7 @@ export class LeadsImportComponent implements OnInit, OnDestroy {
       lead.entityType,
       lead.website,
       lead.contactEmail,
+      ...(lead.contacts ?? []).map(contact => contact.email),
       lead.climateSpecialty,
       lead.comments,
       lead.status,

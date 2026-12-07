@@ -45,8 +45,9 @@
         <label class="form-field">
           <span>Role</span>
           <select [(ngModel)]="form.role">
-            <option value="applicant">Applicant</option>
-            <option value="admin">Admin</option>
+            @for (option of roleOptions; track option.value) {
+              <option [value]="option.value">{{ option.label }}</option>
+            }
           </select>
         </label>
 
@@ -194,9 +195,10 @@
                   [class.is-saving]="roleSavingId === user.id"
                   [ngModel]="user.role"
                   (ngModelChange)="changeRole(user, $event)"
-                  [disabled]="roleSavingId === user.id || bulkBusy"
+                  [disabled]="roleSavingId === user.id || bulkBusy || (user.role === 'superadmin' && auth.currentUserValue?.role !== 'superadmin')"
                   [attr.aria-label]="'Role for ' + user.username"
                 >
+                  @if (user.role === 'superadmin' && auth.currentUserValue?.role !== 'superadmin') { <option value="superadmin">Superadmin</option> }
                   @for (option of roleOptions; track option.value) {
                     <option [value]="option.value">{{ option.label }}</option>
                   }
@@ -223,12 +225,9 @@
               <td class="col-access">
                 @if (user.hasPassword) {
                   <span class="access-state is-ready">Password set</span>
-                } @else {
-                  <span class="access-state is-pending">Invite needed</span>
+                } @else if (user.invitationPending) {
+                  <span class="access-state is-pending">{{ 'PORTAL_ACTIVITY.PENDING' | translate }}</span>
                 }
-              </td>
-              <td class="col-date">{{ formatDate(user.createdAt) }}</td>
-              <td class="col-actions">
                 @if (canInvite(user)) {
                   <button
                     type="button"
@@ -244,6 +243,9 @@
                     }
                   </button>
                 }
+              </td>
+              <td class="col-date">{{ formatDate(user.createdAt) }}</td>
+              <td class="col-actions">
                 <button
                   type="button"
                   class="btn-action btn-edit-user"

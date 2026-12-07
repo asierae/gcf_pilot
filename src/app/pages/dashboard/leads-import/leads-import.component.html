@@ -145,17 +145,13 @@
             </td>
             <td>
               <div class="cell-with-action">
-                <input
-                  class="cell-input"
-                  [value]="lead.contactEmail"
-                  (change)="
-                    updatePendingField(
-                      i,
-                      'contactEmail',
-                      $any($event.target).value
-                    )
-                  "
-                />
+                <select class="cell-input" [ngModel]="lead.contactEmail"
+                  [attr.aria-label]="'PORTAL_ACTIVITY.EMAIL' | translate"
+                  (ngModelChange)="updatePendingField(i, 'contactEmail', $event)">
+                  @for (contact of lead.contacts; track $index) {
+                    <option [value]="contact.email">{{ contact.email }}{{ contact.role ? ' — ' + contact.role : '' }}</option>
+                  }
+                </select>
                 <a
                   *ngIf="lead.contactEmail"
                   class="cell-link-action"
@@ -519,18 +515,13 @@
             </td>
             <td>
               <div class="cell-with-action">
-                <input
-                  class="cell-input"
-                  [value]="lead.contactEmail"
-                  aria-label="Contact email"
-                  (change)="
-                    updateSavedField(
-                      lead,
-                      'contactEmail',
-                      $any($event.target).value
-                    )
-                  "
-                />
+                <select class="cell-input" [ngModel]="lead.contactEmail"
+                  [attr.aria-label]="'PORTAL_ACTIVITY.EMAIL' | translate"
+                  (ngModelChange)="updateSavedField(lead, 'contactEmail', $event)">
+                  @for (contact of lead.contacts; track $index) {
+                    <option [value]="contact.email">{{ contact.email }}{{ contact.role ? ' — ' + contact.role : '' }}</option>
+                  }
+                </select>
                 <a
                   *ngIf="lead.contactEmail"
                   class="cell-link-action"
@@ -933,6 +924,25 @@
             Every field below is editable. Changes are saved to the leads table.
           </p>
 
+          <section class="detail-section">
+            @if (detailLead.contactedBy) {
+              <p>{{ 'PORTAL_ACTIVITY.CONTACTED_BY' | translate }}: <strong>{{ detailLead.contactedBy }}</strong></p>
+            }
+            <h4>{{ 'PORTAL_ACTIVITY.CONTACTS' | translate }}</h4>
+            <table class="contact-list">
+              <thead><tr><th>{{ 'PORTAL_ACTIVITY.EMAIL' | translate }}</th><th>{{ 'PORTAL_ACTIVITY.POSITION' | translate }}</th><th></th></tr></thead>
+              <tbody>
+                @for (contact of detailLead.contacts; track contact; let i = $index) {
+                  <tr>
+                    <td><input class="add-input" type="email" [(ngModel)]="contact.email" [attr.aria-label]="'PORTAL_ACTIVITY.EMAIL' | translate" /></td>
+                    <td><input class="add-input" [(ngModel)]="contact.role" [attr.aria-label]="'PORTAL_ACTIVITY.POSITION' | translate" /></td>
+                    <td><button type="button" class="btn-ghost" (click)="detailLead.contacts?.splice(i, 1)" [attr.aria-label]="'PORTAL_ACTIVITY.REMOVE' | translate">&times;</button></td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+            <button type="button" class="btn-secondary" (click)="detailLead.contacts?.push({ email: '', role: '' })">{{ 'PORTAL_ACTIVITY.ADD' | translate }}</button>
+          </section>
           @for (section of detailSections; track section.title) {
             <section class="detail-section">
               <h4>{{ section.title }}</h4>

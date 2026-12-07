@@ -1,4 +1,22 @@
 {
+  "PORTAL_ACTIVITY": {
+    "ACTIVITY": "Activité des utilisateurs",
+    "USER": "Utilisateur",
+    "PERIOD": "Période",
+    "WEEK": "Par semaine",
+    "MONTH": "Par mois",
+    "LAST_LOGIN": "Dernière connexion",
+    "CONTACTED": "Prospects contactés",
+    "LOGINS": "Connexions",
+    "CONTACTED_BY": "Contacté par",
+    "CONTACTS": "Contacts",
+    "EMAIL": "E-mail",
+    "POSITION": "Poste",
+    "ADD": "Ajouter un contact",
+    "REMOVE": "Supprimer le contact",
+    "INVALID_EMAILS": "Saisissez une adresse e-mail valide et distincte pour chaque contact.",
+    "PENDING": "Activation en attente"
+  },
   "STAGE2": {
     "TITLE": "Demande d'agrément",
     "SUBTITLE": "Formulaire complet GCF · Étape 1 et 2",

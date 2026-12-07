@@ -80,12 +80,12 @@
     <div class="header-right">
       @if (authService.isLoggedIn) {
         @if (
-          authService.currentUserValue?.role === "admin" ||
+          authService.isAdmin ||
           authService.currentUserValue?.role === "applicant"
         ) {
           <a
             [routerLink]="
-              authService.currentUserValue?.role === 'admin'
+              authService.isAdmin
                 ? '/dashboard/overview'
                 : '/dashboard/applicant'
             "
@@ -163,7 +163,7 @@
               </a>
             </li>
           }
-          @if (authService.currentUserValue?.role === "admin") {
+          @if (authService.isAdmin) {
             <li>
               <a
                 routerLink="/dashboard/overview"
@@ -180,7 +180,7 @@
               </a>
             </li>
           }
-          @if (authService.currentUserValue?.role === "admin") {
+          @if (authService.isAdmin) {
             <li>
               <a
                 routerLink="/pricing"
@@ -309,10 +309,10 @@
               </a>
             </li>
           }
-          @if (authService.currentUserValue?.role === "admin") {
+          @if (authService.isAdmin) {
             <li>
               <a
-                routerLink="/dashboard"
+                routerLink="/dashboard/prescreening"
                 routerLinkActive="active"
                 [routerLinkActiveOptions]="{ exact: true }"
                 class="nav-link"
@@ -409,7 +409,7 @@
   </div>
 
   <!-- ⚙️ Gear button (admin only) -->
-  @if (authService.currentUserValue?.role === "admin") {
+  @if (authService.isAdmin) {
     <div class="gear-wrap">
       @if (gearMenuOpen) {
         <div class="gear-backdrop" (click)="closeGearMenu()"></div>

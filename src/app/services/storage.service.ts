@@ -288,8 +288,9 @@ export class StorageService {
   async updateLead(
     id: string,
     lead: Omit<LeadRecord, "id" | "createdAt" | "updatedAt">,
-  ): Promise<void> {
-    await this.apiService.updateLead(id, lead);
+    expectedUpdatedAt?: string,
+  ): Promise<LeadRecord> {
+    return this.apiService.updateLead(id, lead, expectedUpdatedAt);
   }
 
   async deleteLeads(ids: string[]): Promise<void> {

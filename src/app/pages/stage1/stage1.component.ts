@@ -198,7 +198,7 @@ export class Stage1Component implements OnInit, OnDestroy {
 
   private async loadOrganizationAndDraft(): Promise<void> {
     const user = this.authService.currentUserValue;
-    const isAdmin = user?.role === 'admin';
+    const isAdmin = this.authService.isAdmin;
 
     this.organization = await this.organizationService.load(this.applicantId);
 

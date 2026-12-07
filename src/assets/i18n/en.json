@@ -1,4 +1,22 @@
 {
+  "PORTAL_ACTIVITY": {
+    "ACTIVITY": "User activity",
+    "USER": "User",
+    "PERIOD": "Period",
+    "WEEK": "Weekly",
+    "MONTH": "Monthly",
+    "LAST_LOGIN": "Last login",
+    "CONTACTED": "Leads contacted",
+    "LOGINS": "Sign-ins",
+    "CONTACTED_BY": "Contacted by",
+    "CONTACTS": "Contacts",
+    "EMAIL": "Email",
+    "POSITION": "Job title",
+    "ADD": "Add contact",
+    "REMOVE": "Remove contact",
+    "INVALID_EMAILS": "Enter a distinct valid email for each contact.",
+    "PENDING": "Pending activation"
+  },
   "STAGE2": {
     "TITLE": "Accreditation Application",
     "SUBTITLE": "GCF full form · Stage 1 & 2",

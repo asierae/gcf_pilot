@@ -56,7 +56,7 @@ export class GetAssessedComponent implements OnDestroy {
   }
 
   get portalLink(): string {
-    return this.authService.currentUserValue?.role === 'admin'
+    return this.authService.isAdmin
       ? '/dashboard/overview'
       : '/my-forms';
   }

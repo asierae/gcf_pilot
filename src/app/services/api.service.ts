@@ -50,11 +50,12 @@ export interface ApiUser {
   id: string;
   username: string;
   email: string;
-  role: "admin" | "applicant";
+  role: "admin" | "superadmin" | "applicant";
   status: "active" | "pending" | "suspended";
   organizationId?: string;
   organizationName?: string;
   organizationAcronym?: string;
+  invitationPending?: boolean;
   hasPassword?: boolean;
   createdAt?: string;
 }
@@ -150,6 +151,13 @@ export class ApiService {
   }
 
   // ── Users ───────────────────────────────────────────────────────────────
+
+  getActivity(period: 'week' | 'month') {
+    return this.request<{
+      users: { id: string; username: string; lastLogin: string | null }[];
+      activity: { userId: string; period: string; contacts: number; logins: number }[];
+    }>(`/api/admin/activity?period=${period}`, { method: 'GET' }, true);
+  }
 
   async getUsers(): Promise<ApiUser[]> {
     const payload = await this.request<{ users?: ApiUser[] }>(
@@ -817,15 +825,17 @@ export class ApiService {
   async updateLead(
     id: string,
     lead: Omit<LeadRecord, "id" | "createdAt" | "updatedAt">,
-  ): Promise<void> {
-    await this.request<unknown>(
+    expectedUpdatedAt?: string,
+  ): Promise<LeadRecord> {
+    const result = await this.request<{ lead: LeadRecord }>(
       `/api/leads/${encodeURIComponent(id)}`,
       {
         method: "PATCH",
-        body: JSON.stringify({ lead }),
+        body: JSON.stringify({ lead, expectedUpdatedAt }),
       },
       true,
     );
+    return result.lead;
   }
 
   async deleteLeads(ids: string[]): Promise<void> {

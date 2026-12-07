@@ -110,11 +110,6 @@ export class LoginComponent {
   }
 
   private redirectUser(): void {
-    const user = this.authService.currentUserValue;
-    if (user?.role === 'admin') {
-      this.router.navigate(['/dashboard']);
-    } else {
-      this.router.navigate(['/my-forms']);
-    }
+    void this.router.navigate([this.authService.isAdmin ? '/dashboard/overview' : '/dashboard/applicant']);
   }
 }

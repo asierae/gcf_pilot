@@ -1,0 +1,31 @@
+<section>
+  <h2>{{ 'PORTAL_ACTIVITY.ACTIVITY' | translate }}</h2>
+  @if (error) {
+    <p role="alert">{{ error }}</p>
+    <button (click)="load(period)">{{ 'ACCREDITATION_SUBMISSIONS.RETRY' | translate }}</button>
+  } @else if (data) {
+    <label>{{ 'PORTAL_ACTIVITY.USER' | translate }}
+      <select #account [value]="userId" (change)="selectUser(account.value)">
+        @for (u of data.users; track u.id) { <option [value]="u.id" [selected]="u.id === userId">{{ u.username }}</option> }
+      </select>
+    </label>
+    <label>{{ 'PORTAL_ACTIVITY.PERIOD' | translate }}
+      <select #scale (change)="load(scale.value === 'month' ? 'month' : 'week')">
+        <option value="week" [selected]="period === 'week'">{{ 'PORTAL_ACTIVITY.WEEK' | translate }}</option>
+        <option value="month" [selected]="period === 'month'">{{ 'PORTAL_ACTIVITY.MONTH' | translate }}</option>
+      </select>
+    </label>
+    <p>{{ 'PORTAL_ACTIVITY.LAST_LOGIN' | translate }}: {{ (user?.lastLogin | date:'medium') || '—' }}</p>
+    <table>
+      <thead><tr><th>UTC</th><th>{{ 'PORTAL_ACTIVITY.CONTACTED' | translate }}</th><th>{{ 'PORTAL_ACTIVITY.LOGINS' | translate }}</th></tr></thead>
+      <tbody>
+        @for (bar of bars; track bar.date) {
+          <tr><th scope="row">{{ bar.date }}</th>
+            <td><span>{{ bar.contacts }}</span><i [style.width.%]="100 * bar.contacts / maximum"></i></td>
+            <td><span>{{ bar.logins }}</span><i class="logins" [style.width.%]="100 * bar.logins / maximum"></i></td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  } @else { <p>{{ 'DASHBOARD.LOADING' | translate }}</p> }
+</section>

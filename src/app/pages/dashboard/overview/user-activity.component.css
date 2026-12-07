@@ -1,0 +1,9 @@
+section { padding: 1rem; border: 1px solid var(--app-line); border-radius: 12px; }
+label { display: inline-flex; gap: .5rem; align-items: center; margin: 0 1rem .5rem 0; }
+select, button { padding: .45rem; color: var(--app-text); background: var(--app-bg); }
+table { width: 100%; border-collapse: collapse; }
+th, td { padding: .35rem; text-align: start; border-bottom: 1px solid var(--app-line); }
+td { position: relative; width: 35%; }
+td span { position: relative; z-index: 1; }
+i { position: absolute; inset: 20% auto 20% 0; background: #126047; border-radius: 3px; }
+i.logins { background: #295888; }

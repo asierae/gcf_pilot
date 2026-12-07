@@ -8,7 +8,7 @@ export interface User {
   id: string;
   username: string;
   email: string;
-  role: "admin" | "applicant";
+  role: "admin" | "superadmin" | "applicant";
   /** Organization the account belongs to (applicant accounts only). */
   organizationId?: string;
   organizationName?: string;
@@ -118,6 +118,11 @@ export class AuthService {
 
   get currentUserValue(): User | null {
     return this.currentUserSubject.value;
+  }
+
+  get isAdmin(): boolean {
+    const role = this.currentUserValue?.role;
+    return role === 'admin' || role === 'superadmin';
   }
 
   get isLoggedIn(): boolean {

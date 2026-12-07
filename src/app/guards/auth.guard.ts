@@ -25,7 +25,7 @@ export const preScreeningGuard: CanActivateFn = async () => {
     await router.navigate(['/login']);
     return false;
   }
-  if (auth.currentUserValue?.role === 'admin') {
+  if (auth.isAdmin) {
     return true;
   }
 
@@ -52,7 +52,7 @@ export const adminGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
   const router = inject(Router);
 
-  if (auth.isLoggedIn && auth.currentUserValue?.role === 'admin') {
+  if (auth.isLoggedIn && auth.isAdmin) {
     return true;
   }
 

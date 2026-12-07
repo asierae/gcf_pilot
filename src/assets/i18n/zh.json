@@ -1,4 +1,22 @@
 {
+  "PORTAL_ACTIVITY": {
+    "ACTIVITY": "用户活动",
+    "USER": "用户",
+    "PERIOD": "时段",
+    "WEEK": "按周",
+    "MONTH": "按月",
+    "LAST_LOGIN": "上次登录",
+    "CONTACTED": "已联系的潜在客户",
+    "LOGINS": "登录次数",
+    "CONTACTED_BY": "联系人（员工）",
+    "CONTACTS": "联系人",
+    "EMAIL": "电子邮箱",
+    "POSITION": "职务",
+    "ADD": "添加联系人",
+    "REMOVE": "删除联系人",
+    "INVALID_EMAILS": "请为每位联系人输入不同的有效邮箱。",
+    "PENDING": "待激活"
+  },
   "STAGE2": {
     "TITLE": "认证申请",
     "SUBTITLE": "GCF 完整表格 · 第 1 和第 2 阶段",

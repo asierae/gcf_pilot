@@ -2,6 +2,8 @@ import { Component, OnDestroy, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
+import { AuthService } from '../../../services/auth.service';
+import { TranslatePipe } from '@ngx-translate/core';
 import { ApiService, ApiUser } from '../../../services/api.service';
 import { NotificationService } from '../../../services/notification.service';
 import { BreadcrumbService } from '../../../services/breadcrumb.service';
@@ -32,7 +34,7 @@ interface UserFormData {
 @Component({
   selector: 'app-user-management',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, BulkActionBarComponent, ResizableColumnsDirective],
+  imports: [TranslatePipe, CommonModule, FormsModule, RouterLink, BulkActionBarComponent, ResizableColumnsDirective],
   templateUrl: './user-management.component.html',
   styleUrl: './user-management.component.css',
 })
@@ -67,10 +69,13 @@ export class UserManagementComponent implements OnInit, OnDestroy {
   ];
 
   constructor(
+    readonly auth: AuthService,
     private readonly api: ApiService,
     private readonly notificationService: NotificationService,
     private readonly breadcrumbService: BreadcrumbService,
-  ) {}
+  ) {
+    if (auth.currentUserValue?.role === 'superadmin') this.roleOptions.push({ value: 'superadmin', label: 'Superadmin' });
+  }
 
   ngOnInit(): void {
     this.breadcrumbService.setContext('User Management');
@@ -422,7 +427,7 @@ export class UserManagementComponent implements OnInit, OnDestroy {
 
   /** Invitations only make sense for accounts that have not set a password yet. */
   canInvite(user: ApiUser): boolean {
-    return !user.hasPassword && user.status === 'pending';
+    return !user.hasPassword && user.status !== 'suspended' && !user.invitationPending;
   }
 
   async sendInvitation(user: ApiUser): Promise<void> {

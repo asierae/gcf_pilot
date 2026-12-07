@@ -1,4 +1,22 @@
 {
+  "PORTAL_ACTIVITY": {
+    "ACTIVITY": "Hoạt động người dùng",
+    "USER": "Người dùng",
+    "PERIOD": "Khoảng thời gian",
+    "WEEK": "Theo tuần",
+    "MONTH": "Theo tháng",
+    "LAST_LOGIN": "Lần đăng nhập cuối",
+    "CONTACTED": "Khách hàng tiềm năng đã liên hệ",
+    "LOGINS": "Lượt đăng nhập",
+    "CONTACTED_BY": "Người đã liên hệ",
+    "CONTACTS": "Liên hệ",
+    "EMAIL": "Email",
+    "POSITION": "Chức danh",
+    "ADD": "Thêm liên hệ",
+    "REMOVE": "Xóa liên hệ",
+    "INVALID_EMAILS": "Nhập địa chỉ email hợp lệ và riêng biệt cho mỗi liên hệ.",
+    "PENDING": "Chờ kích hoạt"
+  },
   "STAGE2": {
     "TITLE": "Đơn đăng ký công nhận",
     "SUBTITLE": "Biểu mẫu đầy đủ GCF · Bước 1 và 2",

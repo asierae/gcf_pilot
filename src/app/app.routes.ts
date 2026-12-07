@@ -56,6 +56,11 @@ export const routes: Routes = [
       },
       {
         path: "dashboard",
+        redirectTo: "dashboard/overview",
+        pathMatch: "full",
+      },
+      {
+        path: "dashboard/prescreening",
         component: DashboardComponent,
         canActivate: [adminGuard],
       },

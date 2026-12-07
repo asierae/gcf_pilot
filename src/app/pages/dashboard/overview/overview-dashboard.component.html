@@ -1,4 +1,13 @@
 <div class="overview">
+  @if (auth.currentUserValue?.role === 'superadmin') {
+    <div class="header-actions">
+      <button class="btn-refresh" [attr.aria-pressed]="!showActivity" (click)="showActivity = false">{{ 'DASHBOARD.TITLE' | translate }}</button>
+      <button class="btn-refresh" [attr.aria-pressed]="showActivity" (click)="showActivity = true">{{ 'PORTAL_ACTIVITY.ACTIVITY' | translate }}</button>
+    </div>
+  }
+  @if (showActivity && auth.currentUserValue?.role === 'superadmin') {
+    <app-user-activity />
+  } @else {
   <header class="ov-header">
     <div class="ov-title">
       <p class="eyebrow">{{ "DASHBOARD.EYEBROW" | translate }}</p>
@@ -860,5 +869,6 @@
       <div class="skeleton map-skeleton"></div>
       <div class="skeleton side-skeleton"></div>
     </div>
+  }
   }
 </div>

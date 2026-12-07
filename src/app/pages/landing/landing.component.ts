@@ -61,7 +61,7 @@ export class LandingComponent implements AfterViewInit, OnDestroy {
   }
 
   get portalLink(): string {
-    return this.authService.currentUserValue?.role === 'admin'
+    return this.authService.isAdmin
       ? '/dashboard/overview'
       : '/my-forms';
   }

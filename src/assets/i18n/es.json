@@ -1,4 +1,22 @@
 {
+  "PORTAL_ACTIVITY": {
+    "ACTIVITY": "Actividad por usuario",
+    "USER": "Usuario",
+    "PERIOD": "Período",
+    "WEEK": "Semanal",
+    "MONTH": "Mensual",
+    "LAST_LOGIN": "Último acceso",
+    "CONTACTED": "Leads contactados",
+    "LOGINS": "Inicios de sesión",
+    "CONTACTED_BY": "Contactado por",
+    "CONTACTS": "Contactos",
+    "EMAIL": "Correo electrónico",
+    "POSITION": "Puesto",
+    "ADD": "Añadir contacto",
+    "REMOVE": "Eliminar contacto",
+    "INVALID_EMAILS": "Introduce un correo válido y distinto para cada contacto.",
+    "PENDING": "Activación pendiente"
+  },
   "STAGE2": {
     "TITLE": "Solicitud de acreditación",
     "SUBTITLE": "Formulario completo GCF · Etapa 1 y 2",

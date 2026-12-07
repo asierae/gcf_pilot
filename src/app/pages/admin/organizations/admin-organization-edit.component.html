@@ -20,6 +20,11 @@
         <h2>{{ "ADMIN_ORGANIZATION_EDIT.TITLE" | translate }}</h2>
       </div>
       <div class="header-actions">
+        @if (activeTab === 'details') {
+          <button type="submit" form="organization-details" class="btn-save-form" [disabled]="saving || aiAnalyzing">
+            {{ (saving ? 'ADMIN_ORGANIZATION_EDIT.SAVING' : 'ADMIN_ORGANIZATION_EDIT.SAVE') | translate }}
+          </button>
+        }
         <button type="button" class="btn-secondary" (click)="downloadReport()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
             <path d="M12 3v12M7 10l5 5 5-5" />
@@ -82,7 +87,7 @@
         </div>
       }
 
-      <form class="ao-edit-form" (ngSubmit)="save()">
+      <form id="organization-details" class="ao-edit-form" (ngSubmit)="save()">
         <div class="ao-details-grid">
         <!-- Basic fields -->
         <div class="ao-section">
