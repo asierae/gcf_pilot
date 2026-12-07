@@ -1,0 +1,166 @@
+:host,
+:host * {
+  box-sizing: border-box;
+}
+
+:host {
+  display: block;
+  width: 100%;
+  min-width: 0;
+}
+
+.os-root {
+  position: relative;
+  width: 100%;
+}
+
+.os-control {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  width: 100%;
+  min-height: 38px;
+  padding: 0.5rem 0.65rem;
+  border: 1px solid var(--app-line, rgba(255, 255, 255, 0.12));
+  border-radius: 10px;
+  background: var(--app-surface-strong, rgba(255, 255, 255, 0.05));
+  color: var(--app-text-strong, #f8fafc);
+  font: inherit;
+  font-size: 0.84rem;
+  line-height: 1.45;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.os-control:hover,
+.os-open .os-control {
+  border-color: var(--app-accent-line, rgba(232, 192, 106, 0.35));
+}
+
+.os-open .os-control {
+  box-shadow: 0 0 0 3px rgba(232, 192, 106, 0.12);
+}
+
+.os-control:focus-visible {
+  outline: none;
+  border-color: var(--app-accent-line, rgba(232, 192, 106, 0.35));
+  box-shadow: 0 0 0 3px rgba(232, 192, 106, 0.12);
+}
+
+.os-disabled .os-control {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.os-compact .os-control {
+  min-height: 28px;
+  padding: 0.2rem 0.4rem;
+  font-size: 0.78rem;
+}
+
+.os-value {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.os-placeholder {
+  color: var(--app-subtle, #64748b);
+}
+
+.os-caret {
+  flex-shrink: 0;
+  font-size: 0.7rem;
+  opacity: 0.7;
+}
+
+.os-panel {
+  overflow: hidden;
+  max-width: 100%;
+  border: 1px solid var(--app-line-strong, rgba(255, 255, 255, 0.14));
+  border-radius: 10px;
+  background: #101d31;
+  box-shadow: 0 12px 26px rgba(0, 0, 0, 0.35);
+}
+
+/* Inline in forms: pushes following fields down instead of covering them. */
+.os-panel-inline {
+  position: relative;
+  width: 100%;
+  max-width: 100%;
+  margin-top: 6px;
+  z-index: 1;
+}
+
+/* Only table cells use a floating panel (their containers clip overflow). */
+.os-panel-overlay {
+  position: fixed;
+  z-index: 2000;
+}
+
+.os-search-row {
+  padding: 0.5rem;
+  border-bottom: 1px solid var(--app-line, rgba(255, 255, 255, 0.08));
+}
+
+.os-search {
+  width: 100%;
+  padding: 0.45rem 0.6rem;
+  border: 1px solid var(--app-line, rgba(255, 255, 255, 0.12));
+  border-radius: 8px;
+  background: rgba(0, 0, 0, 0.28);
+  color: var(--app-text-strong, #f8fafc);
+  font: inherit;
+  font-size: 0.82rem;
+}
+
+.os-search:focus {
+  outline: none;
+  border-color: var(--app-accent-line, rgba(232, 192, 106, 0.35));
+}
+
+.os-options {
+  max-height: 200px;
+  margin: 0;
+  padding: 0.25rem;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.os-option {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  width: 100%;
+  padding: 0.4rem 0.5rem;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--app-text, #e2e8f0);
+  font: inherit;
+  font-size: 0.82rem;
+  text-align: start;
+  cursor: pointer;
+}
+
+.os-option:hover,
+.os-option.os-active {
+  background: rgba(232, 192, 106, 0.14);
+  color: var(--app-accent, #e8c06a);
+}
+
+.os-option-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.os-no-results {
+  padding: 0.9rem 0.6rem;
+  color: var(--app-subtle, #64748b);
+  font-size: 0.8rem;
+  text-align: center;
+}

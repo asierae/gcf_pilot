@@ -9,6 +9,7 @@ import { FormsModule } from "@angular/forms";
 import { RouterLink } from "@angular/router";
 import * as XLSX from "xlsx";
 import { CountrySelectComponent } from "../../../shared/components/country-select/country-select.component";
+import { OptionSelectComponent } from "../../../shared/components/option-select/option-select.component";
 import {
   LeadRecord,
   LEAD_STATUS_OPTIONS,
@@ -47,6 +48,7 @@ type LeadSortColumn =
     RouterLink,
     ConfirmDialogComponent,
     CountrySelectComponent,
+    OptionSelectComponent,
     TranslatePipe,
     BulkActionBarComponent,
     ResizableColumnsDirective,
@@ -145,6 +147,22 @@ export class LeadsImportComponent implements OnInit, OnDestroy {
       ],
     },
   ];
+
+  /** Options for the email picker in the contact column. */
+  private readonly contactOptionsCache = new WeakMap<
+    LeadRecord,
+    { value: string; label: string }[]
+  >();
+
+  contactOptions(lead: LeadRecord): { value: string; label: string }[] {
+    const cached = this.contactOptionsCache.get(lead);
+    if (cached) return cached;
+    const options = (lead.contacts ?? [])
+      .filter((contact) => !!contact.email)
+      .map((contact) => ({ value: contact.email, label: contact.email }));
+    this.contactOptionsCache.set(lead, options);
+    return options;
+  }
 
   openLeadDetail(lead: LeadRecord): void {
     this.detailLead = { ...lead, contacts: lead.contacts?.map(contact => ({ ...contact })) ?? [] };

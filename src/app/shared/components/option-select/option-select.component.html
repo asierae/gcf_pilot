@@ -1,0 +1,67 @@
+<div
+  class="os-root"
+  [class.os-open]="open"
+  [class.os-disabled]="disabled"
+  [class.os-compact]="compact"
+>
+  <div
+    #control
+    class="os-control"
+    role="combobox"
+    tabindex="0"
+    [attr.id]="inputId || null"
+    [attr.aria-expanded]="open"
+    [attr.aria-disabled]="disabled"
+    [attr.aria-label]="ariaLabel || null"
+    aria-haspopup="listbox"
+    (click)="toggle($event)"
+    (keydown)="onControlKeydown($event)"
+  >
+    <span class="os-value" [class.os-placeholder]="!displayValue">
+      {{ displayValue || placeholder }}
+    </span>
+    <span class="os-caret" aria-hidden="true">▾</span>
+  </div>
+
+  @if (open) {
+    <div
+      #panel
+      class="os-panel"
+      [class.os-panel-overlay]="overlay"
+      [class.os-panel-inline]="!overlay"
+      [style]="overlay ? panelStyle : null"
+      role="listbox"
+    >
+      <div class="os-search-row">
+        <input
+          #searchInput
+          type="text"
+          class="os-search"
+          [value]="query"
+          (input)="onSearch($event)"
+          (keydown)="onSearchKeydown($event)"
+          [placeholder]="searchPlaceholder"
+          [attr.aria-label]="searchPlaceholder"
+          autocomplete="off"
+        />
+      </div>
+      <ul class="os-options">
+        @for (option of filteredOptions; track option.value; let i = $index) {
+          <li>
+            <button
+              type="button"
+              class="os-option"
+              [class.os-active]="i === activeIndex"
+              [attr.aria-selected]="isSelected(option)"
+              (click)="select(option)"
+            >
+              <span class="os-option-label">{{ option.label }}</span>
+            </button>
+          </li>
+        } @empty {
+          <li class="os-no-results">{{ placeholder }}</li>
+        }
+      </ul>
+    </div>
+  }
+</div>

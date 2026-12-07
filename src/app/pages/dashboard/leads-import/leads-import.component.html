@@ -145,16 +145,15 @@
             </td>
             <td>
               <div class="cell-with-action">
-                <select class="cell-input cell-select" [ngModel]="lead.contactEmail"
-                  [attr.aria-label]="'PORTAL_ACTIVITY.EMAIL' | translate"
-                  (ngModelChange)="updatePendingField(i, 'contactEmail', $event)">
-                  @if (!lead.contacts?.length) {
-                    <option value="">&mdash;</option>
-                  }
-                  @for (contact of lead.contacts; track $index) {
-                    <option [value]="contact.email">{{ contact.email }}</option>
-                  }
-                </select>
+                <app-option-select
+                  [compact]="true"
+                  [overlay]="true"
+                  [options]="contactOptions(lead)"
+                  placeholder="—"
+                  [ariaLabel]="'PORTAL_ACTIVITY.EMAIL' | translate"
+                  [ngModel]="lead.contactEmail"
+                  (ngModelChange)="updatePendingField(i, 'contactEmail', $event)"
+                ></app-option-select>
                 <a
                   *ngIf="lead.contactEmail"
                   class="cell-link-action"
@@ -518,16 +517,15 @@
             </td>
             <td>
               <div class="cell-with-action">
-                <select class="cell-input cell-select" [ngModel]="lead.contactEmail"
-                  [attr.aria-label]="'PORTAL_ACTIVITY.EMAIL' | translate"
-                  (ngModelChange)="updateSavedField(lead, 'contactEmail', $event)">
-                  @if (!lead.contacts?.length) {
-                    <option value="">&mdash;</option>
-                  }
-                  @for (contact of lead.contacts; track $index) {
-                    <option [value]="contact.email">{{ contact.email }}</option>
-                  }
-                </select>
+                <app-option-select
+                  [compact]="true"
+                  [overlay]="true"
+                  [options]="contactOptions(lead)"
+                  placeholder="—"
+                  [ariaLabel]="'PORTAL_ACTIVITY.EMAIL' | translate"
+                  [ngModel]="lead.contactEmail"
+                  (ngModelChange)="updateSavedField(lead, 'contactEmail', $event)"
+                ></app-option-select>
                 <a
                   *ngIf="lead.contactEmail"
                   class="cell-link-action"
