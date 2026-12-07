@@ -105,10 +105,12 @@ export class LeadsImportComponent implements OnInit, OnDestroy {
 
   readonly detailSections: {
     title: string;
+    contactsAfter?: boolean;
     fields: { key: keyof LeadRecord; label: string; wide?: boolean; type?: string }[];
   }[] = [
     {
       title: "Institution",
+      contactsAfter: true,
       fields: [
         { key: "organization", label: "Organization", wide: true },
         { key: "acronym", label: "Acronym" },

@@ -62,6 +62,9 @@ export class UserManagementComponent implements OnInit, OnDestroy {
     { value: 'admin', label: 'Admin' },
   ];
 
+  /** Only a superadmin may hand out the role, so only they see the option. */
+  canAssignSuperadmin = false;
+
   readonly statusOptions: { value: UserStatus; label: string }[] = [
     { value: 'active', label: 'Active' },
     { value: 'pending', label: 'Pending' },
@@ -74,7 +77,7 @@ export class UserManagementComponent implements OnInit, OnDestroy {
     private readonly notificationService: NotificationService,
     private readonly breadcrumbService: BreadcrumbService,
   ) {
-    if (auth.currentUserValue?.role === 'superadmin') this.roleOptions.push({ value: 'superadmin', label: 'Superadmin' });
+    this.setCanAssignSuperadmin(auth.currentUserValue?.role === 'superadmin');
   }
 
   ngOnInit(): void {
@@ -91,6 +94,7 @@ export class UserManagementComponent implements OnInit, OnDestroy {
     this.loadError = '';
     try {
       this.users = await this.api.getUsers();
+      this.syncOwnRole();
       const ids = new Set(this.users.map((user) => user.id));
       this.selectedIds = new Set(
         Array.from(this.selectedIds).filter((id) => ids.has(id)),
@@ -100,6 +104,30 @@ export class UserManagementComponent implements OnInit, OnDestroy {
         error instanceof Error ? error.message : 'Could not load users.';
     } finally {
       this.loading = false;
+    }
+  }
+
+  /**
+   * Keeps the local profile in step with D1. A promotion applied directly in
+   * the database (the documented way to create the first superadmin) is only
+   * visible here after this refresh, so the option must be recomputed.
+   */
+  private syncOwnRole(): void {
+    const current = this.auth.currentUserValue;
+    if (!current) return;
+    const stored = this.users.find((user) => user.id === current.id);
+    const role = stored?.role ?? current.role;
+    if (current.role !== role) this.auth.syncRole(role);
+    this.setCanAssignSuperadmin(role === 'superadmin');
+  }
+
+  private setCanAssignSuperadmin(allowed: boolean): void {
+    this.canAssignSuperadmin = allowed;
+    const index = this.roleOptions.findIndex((option) => option.value === 'superadmin');
+    if (allowed && index === -1) {
+      this.roleOptions.push({ value: 'superadmin', label: 'Superadmin' });
+    } else if (!allowed && index !== -1) {
+      this.roleOptions.splice(index, 1);
     }
   }
 

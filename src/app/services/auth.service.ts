@@ -120,6 +120,19 @@ export class AuthService {
     return this.currentUserSubject.value;
   }
 
+  /**
+   * Mirrors a role change made in D1. The staff session token is validated
+   * server-side, so a promoted account already has the new permissions; this
+   * keeps the cached profile (menus, guards) in step without a new login.
+   */
+  syncRole(role: User['role']): void {
+    const user = this.currentUserValue;
+    if (!user || user.role === role) return;
+    const updated: User = { ...user, role };
+    sessionStorage.setItem(SESSION_USER_KEY, JSON.stringify(updated));
+    this.currentUserSubject.next(updated);
+  }
+
   get isAdmin(): boolean {
     const role = this.currentUserValue?.role;
     return role === 'admin' || role === 'superadmin';

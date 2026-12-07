@@ -195,10 +195,10 @@
                   [class.is-saving]="roleSavingId === user.id"
                   [ngModel]="user.role"
                   (ngModelChange)="changeRole(user, $event)"
-                  [disabled]="roleSavingId === user.id || bulkBusy || (user.role === 'superadmin' && auth.currentUserValue?.role !== 'superadmin')"
+                  [disabled]="roleSavingId === user.id || bulkBusy || (user.role === 'superadmin' && !canAssignSuperadmin)"
                   [attr.aria-label]="'Role for ' + user.username"
                 >
-                  @if (user.role === 'superadmin' && auth.currentUserValue?.role !== 'superadmin') { <option value="superadmin">Superadmin</option> }
+                  @if (user.role === 'superadmin' && !canAssignSuperadmin) { <option value="superadmin">Superadmin</option> }
                   @for (option of roleOptions; track option.value) {
                     <option [value]="option.value">{{ option.label }}</option>
                   }
