@@ -60,6 +60,57 @@ export interface ApiUser {
   createdAt?: string;
 }
 
+export type ApiActivityKind =
+  | "login"
+  | "contact"
+  | "lead_create"
+  | "lead_delete"
+  | "org_create"
+  | "org_delete"
+  | "org_update";
+
+export interface ApiActivityUser {
+  id: string;
+  username: string;
+  email: string | null;
+  role: string | null;
+  status: string | null;
+  organizationName: string | null;
+  lastLogin: string | null;
+  lastIp: string | null;
+  lastActiveAt: string | null;
+  logins: number;
+  contacts: number;
+  created: number;
+  deleted: number;
+}
+
+export interface ApiActivityBucket {
+  userId: string;
+  period: string;
+  contacts: number;
+  logins: number;
+  creations: number;
+  deletions: number;
+}
+
+export interface ApiActivityEvent {
+  userId: string;
+  username: string;
+  kind: ApiActivityKind;
+  ip: string | null;
+  detail: string | null;
+  entity: string | null;
+  occurredAt: string;
+}
+
+export interface ApiActivityReport {
+  users: ApiActivityUser[];
+  activity: ApiActivityBucket[];
+  months: ApiActivityBucket[];
+  events: ApiActivityEvent[];
+}
+
 export interface LoginResponse {
   token?: string;
   user: ApiUser;
@@ -153,10 +204,11 @@ export class ApiService {
   // ── Users ───────────────────────────────────────────────────────────────
 
   getActivity(period: 'week' | 'month') {
-    return this.request<{
-      users: { id: string; username: string; lastLogin: string | null }[];
-      activity: { userId: string; period: string; contacts: number; logins: number }[];
-    }>(`/api/admin/activity?period=${period}`, { method: 'GET' }, true);
+    return this.request<ApiActivityReport>(
+      `/api/admin/activity?period=${period}`,
+      { method: 'GET' },
+      true,
+    );
   }
 
   async getUsers(): Promise<ApiUser[]> {

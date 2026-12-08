@@ -1,31 +1,199 @@
-<section>
-  <h2>{{ 'PORTAL_ACTIVITY.ACTIVITY' | translate }}</h2>
-  @if (error) {
-    <p role="alert">{{ error }}</p>
-    <button (click)="load(period)">{{ 'ACCREDITATION_SUBMISSIONS.RETRY' | translate }}</button>
-  } @else if (data) {
-    <label>{{ 'PORTAL_ACTIVITY.USER' | translate }}
-      <select #account [value]="userId" (change)="selectUser(account.value)">
-        @for (u of data.users; track u.id) { <option [value]="u.id" [selected]="u.id === userId">{{ u.username }}</option> }
-      </select>
-    </label>
-    <label>{{ 'PORTAL_ACTIVITY.PERIOD' | translate }}
-      <select #scale (change)="load(scale.value === 'month' ? 'month' : 'week')">
-        <option value="week" [selected]="period === 'week'">{{ 'PORTAL_ACTIVITY.WEEK' | translate }}</option>
-        <option value="month" [selected]="period === 'month'">{{ 'PORTAL_ACTIVITY.MONTH' | translate }}</option>
-      </select>
-    </label>
-    <p>{{ 'PORTAL_ACTIVITY.LAST_LOGIN' | translate }}: {{ (user?.lastLogin | date:'medium') || '—' }}</p>
-    <table>
-      <thead><tr><th>UTC</th><th>{{ 'PORTAL_ACTIVITY.CONTACTED' | translate }}</th><th>{{ 'PORTAL_ACTIVITY.LOGINS' | translate }}</th></tr></thead>
-      <tbody>
-        @for (bar of bars; track bar.date) {
-          <tr><th scope="row">{{ bar.date }}</th>
-            <td><span>{{ bar.contacts }}</span><i [style.width.%]="100 * bar.contacts / maximum"></i></td>
-            <td><span>{{ bar.logins }}</span><i class="logins" [style.width.%]="100 * bar.logins / maximum"></i></td>
-          </tr>
+<section class="ua">
+  <header class="ua-head">
+    <div class="ua-title">
+      <p class="ua-eyebrow">{{ 'PORTAL_ACTIVITY.ACTIVITY' | translate }}</p>
+      <h2>{{ user?.username || ('PORTAL_ACTIVITY.ACTIVITY' | translate) }}</h2>
+      @if (user) {
+        <p class="ua-meta">
+          @if (user.organizationName) {
+            <span class="ua-chip ua-chip-org">{{ user.organizationName }}</span>
+          }
+          @if (user.role) {
+            <span class="ua-chip ua-chip-role">{{ user.role }}</span>
+          }
+          @if (user.status) {
+            <span class="ua-chip" [class.ua-chip-active]="user.status === 'active'">
+              {{ user.status }}
+            </span>
+          }
+          @if (user.email) {
+            <span class="ua-mail">{{ user.email }}</span>
+          }
+        </p>
+      }
+    </div>
+
+    <div class="ua-controls">
+      <label class="ua-field">
+        <span>{{ 'PORTAL_ACTIVITY.USER' | translate }}</span>
+        @if (data) {
+          <select
+            class="ua-select"
+            [value]="userId"
+            (change)="selectUser($any($event.target).value)"
+          >
+            @for (account of data.users; track account.id) {
+              <option [value]="account.id" [selected]="account.id === userId">
+                {{ account.username }}
+              </option>
+            }
+          </select>
         }
-      </tbody>
-    </table>
-  } @else { <p>{{ 'DASHBOARD.LOADING' | translate }}</p> }
+      </label>
+
+      <div class="ua-segmented" role="group" [attr.aria-label]="'PORTAL_ACTIVITY.PERIOD' | translate">
+        <button
+          type="button"
+          [class.is-active]="period === 'week'"
+          (click)="load('week')"
+        >
+          {{ 'PORTAL_ACTIVITY.WEEK' | translate }}
+        </button>
+        <button
+          type="button"
+          [class.is-active]="period === 'month'"
+          (click)="load('month')"
+        >
+          {{ 'PORTAL_ACTIVITY.MONTH' | translate }}
+        </button>
+      </div>
+    </div>
+  </header>
+
+  @if (error) {
+    <div class="ua-error" role="alert">
+      <p>{{ error }}</p>
+      <button type="button" (click)="load(period)">
+        {{ 'ACCREDITATION_SUBMISSIONS.RETRY' | translate }}
+      </button>
+    </div>
+  } @else if (!data) {
+    <p class="ua-empty">{{ 'DASHBOARD.LOADING' | translate }}</p>
+  } @else if (user) {
+    <div class="ua-kpis">
+      <article class="ua-kpi">
+        <p>{{ 'PORTAL_ACTIVITY.CONTACTED' | translate }}</p>
+        <strong>{{ user.contacts }}</strong>
+        <span>{{ 'PORTAL_ACTIVITY.CONTACTED_HINT' | translate }}</span>
+      </article>
+      <article class="ua-kpi ua-kpi-created">
+        <p>{{ 'PORTAL_ACTIVITY.CREATED' | translate }}</p>
+        <strong>{{ user.created }}</strong>
+        <span>{{ 'PORTAL_ACTIVITY.CREATED_HINT' | translate }}</span>
+      </article>
+      <article class="ua-kpi ua-kpi-deleted">
+        <p>{{ 'PORTAL_ACTIVITY.DELETED' | translate }}</p>
+        <strong>{{ user.deleted }}</strong>
+        <span>{{ 'PORTAL_ACTIVITY.DELETED_HINT' | translate }}</span>
+      </article>
+      <article class="ua-kpi ua-kpi-logins">
+        <p>{{ 'PORTAL_ACTIVITY.LOGINS' | translate }}</p>
+        <strong>{{ user.logins }}</strong>
+        <span>{{ 'PORTAL_ACTIVITY.LOGINS_HINT' | translate }}</span>
+      </article>
+    </div>
+
+    <div class="ua-grid">
+      <article class="ua-card ua-chart-card">
+        <header class="ua-card-head">
+          <h3>
+            {{ (period === 'month' ? 'PORTAL_ACTIVITY.LEADS_PER_MONTH' : 'PORTAL_ACTIVITY.LEADS_PER_WEEK') | translate }}
+          </h3>
+          <ul class="ua-legend">
+            @for (series of series; track series.key) {
+              <li [attr.data-series]="series.key">
+                <i aria-hidden="true"></i>{{ series.labelKey | translate }}
+              </li>
+            }
+          </ul>
+        </header>
+
+        <div class="ua-chart-wrap">
+          @if (chartEmpty) {
+            <p class="ua-chart-empty">{{ 'PORTAL_ACTIVITY.NO_LEADS' | translate }}</p>
+          }
+          <div class="ua-chart" [class.is-empty]="chartEmpty">
+            @for (bucket of chart; track bucket.key) {
+              <div class="ua-col">
+                <div class="ua-bars">
+                  @for (series of series; track series.key) {
+                    <span
+                      class="ua-bar"
+                      [class.is-zero]="seriesValue(bucket, series.key) === 0"
+                      [attr.data-series]="series.key"
+                      [style.height.%]="barHeight(seriesValue(bucket, series.key))"
+                      [title]="bucket.label + ' · ' + seriesValue(bucket, series.key) + ' ' + (series.labelKey | translate)"
+                    ></span>
+                  }
+                </div>
+                <span class="ua-col-label">{{ bucket.label }}</span>
+              </div>
+            }
+          </div>
+        </div>
+      </article>
+
+      <article class="ua-card ua-profile-card">
+        <header class="ua-card-head">
+          <h3>{{ 'PORTAL_ACTIVITY.LATEST' | translate }}</h3>
+        </header>
+        <dl class="ua-facts">
+          <div>
+            <dt>{{ 'PORTAL_ACTIVITY.LAST_LOGIN' | translate }}</dt>
+            <dd>{{ (user.lastLogin | date: 'medium') || '—' }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'PORTAL_ACTIVITY.LAST_ACTIVE' | translate }}</dt>
+            <dd>{{ (user.lastActiveAt | date: 'medium') || '—' }}</dd>
+          </div>
+          <div>
+            <dt>{{ 'PORTAL_ACTIVITY.LAST_IP' | translate }}</dt>
+            <dd class="ua-mono">{{ user.lastIp || '—' }}</dd>
+          </div>
+        </dl>
+      </article>
+    </div>
+
+    <article class="ua-card">
+      <header class="ua-card-head">
+        <h3>{{ 'PORTAL_ACTIVITY.RECENT' | translate }}</h3>
+        <span class="ua-count">{{ events.length }}</span>
+      </header>
+      @if (events.length) {
+        <div class="ua-table-wrap">
+          <table class="ua-table">
+            <thead>
+              <tr>
+                <th scope="col">{{ 'PORTAL_ACTIVITY.WHEN' | translate }}</th>
+                <th scope="col">{{ 'PORTAL_ACTIVITY.ACTION' | translate }}</th>
+                <th scope="col">{{ 'PORTAL_ACTIVITY.DETAIL' | translate }}</th>
+                <th scope="col">{{ 'PORTAL_ACTIVITY.IP' | translate }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              @for (event of events; track event.occurredAt + event.kind + event.entity) {
+                <tr>
+                  <td class="ua-when">{{ event.occurredAt | date: 'short' }}</td>
+                  <td>
+                    <span class="ua-event" [attr.data-kind]="event.kind">
+                      {{ eventKey(event.kind) | translate }}
+                    </span>
+                  </td>
+                  <td class="ua-detail">
+                    {{ event.detail || event.entity || '—' }}
+                    @if (event.detail && event.entity) {
+                      <span class="ua-entity">{{ event.entity }}</span>
+                    }
+                  </td>
+                  <td class="ua-mono">{{ event.ip || '—' }}</td>
+                </tr>
+              }
+            </tbody>
+          </table>
+        </div>
+      } @else {
+        <p class="ua-empty">{{ 'PORTAL_ACTIVITY.NO_EVENTS' | translate }}</p>
+      }
+    </article>
+  }
 </section>

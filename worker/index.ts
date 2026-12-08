@@ -780,6 +780,7 @@ async function saveOrganization(
   env: Env,
   id: string,
   input: OrganizationRecord,
+  activity?: { actor: StaffActor; ip: string },
 ): Promise<OrganizationRecord> {
   const now = new Date().toISOString();
   const existing = await env.DB.prepare('SELECT * FROM organizations WHERE id = ?')
@@ -825,6 +826,14 @@ async function saveOrganization(
       )
       .run();
 
+    if (activity) {
+      await activityStatement(env, activity.actor, 'org_create', {
+        entity: id,
+        detail: input.name,
+        ip: activity.ip,
+      }).run();
+    }
+
     return { ...input, id, createdAt: now, updatedAt: now };
   }
 
@@ -852,6 +861,14 @@ async function saveOrganization(
   const updated = await env.DB.prepare('SELECT * FROM organizations WHERE id = ?')
     .bind(id)
     .first<OrganizationRow>();
+
+  if (activity) {
+    await activityStatement(env, activity.actor, 'org_update', {
+      entity: id,
+      detail: updated?.name || existing.name,
+      ip: activity.ip,
+    }).run();
+  }
 
   return updated ? rowToOrganization(updated) : { ...input, id, createdAt: now, updatedAt: now };
 }
@@ -943,7 +960,12 @@ async function putOrganization(
 ): Promise<Response> {
   assertEntityId(id);
   const body = await readJson<JsonObject>(request);
-  const organization = await saveOrganization(env, id, readOrgFields(body));
+  const organization = await saveOrganization(
+    env,
+    id,
+    readOrgFields(body),
+    await activityContext(env, request),
+  );
   return json({ organization });
 }
 
@@ -1124,6 +1146,15 @@ async function updateOrganizationAdmin(
   const row = await env.DB.prepare('SELECT * FROM organizations WHERE id = ?')
     .bind(id)
     .first<OrganizationRow>();
+
+  const actor = actors.get(request);
+  if (actor) {
+    await activityStatement(env, actor, 'org_update', {
+      entity: id,
+      detail: row?.name ?? (typeof body.name === 'string' ? body.name : null),
+      ip: clientIp(request),
+    }).run();
+  }
 
   return json({ organization: row ? rowToOrganization(row) : null });
 }
@@ -1487,6 +1518,10 @@ async function deleteOrganizationAdmin(
   const deleteAccreditation = body.deleteAccreditation ?? true;
   const deleteReadiness = body.deleteReadiness ?? true;
 
+  const organization = await env.DB.prepare('SELECT name FROM organizations WHERE id = ?')
+    .bind(id)
+    .first<{ name: string }>();
+
   // Delete files from R2 if requested
   if (deleteFiles) {
     await deleteOrganizationFiles(env, id);
@@ -1526,6 +1561,15 @@ async function deleteOrganizationAdmin(
   await env.DB.prepare('DELETE FROM organizations WHERE id = ?')
     .bind(id)
     .run();
+
+  const actor = actors.get(request);
+  if (actor) {
+    await activityStatement(env, actor, 'org_delete', {
+      entity: id,
+      detail: organization?.name ?? null,
+      ip: clientIp(request),
+    }).run();
+  }
 
   return empty();
 }
@@ -1667,7 +1711,12 @@ async function putReadiness(
   const now = new Date().toISOString();
 
   // The readiness answers also register/refresh the organization profile.
-  const organization = await saveOrganization(env, orgId, organizationFromReadiness(data));
+  const organization = await saveOrganization(
+    env,
+    orgId,
+    organizationFromReadiness(data),
+    await activityContext(env, request),
+  );
 
   const existing = await env.DB.prepare(
     'SELECT submitted_at FROM readiness_applications WHERE organization_id = ?',
@@ -1850,6 +1899,7 @@ async function updateReadinessAdmin(
     env,
     orgId,
     organizationFromReadiness(data),
+    await activityContext(env, request),
   );
 
   await env.DB.prepare(
@@ -3095,9 +3145,93 @@ async function sessionDigest(token: string): Promise<string> {
   return toHex(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token))));
 }
 
-async function recordLogin(env: Env, user: StaffActor, legacy = false): Promise<string | undefined> {
-  const statements = [env.DB.prepare("INSERT INTO user_activity(user_id, username, kind) VALUES (?, ?, 'login')")
-    .bind(user.id, user.username)];
+function bearerToken(request: Request): string {
+  const header = request.headers.get('Authorization') ?? '';
+  return header.toLowerCase().startsWith('bearer ')
+    ? header.slice(7).trim()
+    : (request.headers.get('X-API-Token') ?? '').trim();
+}
+
+/** Cloudflare's client IP, with the first forwarded hop as a fallback. */
+function clientIp(request: Request): string {
+  const direct = (request.headers.get('CF-Connecting-IP') ?? '').trim();
+  if (direct) return direct.slice(0, 64);
+  const forwarded = (request.headers.get('X-Forwarded-For') ?? '').split(',')[0]?.trim() ?? '';
+  return forwarded.slice(0, 64);
+}
+
+/** A per-user staff session, or null for anonymous requests and shared tokens. */
+async function sessionActor(env: Env, token: string): Promise<StaffActor | null> {
+  if (!token) return null;
+  if (env.API_TOKEN && safeEqual(token, env.API_TOKEN)) return null;
+  return env.DB.prepare(`SELECT s.user_id AS id,
+    coalesce(s.legacy_name,u.username) AS username,
+    CASE WHEN s.legacy_name IS NOT NULL THEN 'admin' ELSE u.role END AS role
+    FROM staff_sessions s LEFT JOIN users u ON u.id=s.user_id
+    WHERE s.digest=? AND s.expires_at>CURRENT_TIMESTAMP AND
+    (s.legacy_name IS NOT NULL OR (u.status='active' AND u.role IN ('admin','superadmin')))`)
+    .bind(await sessionDigest(token)).first<StaffActor>();
+}
+
+/** Resolves the signed-in staff member without failing the request. */
+async function identifyActor(env: Env, request: Request): Promise<StaffActor | null> {
+  return actors.get(request) ?? (await sessionActor(env, bearerToken(request)));
+}
+
+async function activityContext(
+  env: Env,
+  request: Request,
+): Promise<{ actor: StaffActor; ip: string } | undefined> {
+  const actor = await identifyActor(env, request);
+  return actor ? { actor, ip: clientIp(request) } : undefined;
+}
+
+type ActivityKind =
+  | 'login'
+  | 'contact'
+  | 'lead_create'
+  | 'lead_delete'
+  | 'org_create'
+  | 'org_delete'
+  | 'org_update';
+
+function activityStatement(
+  env: Env,
+  actor: StaffActor,
+  kind: ActivityKind,
+  extra: {
+    leadId?: string | null;
+    entity?: string | null;
+    detail?: string | null;
+    ip?: string;
+  } = {},
+): D1StatementLike {
+  return env.DB.prepare(
+    `INSERT INTO user_activity(user_id, username, kind, lead_id, entity, detail, ip)
+     VALUES (?, ?, ?, ?, ?, ?, ?)`,
+  ).bind(
+    actor.id,
+    actor.username,
+    kind,
+    extra.leadId ?? null,
+    extra.entity ?? null,
+    extra.detail ?? null,
+    extra.ip || null,
+  );
+}
+
+async function recordLogin(
+  env: Env,
+  request: Request,
+  user: StaffActor,
+  legacy = false,
+): Promise<string | undefined> {
+  const statements = [
+    activityStatement(env, user, 'login', {
+      ip: clientIp(request),
+      detail: legacy ? 'legacy credentials' : null,
+    }),
+  ];
   let token: string | undefined;
   if (user.role === 'admin' || user.role === 'superadmin') {
     token = randomToken();
@@ -3110,19 +3244,11 @@ async function recordLogin(env: Env, user: StaffActor, legacy = false): Promise<
 }
 
 async function checkAdmin(env: Env, request: Request): Promise<Response | null> {
-  const header = request.headers.get('Authorization') ?? '';
-  const token = header.toLowerCase().startsWith('bearer ')
-    ? header.slice(7).trim()
-    : (request.headers.get('X-API-Token') ?? '').trim();
-
+  const token = bearerToken(request);
+  // The shared token still grants admin API access (scripts, automations) but
+  // has no identity, so it never appears in the activity report.
   if (token && env.API_TOKEN && safeEqual(token, env.API_TOKEN)) return null;
-  const actor = token && await env.DB.prepare(`SELECT s.user_id AS id,
-    coalesce(s.legacy_name,u.username) AS username,
-    CASE WHEN s.legacy_name IS NOT NULL THEN 'admin' ELSE u.role END AS role
-    FROM staff_sessions s LEFT JOIN users u ON u.id=s.user_id
-    WHERE s.digest=? AND s.expires_at>CURRENT_TIMESTAMP AND
-    (s.legacy_name IS NOT NULL OR (u.status='active' AND u.role IN ('admin','superadmin')))`)
-    .bind(await sessionDigest(token)).first<StaffActor>();
+  const actor = await sessionActor(env, token);
   if (!actor) return json({ error: 'Unauthorized. Sign in again.' }, 401);
   actors.set(request, actor);
   return null;
@@ -3161,7 +3287,7 @@ async function login(request: Request, env: Env): Promise<Response> {
 
       return json({
         user: publicUser(account),
-        token: await recordLogin(env, account),
+        token: await recordLogin(env, request, account),
       });
     }
 
@@ -3184,7 +3310,7 @@ async function login(request: Request, env: Env): Promise<Response> {
   }
 
   return json({
-    token: await recordLogin(env, { id: `legacy-${usernameOrEmail}`, username: usernameOrEmail, role: 'admin' }, true),
+    token: await recordLogin(env, request, { id: `legacy-${usernameOrEmail}`, username: usernameOrEmail, role: 'admin' }, true),
     username: usernameOrEmail,
     user: {
       id: `legacy-${usernameOrEmail}`,
@@ -4149,7 +4275,12 @@ async function createStage1(request: Request, env: Env): Promise<Response> {
   const now = new Date().toISOString();
 
   // The pre-screening answers create/refresh the organization profile.
-  const organization = await saveOrganization(env, id, organizationFromStage1(data));
+  const organization = await saveOrganization(
+    env,
+    id,
+    organizationFromStage1(data),
+    await activityContext(env, request),
+  );
 
   const existing = await env.DB.prepare('SELECT * FROM applicants WHERE id = ?')
     .bind(id)
@@ -4505,7 +4636,12 @@ async function createStage2(request: Request, env: Env): Promise<Response> {
 
   let organization: OrganizationRecord | null = null;
   if (Object.keys(stage1Data).length) {
-    organization = await saveOrganization(env, id, organizationFromStage1(stage1Data));
+    organization = await saveOrganization(
+      env,
+      id,
+      organizationFromStage1(stage1Data),
+      await activityContext(env, request),
+    );
   }
 
   const applicant: ApplicantRecord = {
@@ -4562,9 +4698,37 @@ async function deleteApplicants(request: Request, env: Env): Promise<Response> {
   const body = await readJson<{ ids?: unknown }>(request);
   const ids = readIdList(body.ids);
 
+  const actor = actors.get(request);
+  const ip = clientIp(request);
+  let names = new Map<string, string>();
+  if (actor && ids.length) {
+    try {
+      const rows = await env.DB.prepare(
+        `SELECT id, name FROM organizations WHERE id IN (${ids.map(() => '?').join(',')})`,
+      )
+        .bind(...ids)
+        .all<{ id: string; name: string | null }>();
+      names = new Map((rows.results ?? []).map((row) => [row.id, row.name ?? '']));
+    } catch {
+      // Audit details are best-effort; the deletion must still happen.
+    }
+  }
+
   const statements = ids.map((id) =>
     env.DB.prepare('DELETE FROM applicants WHERE id = ?').bind(id),
   );
+  if (actor) {
+    for (const id of ids) {
+      statements.push(
+        activityStatement(env, actor, 'org_delete', {
+          entity: id,
+          detail: names.get(id) || null,
+          ip,
+        }),
+      );
+    }
+  }
+
   await env.DB.batch(statements);
   return empty();
 }
@@ -5062,8 +5226,9 @@ async function createLeads(request: Request, env: Env): Promise<Response> {
       id: generateId(), createdAt: now, updatedAt: now };
   });
 
-  await env.DB.batch(
-    created.map((lead) =>
+  const actor = actors.get(request);
+  const ip = clientIp(request);
+  const statements: D1StatementLike[] = created.map((lead) =>
       env.DB.prepare(
         `INSERT INTO leads
            (id, region, country, organization, acronym, entity_type, website,
@@ -5111,8 +5276,31 @@ async function createLeads(request: Request, env: Env): Promise<Response> {
         lead.contactedBy ?? null,
         lead.contactedBy ? actors.get(request)!.id : null,
       ),
-    ),
   );
+
+  if (actor) {
+    for (const lead of created) {
+      statements.push(
+        activityStatement(env, actor, 'lead_create', {
+          entity: lead.id,
+          detail: lead.organization,
+          ip,
+        }),
+      );
+      if (lead.status === 'Contacted') {
+        statements.push(
+          activityStatement(env, actor, 'contact', {
+            leadId: lead.id,
+            entity: lead.id,
+            detail: lead.organization,
+            ip,
+          }),
+        );
+      }
+    }
+  }
+
+  await env.DB.batch(statements);
 
   return json({ leads: created }, 201);
 }
@@ -5190,6 +5378,14 @@ async function updateLead(
       body.expectedUpdatedAt ?? current.updated_at,
     )
     .first<LeadRow>();
+  if (saved && actor && current.status !== 'Contacted' && saved.status === 'Contacted') {
+    await activityStatement(env, actor, 'contact', {
+      leadId: saved.id,
+      entity: saved.id,
+      detail: saved.organization || current.organization,
+      ip: clientIp(request),
+    }).run();
+  }
   return saved ? json({ lead: rowToLead(saved) }) : json({ error: 'This lead has changed. Reload before saving.' }, 409);
 }
 
@@ -5845,9 +6041,38 @@ async function deleteLeads(request: Request, env: Env): Promise<Response> {
   const body = await readJson<{ ids?: unknown }>(request);
   const ids = readIdList(body.ids);
 
-  await env.DB.batch(
-    ids.map((id) => env.DB.prepare('DELETE FROM leads WHERE id = ?').bind(id)),
+  const actor = actors.get(request);
+  const ip = clientIp(request);
+  let names = new Map<string, string>();
+  if (actor && ids.length) {
+    try {
+      const rows = await env.DB.prepare(
+        `SELECT id, organization FROM leads WHERE id IN (${ids.map(() => '?').join(',')})`,
+      )
+        .bind(...ids)
+        .all<{ id: string; organization: string | null }>();
+      names = new Map((rows.results ?? []).map((row) => [row.id, row.organization ?? '']));
+    } catch {
+      // Audit details are best-effort; the deletion must still happen.
+    }
+  }
+
+  const statements = ids.map((id) =>
+    env.DB.prepare('DELETE FROM leads WHERE id = ?').bind(id),
   );
+  if (actor) {
+    for (const id of ids) {
+      statements.push(
+        activityStatement(env, actor, 'lead_delete', {
+          entity: id,
+          detail: names.get(id) || null,
+          ip,
+        }),
+      );
+    }
+  }
+
+  await env.DB.batch(statements);
   return empty();
 }
 
@@ -6164,17 +6389,50 @@ async function handleApi(request: Request, env: Env, path: string): Promise<Resp
       const users = await env.DB.prepare(`WITH identities AS (
         SELECT id, username FROM users UNION ALL
         SELECT user_id, max(username) FROM user_activity WHERE user_id NOT IN (SELECT id FROM users) GROUP BY user_id
-      ) SELECT i.id, i.username, max(a.occurred_at) AS lastLogin
-        FROM identities i LEFT JOIN user_activity a ON a.user_id=i.id AND a.kind='login'
+      ) SELECT i.id, i.username,
+          max(u.email) AS email, max(u.role) AS role, max(u.status) AS status,
+          max(u.organization_name) AS organizationName,
+          max(CASE WHEN a.kind='login' THEN a.occurred_at END) AS lastLogin,
+          (SELECT a2.ip FROM user_activity a2
+            WHERE a2.user_id=i.id AND a2.kind='login'
+            ORDER BY a2.occurred_at DESC LIMIT 1) AS lastIp,
+          max(a.occurred_at) AS lastActiveAt,
+          coalesce(sum(a.kind='login'),0) AS logins,
+          count(DISTINCT CASE WHEN a.kind='contact' THEN a.lead_id END) AS contacts,
+          coalesce(sum(a.kind='lead_create'),0) AS created,
+          coalesce(sum(a.kind IN ('lead_delete','org_delete')),0) AS deleted
+        FROM identities i
+        LEFT JOIN users u ON u.id=i.id
+        LEFT JOIN user_activity a ON a.user_id=i.id
         GROUP BY i.id,i.username ORDER BY i.username`).all();
       const scale = new URL(request.url).searchParams.get('period') === 'month' ? 'month' : 'week';
       const bucket = scale === 'month' ? "date(occurred_at,'start of month')" : "date(occurred_at,'-6 days','weekday 1')";
       const start = scale === 'month' ? "date('now','start of month','-11 months')" : "date('now','-6 days','weekday 1','-77 days')";
       const activity = await env.DB.prepare(`SELECT user_id AS userId, ${bucket} AS period,
         count(DISTINCT CASE WHEN kind='contact' THEN lead_id END) AS contacts,
-        sum(kind='login') AS logins FROM user_activity WHERE occurred_at >= ${start}
+        sum(kind='login') AS logins,
+        sum(kind='lead_create') AS creations,
+        sum(kind IN ('lead_delete','org_delete')) AS deletions
+        FROM user_activity WHERE occurred_at >= ${start}
         GROUP BY user_id,period ORDER BY period`).all();
-      return json({ users: users.results, activity: activity.results });
+      const months = await env.DB.prepare(`SELECT user_id AS userId,
+        date(occurred_at,'start of month') AS period,
+        count(DISTINCT CASE WHEN kind='contact' THEN lead_id END) AS contacts,
+        sum(kind='lead_create') AS creations,
+        sum(kind IN ('lead_delete','org_delete')) AS deletions
+        FROM user_activity WHERE occurred_at >= date('now','start of month','-11 months')
+        GROUP BY user_id,period ORDER BY period`).all();
+      const events = await env.DB.prepare(`SELECT a.user_id AS userId,
+        coalesce(u.username,a.username) AS username, a.kind, a.ip, a.detail, a.entity,
+        a.occurred_at AS occurredAt
+        FROM user_activity a LEFT JOIN users u ON u.id=a.user_id
+        ORDER BY a.occurred_at DESC LIMIT 200`).all();
+      return json({
+        users: users.results,
+        activity: activity.results,
+        months: months.results,
+        events: events.results,
+      });
     });
   }
 
