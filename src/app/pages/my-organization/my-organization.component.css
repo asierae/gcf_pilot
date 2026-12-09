@@ -87,7 +87,13 @@
 .mo-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  gap: 1rem;
+  gap: 1rem 1.25rem;
+  box-sizing: border-box;
+}
+
+.mo-grid > * {
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .mo-field {
@@ -107,7 +113,7 @@
 .mo-field textarea,
 .mo-field select {
   width: 100%;
-  padding: 0.6rem 0.7rem;
+  padding: 0.6rem 0.75rem;
   border: 1px solid var(--app-line-strong, var(--app-line));
   border-radius: 8px;
   background: var(--app-bg, #0f172a);
@@ -126,12 +132,13 @@
 
 .mo-field textarea {
   resize: vertical;
-  min-height: 56px;
+  min-height: 64px;
 }
 
 .mo-field app-country-select {
   display: block;
   width: 100%;
+  min-height: 38px;
 }
 
 .mo-field input[readonly] {
