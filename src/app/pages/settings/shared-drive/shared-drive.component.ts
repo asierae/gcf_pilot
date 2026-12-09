@@ -24,6 +24,7 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
   searchQuery = "";
   searchOpen = false;
   focusedItemId: string | null = null;
+  viewMode: "grid" | "list" = "grid";
   dialog: "create-folder" | "delete-item" | null = null;
   folderNameDraft = "";
   dialogItem: SharedDriveItem | null = null;
@@ -45,11 +46,17 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.breadcrumbs.setContext("Shared files");
+    this.viewMode = localStorage.getItem("avera.shared-drive.view") === "list" ? "list" : "grid";
     void this.refresh();
     const openId = this.route.snapshot.queryParamMap.get("open");
     if (openId) {
       void this.openSharedLink(openId);
     }
+  }
+
+  setViewMode(mode: "grid" | "list"): void {
+    this.viewMode = mode;
+    localStorage.setItem("avera.shared-drive.view", mode);
   }
 
   ngOnDestroy(): void {
