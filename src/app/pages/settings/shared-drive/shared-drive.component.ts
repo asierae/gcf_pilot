@@ -19,6 +19,10 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
   loading = true;
   busy = false;
   draggingOver = false;
+  draggingOverId: string | null = null;
+  searchQuery = "";
+  searchOpen = false;
+  focusedItemId: string | null = null;
   preview: { item: SharedDriveItem; url: string } | null = null;
   private readonly objectUrls = new Set<string>();
 
@@ -55,6 +59,15 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
       .sort((a, b) => a.type === b.type ? a.name.localeCompare(b.name) : a.type === "folder" ? -1 : 1);
   }
 
+  get searchResults(): { item: SharedDriveItem; path: string }[] {
+    const query = this.searchQuery.trim().toLocaleLowerCase();
+    if (!query) return [];
+    return this.items
+      .filter((item) => item.name.toLocaleLowerCase().includes(query))
+      .slice(0, 12)
+      .map((item) => ({ item, path: this.pathFor(item) }));
+  }
+
   get breadcrumbsPath(): SharedDriveItem[] {
     const result: SharedDriveItem[] = [];
     let parentId = this.currentFolderId;
@@ -83,6 +96,27 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
 
   openFolder(folder: SharedDriveItem): void {
     this.currentFolderId = folder.id;
+    this.searchOpen = false;
+    this.focusedItemId = null;
+  }
+
+  selectSearchResult(item: SharedDriveItem): void {
+    this.currentFolderId = item.type === "folder" ? item.parentId : item.parentId;
+    this.focusedItemId = item.id;
+    this.searchOpen = false;
+    if (item.type === "file" && this.isPdf(item)) void this.previewPdf(item);
+  }
+
+  pathFor(item: SharedDriveItem): string {
+    const names: string[] = [];
+    let parentId = item.type === "folder" ? item.parentId : item.parentId;
+    while (parentId) {
+      const parent = this.items.find((candidate) => candidate.id === parentId && candidate.type === "folder");
+      if (!parent) break;
+      names.unshift(parent.name);
+      parentId = parent.parentId;
+    }
+    return ["Shared files", ...names].join(" / ");
   }
 
   async createFolder(): Promise<void> {
@@ -133,6 +167,12 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
     if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
   }
 
+  onItemDragOver(event: DragEvent, item: SharedDriveItem): void {
+    if (item.type !== "folder") return;
+    event.preventDefault();
+    this.draggingOverId = item.id;
+  }
+
   async deleteItem(item: SharedDriveItem): Promise<void> {
     const message = item.type === "folder"
       ? `Delete “${item.name}” and all files and folders inside it?`
@@ -180,16 +220,22 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
   }
 
   icon(item: SharedDriveItem): string {
-    if (item.type === "folder") return "📁";
+    if (item.type === "folder") return "folder";
     const ext = item.name.split(".").pop()?.toLowerCase() ?? "";
-    if (ext === "pdf") return "📕";
-    if (["doc", "docx", "odt", "rtf"].includes(ext)) return "📘";
-    if (["xls", "xlsx", "csv", "ods"].includes(ext)) return "📗";
-    if (["ppt", "pptx"].includes(ext)) return "📙";
-    if (["jpg", "jpeg", "png", "gif", "webp", "svg"].includes(ext)) return "🖼️";
-    if (["zip", "rar", "7z", "gz"].includes(ext)) return "🗜️";
-    if (["txt", "md", "json", "xml"].includes(ext)) return "📄";
-    return "📎";
+    if (ext === "pdf") return "PDF";
+    if (["doc", "docx", "odt", "rtf"].includes(ext)) return "DOC";
+    if (["xls", "xlsx", "csv", "ods"].includes(ext)) return "XLS";
+    if (["ppt", "pptx"].includes(ext)) return "PPT";
+    if (["jpg", "jpeg", "png", "gif", "webp", "svg"].includes(ext)) return "IMG";
+    if (["zip", "rar", "7z", "gz"].includes(ext)) return "ZIP";
+    if (["txt", "md", "json", "xml"].includes(ext)) return "TXT";
+    return ext.slice(0, 4).toUpperCase() || "FILE";
+  }
+
+  iconClass(item: SharedDriveItem): string {
+    if (item.type === "folder") return "folder";
+    const icon = this.icon(item).toLowerCase();
+    return ["pdf", "doc", "xls", "ppt", "img", "zip", "txt"].includes(icon) ? icon : "generic";
   }
 
   isPdf(item: SharedDriveItem): boolean {

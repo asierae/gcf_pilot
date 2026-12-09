@@ -22,6 +22,37 @@
     }
   </nav>
 
+  <div class="drive-search">
+    <span aria-hidden="true">⌕</span>
+    <input
+      type="search"
+      placeholder="Search files and folders…"
+      aria-label="Search files and folders"
+      [value]="searchQuery"
+      (input)="searchQuery = $any($event.target).value; searchOpen = true"
+      (focus)="searchOpen = true"
+      (keydown.escape)="searchOpen = false"
+    />
+    @if (searchQuery) {
+      <button type="button" aria-label="Clear search" (click)="searchQuery = ''; searchOpen = false">×</button>
+    }
+    @if (searchOpen && searchQuery.trim()) {
+      <div class="search-results" role="listbox">
+        @for (result of searchResults; track result.item.id) {
+          <button type="button" role="option" class="search-result" (click)="selectSearchResult(result.item)">
+            <span class="search-result-icon" [class]="iconClass(result.item)">
+              @if (result.item.type === 'folder') { <span aria-hidden="true">▰</span> } @else { {{ icon(result.item) }} }
+            </span>
+            <span class="search-result-copy"><strong>{{ result.item.name }}</strong><small>{{ result.path }}</small></span>
+            <span class="search-result-kind">{{ result.item.type }}</span>
+          </button>
+        } @empty {
+          <p class="search-empty">No matching files or folders.</p>
+        }
+      </div>
+    }
+  </div>
+
   <div
     class="drive-dropzone"
     [class.dragging]="draggingOver"
@@ -43,24 +74,40 @@
       <p>Create a folder or drop documents here to share them with the admin team.</p>
     </div>
   } @else {
-    <div class="drive-list">
-      <div class="drive-list-head"><span>Name</span><span>Uploaded by</span><span>Uploaded</span><span>Size</span><span>Actions</span></div>
+    <div class="drive-grid">
       @for (item of visibleItems; track item.id) {
         <article
-          class="drive-row"
+          class="drive-card"
           [class.folder-target]="item.type === 'folder'"
+          [class.drag-target]="draggingOverId === item.id"
+          [class.focused-card]="focusedItemId === item.id"
           draggable="true"
           (dragstart)="onDragStart($event, item)"
-          (dragover)="item.type === 'folder' && $event.preventDefault()"
-          (drop)="item.type === 'folder' && onDrop($event, item.id)"
+          (dragover)="onItemDragOver($event, item)"
+          (dragleave)="draggingOverId = null"
+          (drop)="item.type === 'folder' && onDrop($event, item.id); draggingOverId = null"
         >
-          <button type="button" class="drive-name" (click)="item.type === 'folder' ? openFolder(item) : isPdf(item) ? previewPdf(item) : download(item)">
-            <span class="file-icon" aria-hidden="true">{{ icon(item) }}</span>
-            <span class="file-name-wrap"><strong>{{ item.name }}</strong><small>{{ item.type === 'folder' ? 'Folder · Drop items here to move' : item.contentType }}</small></span>
+          <button type="button" class="card-open" (click)="item.type === 'folder' ? openFolder(item) : isPdf(item) ? previewPdf(item) : download(item)">
+            <span class="type-icon" [class]="iconClass(item)" aria-hidden="true">
+              @if (item.type === 'folder') {
+                <svg viewBox="0 0 64 52" fill="none">
+                  <path d="M5 11a5 5 0 0 1 5-5h16l6 7h22a5 5 0 0 1 5 5v25a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5V11Z" fill="currentColor" opacity=".24"/>
+                  <path d="M5 21a5 5 0 0 1 5-5h44a5 5 0 0 1 5 5v22a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5V21Z" fill="currentColor" opacity=".82"/>
+                  <path d="M8 21h48" stroke="white" stroke-opacity=".35" stroke-width="2"/>
+                </svg>
+              } @else {
+                <span class="file-glyph">{{ icon(item) }}</span>
+                <span class="file-fold"></span>
+              }
+            </span>
+            <span class="card-title">{{ item.name }}</span>
+            <span class="card-subtitle">{{ item.type === 'folder' ? 'Folder' : formatSize(item.size) + ' · ' + icon(item) }}</span>
           </button>
-          <span class="drive-author">{{ item.author }}</span>
-          <time class="drive-date" [attr.datetime]="item.uploadedAt">{{ formatDate(item.uploadedAt) }}</time>
-          <span class="drive-size">{{ item.type === 'folder' ? '—' : formatSize(item.size) }}</span>
+          @if (item.type === 'folder') {
+            <div class="folder-drop-hint"><span>↳</span> Drop here to move inside</div>
+          } @else {
+            <div class="card-meta"><span>By {{ item.author }}</span><time [attr.datetime]="item.uploadedAt">{{ formatDate(item.uploadedAt) }}</time></div>
+          }
           <div class="drive-actions">
             @if (item.type === 'file') {
               @if (isPdf(item)) { <button type="button" title="Preview PDF" aria-label="Preview PDF" (click)="previewPdf(item)">▣</button> }
