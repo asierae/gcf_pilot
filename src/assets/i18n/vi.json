@@ -755,6 +755,7 @@
     },
     "LOADING": "Đang tải số liệu",
     "STATUS": {
+      "NEW": "Mới",
       "PASSED": "Đạt",
       "PENDING": "Đang chờ",
       "FAILED": "Không đạt",

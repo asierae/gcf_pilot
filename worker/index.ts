@@ -122,7 +122,7 @@ interface R2BucketLike {
 type SubmissionStatus = 'Pending' | 'Passed' | 'Failed';
 
 const SUBMISSION_STATUSES: SubmissionStatus[] = ['Pending', 'Passed', 'Failed'];
-const LEAD_STATUSES = ['Pending', 'Contacted', 'Qualified', 'Rejected'];
+const LEAD_STATUSES = ['New', 'Pending', 'Contacted', 'Qualified', 'Rejected'];
 const LEAD_PRIORITIES = ['low', 'medium', 'high', 'very high'];
 
 interface StagePayload {
@@ -168,6 +168,8 @@ interface ApplicantRow {
 interface LeadRecord {
   contacts: { email: string; role: string }[];
   contactedBy?: string;
+  /** Organization created when the lead was qualified. */
+  organizationId?: string;
   id: string;
   region: string;
   country: string;
@@ -241,6 +243,7 @@ interface LeadRow {
   created_at: string;
   updated_at: string;
   archived?: number | null;
+  organization_id?: string | null;
 }
 
 interface OrganizationRow {
@@ -620,6 +623,7 @@ function rowToLead(row: LeadRow): LeadRecord {
   return {
     contacts,
     contactedBy: row.contacted_by ?? undefined,
+    organizationId: row.organization_id ?? undefined,
     id: row.id,
     region: row.region ?? '',
     country: row.country ?? '',
@@ -630,7 +634,7 @@ function rowToLead(row: LeadRow): LeadRecord {
     contactEmail: contacts.find(c => c.email === row.contact_email)?.email ?? contacts[0]?.email ?? '',
     climateSpecialty: row.climate_specialty ?? '',
     comments: row.comments ?? '',
-    status: row.status ?? 'Pending',
+    status: row.status ?? 'New',
     contactName: row.contact_name ?? '',
     contactRole: row.contact_role ?? '',
     objective: row.objective ?? '',
@@ -5162,7 +5166,7 @@ function normalizeLeadInput(raw: unknown): Omit<LeadRecord, 'id' | 'createdAt' |
     contactEmail: selected?.email ?? '',
     climateSpecialty: read('climateSpecialty'),
     comments: read('comments'),
-    status: LEAD_STATUSES.includes(status) ? status : 'Pending',
+    status: LEAD_STATUSES.includes(status) ? status : 'New',
     contactName: read('contactName'),
     contactRole: selected?.role ?? '',
     objective: read('objective'),
@@ -5197,13 +5201,152 @@ function readInt(raw: unknown, min: number, max: number): number {
 async function listLeads(env: Env): Promise<Response> {
   const { results } = await env.DB.prepare(
     `SELECT * FROM leads
-      ORDER BY CASE priority
+      ORDER BY CASE WHEN status = 'New' THEN 0 ELSE 1 END,
+        CASE priority
         WHEN 'very high' THEN 0 WHEN 'high' THEN 1
         WHEN 'medium' THEN 2 WHEN 'low' THEN 3 ELSE 4 END,
         created_at DESC`,
   ).all<LeadRow>();
 
   return json({ leads: (results ?? []).map(rowToLead) });
+}
+
+/** Lead fields used to register the organization once a lead is qualified. */
+type LeadOrganizationSource = Pick<
+  LeadRecord,
+  | 'organization'
+  | 'acronym'
+  | 'country'
+  | 'entityType'
+  | 'website'
+  | 'contactName'
+  | 'contactEmail'
+>;
+
+function acronymFromName(name: string): string {
+  const words = name
+    .replace(/[^A-Za-z0-9]+/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  const initials = words.map((word) => word[0]).join('').toUpperCase();
+  return (initials || 'ORG').slice(0, 8);
+}
+
+async function uniqueAcronym(env: Env, name: string): Promise<string> {
+  const base = acronymFromName(name);
+  let candidate = base;
+  let suffix = 1;
+  while (await findAcronymOwner(env, candidate, '')) {
+    suffix += 1;
+    candidate = `${base.slice(0, 6)}${suffix}`;
+  }
+  return candidate;
+}
+
+/** Organization already registered with the lead's acronym or legal name. */
+async function findOrganizationForLead(
+  env: Env,
+  lead: LeadOrganizationSource,
+): Promise<string | null> {
+  const acronym = lead.acronym.trim();
+  if (acronym) {
+    const row = await env.DB.prepare(
+      'SELECT id FROM organizations WHERE acronym_norm = ?',
+    )
+      .bind(normalizeAcronym(acronym))
+      .first<{ id: string }>();
+    if (row) return row.id;
+  }
+  const name = lead.organization.trim();
+  if (name) {
+    const row = await env.DB.prepare(
+      'SELECT id FROM organizations WHERE lower(trim(name)) = lower(?)',
+    )
+      .bind(name)
+      .first<{ id: string }>();
+    if (row) return row.id;
+  }
+  return null;
+}
+
+/**
+ * A qualified lead must exist as an organization so the applicant can go on
+ * with pre-screening. Reuses a matching organization (by acronym or name) to
+ * avoid duplicates; otherwise registers one and links it to the lead.
+ */
+async function ensureOrganizationForLead(
+  env: Env,
+  request: Request,
+  leadId: string,
+  linkedId: string | null,
+  lead: LeadOrganizationSource,
+): Promise<string | null> {
+  const link = async (id: string): Promise<string> => {
+    if (leadId) {
+      await env.DB.prepare('UPDATE leads SET organization_id = ? WHERE id = ?')
+        .bind(id, leadId)
+        .run();
+    }
+    return id;
+  };
+
+  if (linkedId) {
+    const linked = await env.DB.prepare(
+      'SELECT id FROM organizations WHERE id = ?',
+    )
+      .bind(linkedId)
+      .first<{ id: string }>();
+    if (linked) return link(linked.id);
+  }
+
+  const existing = await findOrganizationForLead(env, lead);
+  if (existing) return link(existing);
+
+  const name = lead.organization.trim();
+  if (!name) return null;
+  const acronym = lead.acronym.trim() || (await uniqueAcronym(env, name));
+
+  const organization: OrganizationRecord = {
+    id: '',
+    name,
+    acronym,
+    legalAddress: '',
+    operationalAddress: '',
+    website: lead.website,
+    country: lead.country,
+    entityType: lead.entityType,
+    contactName: lead.contactName,
+    contactEmail: lead.contactEmail,
+    contactPhone: '',
+    riskScore: null,
+    riskNotes: '',
+    adminNotes: '',
+    aiRiskSummary: null,
+    aiRiskAnalyzedAt: null,
+    accreditationStatus: 'not_started',
+    priorityLevel: 'normal',
+    ...emptyAuditFields(),
+    createdAt: '',
+    updatedAt: '',
+  };
+
+  try {
+    const saved = await saveOrganization(
+      env,
+      leadId,
+      organization,
+      await activityContext(env, request),
+    );
+    return link(saved.id);
+  } catch (error) {
+    // Two requests may qualify the same lead at once: reuse the winner.
+    if (error instanceof HttpError && error.status === 409) {
+      const winner = await findOrganizationForLead(env, lead);
+      return winner ? link(winner) : null;
+    }
+    throw error;
+  }
 }
 
 async function createLeads(request: Request, env: Env): Promise<Response> {
@@ -5302,6 +5445,13 @@ async function createLeads(request: Request, env: Env): Promise<Response> {
 
   await env.DB.batch(statements);
 
+  // Imported leads can already be qualified; make sure they have an account.
+  for (const lead of created) {
+    if (lead.status !== 'Qualified') continue;
+    const linkedId = await ensureOrganizationForLead(env, request, lead.id!, null, lead);
+    if (linkedId) lead.organizationId = linkedId;
+  }
+
   return json({ leads: created }, 201);
 }
 
@@ -5386,7 +5536,27 @@ async function updateLead(
       ip: clientIp(request),
     }).run();
   }
-  return saved ? json({ lead: rowToLead(saved) }) : json({ error: 'This lead has changed. Reload before saving.' }, 409);
+  if (!saved) {
+    return json({ error: 'This lead has changed. Reload before saving.' }, 409);
+  }
+
+  // Qualifying a lead opens a portal account for the organization.
+  let linkedId = saved.organization_id ?? null;
+  if (saved.status === 'Qualified') {
+    linkedId = await ensureOrganizationForLead(
+      env,
+      request,
+      saved.id,
+      linkedId,
+      rowToLead(saved),
+    );
+  }
+  const updatedLead = rowToLead(saved);
+  return json({
+    lead: linkedId
+      ? { ...updatedLead, organizationId: linkedId }
+      : updatedLead,
+  });
 }
 
 /* ------------------------------------------------------------------ *
@@ -5953,7 +6123,7 @@ async function createProfileAssessment(
   const now = new Date().toISOString();
   const assessed = {
     ...lead,
-    status: 'Pending',
+    status: 'New',
     source: 'profile',
     readinessScore: computeProfileScore(lead),
     suggestedRoute: suggestProfileRoute(lead),

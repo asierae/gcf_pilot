@@ -638,6 +638,12 @@
   box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.14);
 }
 
+.status-new {
+  background-color: rgba(56, 189, 248, 0.13);
+  color: #7dd3fc;
+  border-color: rgba(56, 189, 248, 0.38);
+}
+
 .status-pending {
   background-color: rgba(251, 146, 60, 0.13);
   color: #fdba74;

@@ -42,9 +42,12 @@ export const DEFAULT_APPLICANT_ADMIN: ApplicantAdmin = {
   lastReviewSent: null
 };
 
-export type LeadStatus = 'Pending' | 'Contacted' | 'Qualified' | 'Rejected';
+export type LeadStatus = 'New' | 'Pending' | 'Contacted' | 'Qualified' | 'Rejected';
 
-export const LEAD_STATUS_OPTIONS: LeadStatus[] = ['Pending', 'Contacted', 'Qualified', 'Rejected'];
+export const LEAD_STATUS_OPTIONS: LeadStatus[] = ['New', 'Pending', 'Contacted', 'Qualified', 'Rejected'];
+
+/** Newly captured leads start here and are listed above the rest. */
+export const DEFAULT_LEAD_STATUS: LeadStatus = 'New';
 
 export type LeadPriority = 'low' | 'medium' | 'high' | 'very high';
 
@@ -53,6 +56,8 @@ export const LEAD_PRIORITY_OPTIONS: LeadPriority[] = ['low', 'medium', 'high', '
 export interface LeadRecord {
   contacts?: { email: string; role: string }[];
   contactedBy?: string;
+  /** Organization created when the lead was qualified. */
+  organizationId?: string;
   id?: string;
   country: string;
   organization: string;

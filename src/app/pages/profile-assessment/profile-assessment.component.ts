@@ -549,7 +549,7 @@ export class ProfileAssessmentComponent implements OnDestroy {
       contactEmail: this.state.contactEmail.trim(),
       climateSpecialty: this.specialtySummary,
       comments: this.state.challenge.trim(),
-      status: 'Pending',
+      status: 'New',
       contactName: this.state.contactName.trim(),
       contactRole: this.state.contactRole.trim(),
       objective: this.state.objective,

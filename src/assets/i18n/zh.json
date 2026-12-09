@@ -755,6 +755,7 @@
     },
     "LOADING": "正在加载统计信息",
     "STATUS": {
+      "NEW": "新",
       "PASSED": "通过",
       "PENDING": "待定",
       "FAILED": "未通过",

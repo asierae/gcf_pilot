@@ -1066,7 +1066,8 @@
 .tone-suspended {
   background: #fb7185;
 }
-.tone-info {
+.tone-info,
+.tone-new {
   background: #38bdf8;
 }
 

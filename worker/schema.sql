@@ -35,7 +35,7 @@ CREATE TABLE IF NOT EXISTS leads (
   contact_email     TEXT NOT NULL DEFAULT '',
   climate_specialty TEXT NOT NULL DEFAULT '',
   comments          TEXT NOT NULL DEFAULT '',
-  status            TEXT NOT NULL DEFAULT 'Pending',
+  status            TEXT NOT NULL DEFAULT 'New',
   -- "Check my profile" enquiry (see the profile-assessment page).
   contact_name      TEXT NOT NULL DEFAULT '',
   contact_role      TEXT NOT NULL DEFAULT '',
@@ -61,7 +61,9 @@ CREATE TABLE IF NOT EXISTS leads (
   priority          TEXT NOT NULL DEFAULT 'low',
   created_at        TEXT NOT NULL,
   updated_at        TEXT NOT NULL,
-  archived          INTEGER NOT NULL DEFAULT 0
+  archived          INTEGER NOT NULL DEFAULT 0,
+  -- Organization registered when the lead was qualified.
+  organization_id   TEXT
 );
 
 CREATE INDEX IF NOT EXISTS idx_leads_created_at

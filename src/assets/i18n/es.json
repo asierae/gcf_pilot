@@ -755,6 +755,7 @@
     },
     "LOADING": "Cargando estadísticas",
     "STATUS": {
+      "NEW": "Nuevo",
       "PASSED": "Aprobado",
       "PENDING": "Pendiente",
       "FAILED": "No superado",

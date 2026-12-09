@@ -1055,7 +1055,7 @@ export class OverviewDashboardComponent implements OnInit {
 
   get leadStatusRows(): StatusRow[] {
     const counts = this.stats?.leadStatusCounts ?? {};
-    return ["Qualified", "Contacted", "Pending", "Rejected"].map((label) => ({
+    return ["New", "Qualified", "Contacted", "Pending", "Rejected"].map((label) => ({
       label: this.t(`DASHBOARD.STATUS.${label.toUpperCase()}`),
       value: counts[label] ?? 0,
       tone: label.toLowerCase(),

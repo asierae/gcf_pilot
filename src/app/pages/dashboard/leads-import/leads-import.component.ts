@@ -11,6 +11,7 @@ import * as XLSX from "xlsx";
 import { CountrySelectComponent } from "../../../shared/components/country-select/country-select.component";
 import { OptionSelectComponent } from "../../../shared/components/option-select/option-select.component";
 import {
+  DEFAULT_LEAD_STATUS,
   LeadRecord,
   LEAD_STATUS_OPTIONS,
   LEAD_PRIORITY_OPTIONS,
@@ -93,7 +94,7 @@ export class LeadsImportComponent implements OnInit, OnDestroy {
   private previousBodyOverflow = "";
 
   // Single lead form
-  addFormData: Partial<LeadRecord> = { status: "Pending", priority: "low" };
+  addFormData: Partial<LeadRecord> = { status: DEFAULT_LEAD_STATUS, priority: "low" };
   addFormSaving = false;
   addFormError = "";
 
@@ -258,7 +259,7 @@ export class LeadsImportComponent implements OnInit, OnDestroy {
   }
 
   resetAddForm(): void {
-    this.addFormData = { status: "Pending", priority: "low" };
+    this.addFormData = { status: DEFAULT_LEAD_STATUS, priority: "low" };
     this.addFormError = "";
   }
 
@@ -283,7 +284,7 @@ export class LeadsImportComponent implements OnInit, OnDestroy {
         contactEmail: (this.addFormData.contactEmail ?? "").trim(),
         climateSpecialty: (this.addFormData.climateSpecialty ?? "").trim(),
         comments: (this.addFormData.comments ?? "").trim(),
-        status: (this.addFormData.status as LeadStatus) ?? "Pending",
+        status: (this.addFormData.status as LeadStatus) ?? DEFAULT_LEAD_STATUS,
         priority: this.normalizePriority(this.addFormData.priority ?? ""),
       };
 
@@ -542,16 +543,18 @@ export class LeadsImportComponent implements OnInit, OnDestroy {
         ? visible
         : visible.filter(
             (lead) =>
-              (lead.status || "Pending").toLowerCase() ===
+              (lead.status || "New").toLowerCase() ===
               this.statusFilter.toLowerCase(),
           );
     const leads = query
       ? byStatus.filter((lead) => this.getSearchableText(lead).includes(query))
       : byStatus;
 
-    // Highest priority first, then the most recently added lead. Header
-    // clicks switch the primary column while keeping that tie-breaker.
+    // New leads always sit on top; the rest keep the current sort order.
     return [...leads].sort((a, b) => {
+      const byStatusGroup =
+        (a.status === "New" ? 0 : 1) - (b.status === "New" ? 0 : 1);
+      if (byStatusGroup !== 0) return byStatusGroup;
       const primary = this.compareLeads(a, b);
       if (primary !== 0) return primary;
       return this.compareTimestamps(b.createdAt, a.createdAt);
@@ -843,7 +846,7 @@ export class LeadsImportComponent implements OnInit, OnDestroy {
     const statusOption = this.statusOptions.find(
       (status) => status.toLowerCase() === String(value).trim().toLowerCase(),
     );
-    return statusOption ?? "Pending";
+    return statusOption ?? DEFAULT_LEAD_STATUS;
   }
 
   private normalizePriority(value: string): LeadPriority {

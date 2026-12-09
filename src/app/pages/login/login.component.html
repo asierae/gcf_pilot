@@ -50,6 +50,13 @@
       <button type="button" class="link-button" (click)="showForgotPassword()">
         Forgot my password?
       </button>
+
+      <div class="register-block">
+        <span>New to Avera?</span>
+        <a routerLink="/profile-assessment" class="btn-register">
+          Register your organization
+        </a>
+      </div>
     } @else {
       @if (recoverySent) {
         <div class="notice notice-success" role="status">
