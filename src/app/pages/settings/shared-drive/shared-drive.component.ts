@@ -4,6 +4,7 @@ import { Component, OnDestroy, OnInit } from "@angular/core";
 import { ActivatedRoute, Router } from "@angular/router";
 import { DomSanitizer, SafeResourceUrl } from "@angular/platform-browser";
 import { ApiService, SharedDriveItem } from "../../../services/api.service";
+import { API_BASE_URL } from "../../../config/api.config";
 import { BreadcrumbService } from "../../../services/breadcrumb.service";
 import { NotificationService } from "../../../services/notification.service";
 
@@ -25,8 +26,9 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
   searchOpen = false;
   focusedItemId: string | null = null;
   viewMode: "grid" | "list" = "grid";
-  dialog: "create-folder" | "delete-item" | null = null;
+  dialog: "create-folder" | "delete-item" | "rename-item" | null = null;
   folderNameDraft = "";
+  renameDialogItem: SharedDriveItem | null = null;
   dialogItem: SharedDriveItem | null = null;
   preview: { item: SharedDriveItem; url: string } | null = null;
   private readonly objectUrls = new Set<string>();
@@ -140,6 +142,8 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
     if (this.busy) return;
     this.dialog = null;
     this.dialogItem = null;
+    this.renameDialogItem = null;
+    this.folderNameDraft = "";
   }
 
   async saveFolder(): Promise<void> {
@@ -202,6 +206,31 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
     this.dialog = "delete-item";
   }
 
+  renameItem(item: SharedDriveItem): void {
+    this.renameDialogItem = item;
+    this.folderNameDraft = item.name;
+    this.dialog = "rename-item";
+  }
+
+  async saveRename(): Promise<void> {
+    const item = this.renameDialogItem;
+    const name = this.folderNameDraft.trim();
+    if (!item || !name) return;
+    this.busy = true;
+    try {
+      await this.api.renameSharedDriveItem(item.id, name);
+      await this.refresh();
+      this.dialog = null;
+      this.renameDialogItem = null;
+      this.folderNameDraft = "";
+      this.notifications.success("Item renamed.");
+    } catch (error) {
+      this.notifications.error(this.errorMessage(error));
+    } finally {
+      this.busy = false;
+    }
+  }
+
   async confirmDelete(): Promise<void> {
     const item = this.dialogItem;
     if (!item) return;
@@ -221,7 +250,9 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
 
   async download(item: SharedDriveItem): Promise<void> {
     try {
-      const blob = await this.api.getSharedDriveFile(item.id, true);
+      const blob = item.isPublic
+        ? await this.api.getPublicSharedDriveFile(item.id, true)
+        : await this.api.getSharedDriveFile(item.id, true);
       const url = this.trackUrl(URL.createObjectURL(blob));
       const link = document.createElement("a");
       link.href = url;
@@ -234,7 +265,9 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
 
   async previewPdf(item: SharedDriveItem): Promise<void> {
     try {
-      const blob = await this.api.getSharedDriveFile(item.id);
+      const blob = item.isPublic
+        ? await this.api.getPublicSharedDriveFile(item.id)
+        : await this.api.getSharedDriveFile(item.id);
       this.preview = { item, url: this.trackUrl(URL.createObjectURL(blob)) };
     } catch (error) {
       this.notifications.error(this.errorMessage(error));
@@ -242,13 +275,34 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
   }
 
   async copyLink(item: SharedDriveItem): Promise<void> {
-    const link = `${location.origin}/settings/shared-files?open=${encodeURIComponent(item.id)}`;
+    const link = item.isPublic
+      ? this.publicUrl(item)
+      : `${location.origin}/settings/shared-files?open=${encodeURIComponent(item.id)}`;
     try {
       await navigator.clipboard.writeText(link);
-      this.notifications.success("Admin-only link copied.");
+      this.notifications.success(item.isPublic ? "Public link copied." : "Admin-only link copied.");
     } catch {
       this.notifications.error("Could not copy the link. Check clipboard permissions.");
     }
+  }
+
+  async togglePublic(item: SharedDriveItem): Promise<void> {
+    if (item.type !== "file") return;
+    const nextPublic = !item.isPublic;
+    this.busy = true;
+    try {
+      await this.api.setSharedDriveItemPublic(item.id, nextPublic);
+      await this.refresh();
+      this.notifications.success(nextPublic ? "File is now public." : "File is private again.");
+    } catch (error) {
+      this.notifications.error(this.errorMessage(error));
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  publicUrl(item: SharedDriveItem): string {
+    return `${API_BASE_URL || location.origin}/api/public/shared-drive/${encodeURIComponent(item.id)}`;
   }
 
   icon(item: SharedDriveItem): string {

@@ -1470,5 +1470,33 @@
     "NOTE_CONTINUE": "Resuelve los puntos indicados antes de continuar.",
     "NOTE_SUBMIT": "Completa los requisitos pendientes antes de enviar.",
     "NOTE_EXPORT": "Completa los requisitos pendientes antes de exportar."
+  },
+  "SHARED_DRIVE": {
+    "TITLE": "Gestión de archivos",
+    "SEARCH": "Buscar archivos y carpetas…",
+    "NEW_FOLDER": "Nueva carpeta",
+    "UPLOAD_FILES": "Subir archivos",
+    "CREATE_FOLDER": "Crear una carpeta",
+    "FOLDER_NAME": "Nombre de la carpeta",
+    "FOLDER_NAME_PH": "p. ej. Documentos del consejo",
+    "CREATE": "Crear carpeta",
+    "CREATING": "Creando…",
+    "DELETE_ITEM": "¿Eliminar este elemento?",
+    "DELETE_FOLDER": "¿Eliminar carpeta?",
+    "DELETE_FILE": "¿Eliminar archivo?",
+    "DELETE_DESC_FOLDER": "y todos los documentos y carpetas dentro se eliminarán permanentemente.",
+    "DELETE_DESC_FILE": "se eliminarán permanentemente de los archivos compartidos.",
+    "DELETE_CANCEL": "Conservar",
+    "DELETE_PERMANENT": "Eliminar permanentemente",
+    "DELETING": "Eliminando…",
+    "RENAME_ITEM": "Renombrar elemento",
+    "RENAME_FOLDER": "Renombrar carpeta",
+    "RENAME_FILE": "Renombrar archivo",
+    "RENAME_CURRENT": "{{ currentName }}",
+    "NEW_NAME": "Nuevo nombre",
+    "CANCEL": "Cancelar",
+    "RENAME": "Renombrar",
+    "RENAMING": "Renombrando…",
+    "ITEM_RENAMED": "Elemento renombrado."
   }
 }

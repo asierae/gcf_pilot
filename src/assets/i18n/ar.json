@@ -1470,5 +1470,33 @@
     "NOTE_CONTINUE": "يرجى معالجة العناصر أدناه قبل المتابعة.",
     "NOTE_SUBMIT": "أكمل المتطلبات المتبقية قبل الإرسال.",
     "NOTE_EXPORT": "أكمل المتطلبات المتبقية قبل التصدير."
+  },
+  "SHARED_DRIVE": {
+    "TITLE": "إدارة الملفات",
+    "SEARCH": "ابحث عن الملفات والمجلدات…",
+    "NEW_FOLDER": "مجلد جديد",
+    "UPLOAD_FILES": "تحميل ملفات",
+    "CREATE_FOLDER": "إنشاء مجلد",
+    "FOLDER_NAME": "اسم المجلد",
+    "FOLDER_NAME_PH": "مثال: وثائق المجلس",
+    "CREATE": "إنشاء مجلد",
+    "CREATING": "جاري الإنشاء…",
+    "DELETE_ITEM": "حذف هذا العنصر؟",
+    "DELETE_FOLDER": "حذف المجلد؟",
+    "DELETE_FILE": "حذف الملف؟",
+    "DELETE_DESC_FOLDER": "سيتم حذف جميع المستندات والمجلدات داخلها نهائيًا.",
+    "DELETE_DESC_FILE": "سيتم حذفه نهائيًا من الملفات المشتركة.",
+    "DELETE_CANCEL": "الاحتفاظ به",
+    "DELETE_PERMANENT": "حذف نهائي",
+    "DELETING": "جير حذفه…",
+    "RENAME_ITEM": "إعادة تسمية العنصر",
+    "RENAME_FOLDER": "إعادة تسمية المجلد",
+    "RENAME_FILE": "إعادة تسمية الملف",
+    "RENAME_CURRENT": "{{ currentName }}",
+    "NEW_NAME": "اسم جديد",
+    "CANCEL": "إلغاء",
+    "RENAME": "إعادة التسمية",
+    "RENAMING": "جاري إعادة التسمية…",
+    "ITEM_RENAMED": "تم إعادة تسمية العنصر."
   }
 }

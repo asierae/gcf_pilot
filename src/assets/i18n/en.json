@@ -1471,5 +1471,33 @@
     "NOTE_CONTINUE": "Please resolve the items below before continuing.",
     "NOTE_SUBMIT": "Complete the remaining requirements before submitting.",
     "NOTE_EXPORT": "Complete the remaining requirements before exporting."
+  },
+  "SHARED_DRIVE": {
+    "TITLE": "File management",
+    "SEARCH": "Search files and folders…",
+    "NEW_FOLDER": "New folder",
+    "UPLOAD_FILES": "Upload files",
+    "CREATE_FOLDER": "Create a folder",
+    "FOLDER_NAME": "Folder name",
+    "FOLDER_NAME_PH": "e.g. Board documents",
+    "CREATE": "Create folder",
+    "CREATING": "Creating…",
+    "DELETE_ITEM": "Delete item?",
+    "DELETE_FOLDER": "Delete folder?",
+    "DELETE_FILE": "Delete file?",
+    "DELETE_DESC_FOLDER": "and all documents and folders inside it will be permanently deleted.",
+    "DELETE_DESC_FILE": "will be permanently deleted from shared files.",
+    "DELETE_CANCEL": "Keep it",
+    "DELETE_PERMANENT": "Delete permanently",
+    "DELETING": "Deleting…",
+    "RENAME_ITEM": "Rename item",
+    "RENAME_FOLDER": "Rename folder",
+    "RENAME_FILE": "Rename file",
+    "RENAME_CURRENT": "{{ currentName }}",
+    "NEW_NAME": "New name",
+    "CANCEL": "Cancel",
+    "RENAME": "Rename",
+    "RENAMING": "Renaming…",
+    "ITEM_RENAMED": "Item renamed."
   }
 }

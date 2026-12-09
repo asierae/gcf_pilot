@@ -1470,5 +1470,33 @@
     "NOTE_CONTINUE": "Vui lòng xử lý các mục bên dưới trước khi tiếp tục.",
     "NOTE_SUBMIT": "Hoàn thành các yêu cầu còn lại trước khi gửi.",
     "NOTE_EXPORT": "Hoàn thành các yêu cầu còn lại trước khi xuất."
+  },
+  "SHARED_DRIVE": {
+    "TITLE": "Quản lý tệp tin",
+    "SEARCH": "Tìm kiếm tệp tin và thư mục…",
+    "NEW_FOLDER": "Thư mục mới",
+    "UPLOAD_FILES": "Tải lên tệp tin",
+    "CREATE_FOLDER": "Tạo thư mục",
+    "FOLDER_NAME": "Tên thư mục",
+    "FOLDER_NAME_PH": "ví dụ: Tài liệu hội đồng",
+    "CREATE": "Tạo thư mục",
+    "CREATING": "Đang tạo…",
+    "DELETE_ITEM": "Xóa phần tử này?",
+    "DELETE_FOLDER": "Xóa thư mục?",
+    "DELETE_FILE": "Xóa tệp tin?",
+    "DELETE_DESC_FOLDER": "và tất cả tài liệu và thư mục con trong đó sẽ bị xóa vĩnh viễn.",
+    "DELETE_DESC_FILE": "sẽ bị xóa vĩnh viễn khỏi các tệp tin được chia sẻ.",
+    "DELETE_CANCEL": "Giữ lại",
+    "DELETE_PERMANENT": "Xóa vĩnh viễn",
+    "DELETING": "Đang xóa…",
+    "RENAME_ITEM": "Đổi tên phần tử",
+    "RENAME_FOLDER": "Đổi tên thư mục",
+    "RENAME_FILE": "Đổi tên tệp tin",
+    "RENAME_CURRENT": "{{ currentName }}",
+    "NEW_NAME": "Tên mới",
+    "CANCEL": "Hủy",
+    "RENAME": "Đổi tên",
+    "RENAMING": "Đang đổi tên…",
+    "ITEM_RENAMED": "Đã đổi tên phần tử."
   }
 }

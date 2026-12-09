@@ -128,6 +128,12 @@
             <span class="card-title">{{ item.name }}</span>
             <span class="card-subtitle">{{ item.type === 'folder' ? 'Folder' : formatSize(item.size) + ' · ' + icon(item) }}</span>
           </button>
+          @if (item.type === 'file' && item.isPublic) {
+            <span class="public-badge" title="Anyone with the link can open this file">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z" stroke="currentColor" stroke-width="1.6"/><path d="M3.5 12h17M12 3c2.5 2.6 3.8 5.8 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.8-3.8-9S9.5 5.6 12 3Z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+              Public
+            </span>
+          }
           <div class="card-meta"><span>By {{ item.author }}</span><time [attr.datetime]="item.uploadedAt">{{ formatDate(item.uploadedAt) }}</time></div>
           <div class="drive-actions">
             @if (item.type === 'file') {
@@ -139,10 +145,28 @@
               <button type="button" class="action-card" title="Download" aria-label="Download" (click)="download(item)">
                 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3.5v11m0 0 4-4m-4 4-4-4M4.5 16v3A1.5 1.5 0 0 0 6 20.5h12a1.5 1.5 0 0 0 1.5-1.5v-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
               </button>
-              <button type="button" class="action-card" title="Copy admin link" aria-label="Copy admin link" (click)="copyLink(item)">
-                <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9.8 14.2a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.7 1.7M14.2 9.8a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.7-1.7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-              </button>
-            }
+              <button type="button" class="action-card" [title]="item.isPublic ? 'Copy public link' : 'Copy admin link'" [attr.aria-label]="item.isPublic ? 'Copy public link' : 'Copy admin link'" (click)="copyLink(item)">
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9.8 14.2a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.7 1.7M14.2 9.8a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.7-1.7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                </button>
+                <button
+                  type="button"
+                  class="action-card"
+                  [class.is-public]="item.isPublic"
+                  [title]="item.isPublic ? 'Make private (admin-only)' : 'Make public (shareable link)'"
+                  [attr.aria-label]="item.isPublic ? 'Make private' : 'Make public'"
+                  [attr.aria-pressed]="item.isPublic"
+                  (click)="togglePublic(item)"
+                >
+                  @if (item.isPublic) {
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18Z" stroke="currentColor" stroke-width="1.7"/><path d="M3.5 12h17M12 3c2.5 2.6 3.8 5.8 3.8 9S14.5 18.4 12 21c-2.5-2.6-3.8-5.8-3.8-9S9.5 5.6 12 3Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+                  } @else {
+                    <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5" stroke="currentColor" stroke-width="1.7"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+                  }
+                </button>
+                <button type="button" class="action-card" title="Rename" aria-label="Rename" (click)="renameItem(item)">
+                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 3h6a2 2 0 0 1 2 2v6.5a2 2 0 0 1-.586 1.414l-4.915 4.914a2 2 0 0 1-1.414.586H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 3v6h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+                </button>
+              }
             <button type="button" class="action-card delete-action" title="Delete" aria-label="Delete" (click)="deleteItem(item)">
               <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.5 7h15M9 7V4.5h6V7m-8 0 1 12.5h8L17 7m-6 3.5v5m3-5v5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </button>
@@ -152,7 +176,7 @@
     </div>
   }
 
-  <p class="drive-footnote">Files and folders are visible to admins only. Links require an active admin session. Deleting a folder also deletes its contents.</p>
+  <p class="drive-footnote">Files and folders are visible to admins only. Files marked as public can be opened by anyone with their direct link, without signing in. Deleting a folder also deletes its contents.</p>
 
   @if (dialog) {
     <div class="drive-dialog-backdrop" (click)="closeDialog()">
@@ -206,6 +230,33 @@
             <button type="button" class="dialog-button quiet" (click)="closeDialog()" [disabled]="busy">Keep it</button>
             <button type="button" class="dialog-button destructive" (click)="confirmDelete()" [disabled]="busy">
               {{ busy ? 'Deleting…' : 'Delete permanently' }}
+            </button>
+          </footer>
+        } @else if (dialog === 'rename-item' && renameDialogItem) {
+          <div class="dialog-symbol folder-symbol" aria-hidden="true">
+            <svg viewBox="0 0 64 52" fill="none">
+              <path d="M5 11a5 5 0 0 1 5-5h16l6 7h22a5 5 0 0 1 5 5v25a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5V11Z" fill="currentColor" opacity=".24"/>
+              <path d="M5 21a5 5 0 0 1 5-5h44a5 5 0 0 1 5 5v22a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5V21Z" fill="currentColor" opacity=".82"/>
+            </svg>
+          </div>
+          <p class="dialog-eyebrow">Rename item</p>
+          <h2 id="drive-dialog-title">Rename {{ renameDialogItem.type === 'folder' ? 'folder' : 'file' }}</h2>
+          <p class="dialog-description">
+            <strong>{{ renameDialogItem.name }}</strong>
+          </p>
+          <label class="dialog-field">
+            <span>New name</span>
+            <input
+              type="text"
+              maxlength="240"
+              [(ngModel)]="folderNameDraft"
+              (keydown.enter)="saveRename()"
+            />
+          </label>
+          <footer class="dialog-actions">
+            <button type="button" class="dialog-button quiet" (click)="closeDialog()" [disabled]="busy">Cancel</button>
+            <button type="button" class="dialog-button primary" (click)="saveRename()" [disabled]="busy || !folderNameDraft.trim() || folderNameDraft === renameDialogItem.name">
+              {{ busy ? 'Renaming…' : 'Rename' }}
             </button>
           </footer>
         }

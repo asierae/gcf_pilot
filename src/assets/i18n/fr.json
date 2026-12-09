@@ -1470,5 +1470,33 @@
     "NOTE_CONTINUE": "Résolvez les éléments ci-dessous avant de poursuivre.",
     "NOTE_SUBMIT": "Complétez les exigences restantes avant d’envoyer.",
     "NOTE_EXPORT": "Complétez les exigences restantes avant d’exporter."
+  },
+  "SHARED_DRIVE": {
+    "TITLE": "Gestion des fichiers",
+    "SEARCH": "Rechercher des fichiers et dossiers…",
+    "NEW_FOLDER": "Nouveau dossier",
+    "UPLOAD_FILES": "Télécharger des fichiers",
+    "CREATE_FOLDER": "Créer un dossier",
+    "FOLDER_NAME": "Nom du dossier",
+    "FOLDER_NAME_PH": "ex. Documents du conseil",
+    "CREATE": "Créer le dossier",
+    "CREATING": "Création en cours…",
+    "DELETE_ITEM": "Supprimer cet élément ?",
+    "DELETE_FOLDER": "Supprimer le dossier ?",
+    "DELETE_FILE": "Supprimer le fichier ?",
+    "DELETE_DESC_FOLDER": "et tous les documents et dossiers à l'intérieur seront définitivement supprimés.",
+    "DELETE_DESC_FILE": "sera définitivement supprimé des fichiers partagés.",
+    "DELETE_CANCEL": "Conserver",
+    "DELETE_PERMANENT": "Supprimer définitivement",
+    "DELETING": "Suppression en cours…",
+    "RENAME_ITEM": "Renommer l'élément",
+    "RENAME_FOLDER": "Renommer le dossier",
+    "RENAME_FILE": "Renommer le fichier",
+    "RENAME_CURRENT": "{{ currentName }}",
+    "NEW_NAME": "Nouveau nom",
+    "CANCEL": "Annuler",
+    "RENAME": "Renommer",
+    "RENAMING": "Renommage en cours…",
+    "ITEM_RENAMED": "Élément renommé."
   }
 }

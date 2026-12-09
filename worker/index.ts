@@ -6422,6 +6422,7 @@ function sharedDriveDto(object: R2ObjectLike): JsonObject {
     uploadedAt: meta.uploadedAt ?? object.uploaded?.toString() ?? null,
     size: object.size,
     contentType: meta.contentType ?? object.httpMetadata?.contentType ?? 'application/octet-stream',
+    isPublic: meta.isPublic === 'true',
   };
 }
 
@@ -6445,9 +6446,9 @@ async function createSharedDriveFolder(request: Request, env: Env): Promise<Resp
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
   await env.DOCUMENTS.put(`${SHARED_DRIVE_PREFIX}${id}`, new ArrayBuffer(0), {
-    customMetadata: { type: 'folder', name, parentId, author: actor?.username ?? 'Admin', uploadedAt: now },
+    customMetadata: { type: 'folder', name, parentId, author: actor?.username ?? 'Admin', uploadedAt: now, isPublic: 'false' },
   });
-  return json({ id, name, type: 'folder', parentId: parentId || null, author: actor?.username ?? 'Admin', uploadedAt: now, size: 0 }, 201);
+  return json({ id, name, type: 'folder', parentId: parentId || null, author: actor?.username ?? 'Admin', uploadedAt: now, size: 0, contentType: 'application/octet-stream', isPublic: false }, 201);
 }
 
 async function uploadSharedDriveFile(request: Request, env: Env): Promise<Response> {
@@ -6470,9 +6471,29 @@ async function uploadSharedDriveFile(request: Request, env: Env): Promise<Respon
   const contentType = file.type || 'application/octet-stream';
   await env.DOCUMENTS.put(`${SHARED_DRIVE_PREFIX}${id}`, await file.arrayBuffer(), {
     httpMetadata: { contentType, contentDisposition: `inline; filename="${safeName}"` },
-    customMetadata: { type: 'file', name, parentId: parent, author: actor?.username ?? 'Admin', uploadedAt: now, contentType },
+    customMetadata: { type: 'file', name, parentId: parent, author: actor?.username ?? 'Admin', uploadedAt: now, contentType, isPublic: 'false' },
   });
-  return json({ id, name, type: 'file', parentId: parent || null, author: actor?.username ?? 'Admin', uploadedAt: now, size: file.size, contentType }, 201);
+  return json({ id, name, type: 'file', parentId: parent || null, author: actor?.username ?? 'Admin', uploadedAt: now, size: file.size, contentType, isPublic: false }, 201);
+}
+
+async function renameSharedDriveItem(request: Request, env: Env, id: string): Promise<Response> {
+  const body = await readJson<{ name?: unknown }>(request);
+  const name = asString(body.name, 'name').trim();
+  if (!name || name.length > 240) {
+    throw new HttpError(400, 'Item name must be 1–240 characters.');
+  }
+  const objects = await sharedDriveItems(env);
+  const source = objects.find((item) => item.key === `${SHARED_DRIVE_PREFIX}${id}`);
+  if (!source) throw new HttpError(404, 'Item not found.');
+  const currentName = (source.customMetadata ?? {}).name;
+  const object = await env.DOCUMENTS.get(source.key);
+  if (!object) throw new HttpError(404, 'Item not found.');
+  const nextMeta = { ...source.customMetadata, name };
+  await env.DOCUMENTS.put(source.key, await new Response(object.body).arrayBuffer(), {
+    ...(object.httpMetadata ? { httpMetadata: object.httpMetadata } : {}),
+    customMetadata: nextMeta,
+  });
+  return json({ id, name, type: source.customMetadata?.type, parentId: source.customMetadata?.parentId || null, author: source.customMetadata?.author ?? 'Admin', uploadedAt: source.uploaded?.toString() ?? null, size: object.size, contentType: object.httpMetadata?.contentType ?? 'application/octet-stream', isPublic: source.customMetadata?.isPublic === 'true' });
 }
 
 async function moveSharedDriveItem(request: Request, env: Env, id: string): Promise<Response> {
@@ -6502,6 +6523,44 @@ async function moveSharedDriveItem(request: Request, env: Env, id: string): Prom
     customMetadata: nextMeta,
   });
   return empty();
+}
+
+async function setSharedDrivePublic(request: Request, env: Env, id: string): Promise<Response> {
+  const body = await readJson<{ isPublic?: unknown }>(request);
+  const isPublic = body.isPublic === true;
+  const objects = await sharedDriveItems(env);
+  const source = objects.find((item) => item.key === `${SHARED_DRIVE_PREFIX}${id}`);
+  if (!source) throw new HttpError(404, 'Item not found.');
+  if (source.customMetadata?.type === 'folder') {
+    throw new HttpError(400, 'Only files can be made public.');
+  }
+  const object = await env.DOCUMENTS.get(source.key);
+  if (!object) throw new HttpError(404, 'Item not found.');
+  const nextMeta = { ...source.customMetadata, isPublic: isPublic ? 'true' : 'false' };
+  await env.DOCUMENTS.put(source.key, await new Response(object.body).arrayBuffer(), {
+    ...(object.httpMetadata ? { httpMetadata: object.httpMetadata } : {}),
+    customMetadata: nextMeta,
+  });
+  return json({ id, isPublic });
+}
+
+async function servePublicSharedDriveFile(env: Env, id: string, method: string = 'GET', download: boolean = false): Promise<Response> {
+  const object = await env.DOCUMENTS.get(`${SHARED_DRIVE_PREFIX}${id}`);
+  if (!object || object.customMetadata?.type !== 'file' || object.customMetadata?.isPublic !== 'true') {
+    return json({ error: 'File not found.' }, 404);
+  }
+  const disposition = download ? 'attachment' : 'inline';
+  const headers = new Headers();
+  headers.set('Content-Type', object.httpMetadata?.contentType ?? 'application/octet-stream');
+  headers.set('Content-Disposition', `${disposition}; filename="${sanitizeFileName(object.customMetadata.name ?? 'document')}"`);
+  headers.set('Cache-Control', 'public, max-age=3600');
+  headers.set('X-Content-Type-Options', 'nosniff');
+  headers.set('Content-Security-Policy', "default-src 'none'; sandbox");
+  headers.set('Content-Length', String(object.size));
+  if (method === 'HEAD') {
+    return new Response(null, { headers });
+  }
+  return new Response(object.body, { headers });
 }
 
 async function deleteSharedDriveItem(env: Env, id: string): Promise<Response> {
@@ -6825,12 +6884,29 @@ async function handleApi(request: Request, env: Env, path: string): Promise<Resp
     ));
   }
 
+  const sharedDriveVisibilityMatch = /^\/api\/admin\/shared-drive\/([^/]+)\/visibility$/.exec(path);
+  if (sharedDriveVisibilityMatch) {
+    if (method !== 'PATCH') return methodNotAllowed('PATCH');
+    const id = decodeURIComponent(sharedDriveVisibilityMatch[1]);
+    return withAdmin(env, request, () => setSharedDrivePublic(request, env, id));
+  }
+
   const sharedDriveItemMatch = /^\/api\/admin\/shared-drive\/([^/]+)$/.exec(path);
   if (sharedDriveItemMatch) {
     const id = decodeURIComponent(sharedDriveItemMatch[1]);
+    if (method === 'PUT') return withAdmin(env, request, () => renameSharedDriveItem(request, env, id));
     if (method === 'PATCH') return withAdmin(env, request, () => moveSharedDriveItem(request, env, id));
     if (method === 'DELETE') return withAdmin(env, request, () => deleteSharedDriveItem(env, id));
-    return methodNotAllowed('PATCH, DELETE');
+    return methodNotAllowed('PUT, PATCH, DELETE');
+  }
+
+  // Public: files explicitly marked as public in shared files. No admin token.
+  const publicSharedDriveMatch = /^\/api\/public\/shared-drive\/([^/]+)$/.exec(path);
+  if (publicSharedDriveMatch) {
+    if (method !== 'GET' && method !== 'HEAD') return methodNotAllowed('GET, HEAD');
+    const url = new URL(request.url);
+    const download = url.searchParams.get('download') === '1';
+    return servePublicSharedDriveFile(env, decodeURIComponent(publicSharedDriveMatch[1]), method, download);
   }
 
   // Admin: broadcast emails

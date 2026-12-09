@@ -69,6 +69,7 @@ export interface SharedDriveItem {
   uploadedAt: string | null;
   size: number;
   contentType: string;
+  isPublic: boolean;
 }
 
 export type ApiActivityKind =
@@ -967,6 +968,23 @@ export class ApiService {
     }
   }
 
+  async renameSharedDriveItem(id: string, name: string): Promise<SharedDriveItem> {
+    const payload = await this.request<{ item: SharedDriveItem }>(
+      `/api/admin/shared-drive/${encodeURIComponent(id)}`,
+      { method: "PUT", body: JSON.stringify({ name }) },
+      true,
+    );
+    return payload.item;
+  }
+
+  async setSharedDriveItemPublic(id: string, isPublic: boolean): Promise<void> {
+    await this.request(
+      `/api/admin/shared-drive/${encodeURIComponent(id)}/visibility`,
+      { method: "PATCH", body: JSON.stringify({ isPublic }) },
+      true,
+    );
+  }
+
   async moveSharedDriveItem(id: string, parentId: string | null): Promise<void> {
     await this.request(`/api/admin/shared-drive/${encodeURIComponent(id)}`, {
       method: "PATCH",
@@ -984,6 +1002,17 @@ export class ApiService {
     const response = await fetch(
       `${API_BASE_URL}/api/admin/shared-drive/${encodeURIComponent(id)}/content${download ? "?download=1" : ""}`,
       { headers: { Authorization: `Bearer ${token}` } },
+    );
+    if (!response.ok) {
+      const payload = (await response.json().catch(() => ({}))) as ApiErrorPayload;
+      throw new Error(payload.error || `Could not open file (HTTP ${response.status}).`);
+    }
+    return response.blob();
+  }
+
+  async getPublicSharedDriveFile(id: string, download = false): Promise<Blob> {
+    const response = await fetch(
+      `${API_BASE_URL}/api/public/shared-drive/${encodeURIComponent(id)}${download ? "?download=1" : ""}`,
     );
     if (!response.ok) {
       const payload = (await response.json().catch(() => ({}))) as ApiErrorPayload;
