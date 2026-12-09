@@ -36,13 +36,30 @@
       </div>
 
       <nav class="drive-breadcrumbs" aria-label="Folder path">
-        <button type="button" class="crumb-btn" [class.is-active]="!currentFolderId" (click)="currentFolderId = null">
+        <button
+          type="button"
+          class="crumb-btn"
+          [class.is-active]="!currentFolderId"
+          [class.drop-target]="droppingSection === null"
+          (click)="currentFolderId = null"
+          (dragover)="onBreadcrumbDragOver($event, null)"
+          (dragleave)="onBreadcrumbDragLeave($event, null)"
+          (drop)="onBreadcrumbDrop($event, null)"
+        >
           <svg viewBox="0 0 20 20" fill="currentColor" class="crumb-icon" aria-hidden="true"><path d="M2 4.75A2.75 2.75 0 0 1 4.75 2h3.18a2.75 2.75 0 0 1 1.945.805l.805.806h4.57A2.75 2.75 0 0 1 18 6.36v8.89A2.75 2.75 0 0 1 15.25 18H4.75A2.75 2.75 0 0 1 2 15.25V4.75Z"/></svg>
           <span>All files</span>
         </button>
         @for (folder of breadcrumbsPath; track folder.id) {
           <span class="crumb-sep" aria-hidden="true">/</span>
-          <button type="button" class="crumb-btn" (click)="openFolder(folder)">{{ folder.name }}</button>
+          <button
+            type="button"
+            class="crumb-btn"
+            [class.drop-target]="droppingSection === folder.id"
+            (click)="openFolder(folder)"
+            (dragover)="onBreadcrumbDragOver($event, folder.id)"
+            (dragleave)="onBreadcrumbDragLeave($event, folder.id)"
+            (drop)="onBreadcrumbDrop($event, folder.id)"
+          >{{ folder.name }}</button>
         }
       </nav>
 
@@ -63,7 +80,7 @@
   <div
     class="drive-dropzone"
     [class.dragging]="draggingOver"
-    (dragover)="$event.preventDefault(); draggingOver = true"
+    (dragover)="onDropZoneDragOver($event)"
     (dragleave)="draggingOver = false"
     (drop)="onDrop($event)"
   >

@@ -22,6 +22,7 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
   busy = false;
   draggingOver = false;
   draggingOverId: string | null = null;
+  droppingSection: string | null = null;
   searchQuery = "";
   searchOpen = false;
   focusedItemId: string | null = null;
@@ -195,10 +196,54 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
     if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
   }
 
+  onDropZoneDragOver(event: DragEvent): void {
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+    this.draggingOver = true;
+  }
+
   onItemDragOver(event: DragEvent, item: SharedDriveItem): void {
     if (item.type !== "folder") return;
     event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
     this.draggingOverId = item.id;
+  }
+
+  onBreadcrumbDragOver(event: DragEvent, folderId: string | null): void {
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "move";
+    this.droppingSection = folderId;
+  }
+
+  onBreadcrumbDragLeave(event: DragEvent, folderId: string | null): void {
+    event.preventDefault();
+    if (this.droppingSection === folderId) {
+      this.droppingSection = null;
+    }
+  }
+
+  async onBreadcrumbDrop(event: DragEvent, folderId: string | null): Promise<void> {
+    event.preventDefault();
+    this.droppingSection = null;
+    const transfer = event.dataTransfer;
+    if (!transfer) return;
+
+    const moveId = transfer.getData("application/x-avera-shared-drive-item");
+    if (moveId) {
+      const moving = this.items.find((item) => item.id === moveId);
+      if (!moving || moving.parentId === folderId) return;
+      try {
+        await this.api.moveSharedDriveItem(moveId, folderId);
+        await this.refresh();
+        this.notifications.success("Item moved.");
+      } catch (error) {
+        this.notifications.error(this.errorMessage(error));
+      }
+      return;
+    }
+
+    const files = Array.from(transfer.files);
+    if (files.length) await this.uploadFiles(files, folderId ?? null);
   }
 
   deleteItem(item: SharedDriveItem): void {

@@ -327,7 +327,8 @@
   line-height: 1.45;
 }
 
-.form-group:last-child {
+.form-group:last-child,
+.form-row:last-child {
   margin-bottom: 0;
 }
 
@@ -335,6 +336,7 @@
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
+  margin-bottom: 1.1rem;
 }
 
 label {

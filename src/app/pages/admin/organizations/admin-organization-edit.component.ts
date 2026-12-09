@@ -5,6 +5,7 @@ import { FormsModule } from "@angular/forms";
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { ApiService } from "../../../services/api.service";
+import { AttachmentService } from "../../../services/attachment.service";
 import { NotificationService } from "../../../services/notification.service";
 import { BreadcrumbService } from "../../../services/breadcrumb.service";
 import { CountrySelectComponent } from "../../../shared/components/country-select/country-select.component";
@@ -14,6 +15,7 @@ import {
   OrganizationForms,
   OrganizationRecord,
 } from "../../../models/organization.model";
+import { UploadedFile } from "../../../services/attachment.service";
 import { map } from "rxjs/operators";
 
 interface OrgForm {
@@ -122,6 +124,7 @@ interface FormCard {
 })
 export class AdminOrganizationEditComponent implements OnInit {
   private api = inject(ApiService);
+  private attachment = inject(AttachmentService);
   private notification = inject(NotificationService);
   private breadcrumb = inject(BreadcrumbService);
   private translate = inject(TranslateService);
@@ -144,6 +147,8 @@ export class AdminOrganizationEditComponent implements OnInit {
   filesLoading = false;
   filesError = "";
   activeTab = "details"; // 'details' | 'forms' | 'files'
+  draggingOver = false;
+  droppingSection: string | null = null;
 
   // Submitted forms
   orgForms: OrganizationForms | null = null;
