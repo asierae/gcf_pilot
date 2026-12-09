@@ -73,8 +73,8 @@
             <th>Contact Email</th>
             <th>Climate Specialty</th>
             <th>Priority</th>
-            <th>Comments</th>
             <th>Status</th>
+            <th>Comments</th>
           </tr>
         </thead>
         <tbody>
@@ -194,15 +194,6 @@
               </select>
             </td>
             <td>
-              <input
-                class="cell-input cell-input-wide"
-                [value]="lead.comments"
-                (change)="
-                  updatePendingField(i, 'comments', $any($event.target).value)
-                "
-              />
-            </td>
-            <td>
               <select
                 [class]="getStatusClass(lead.status)"
                 [ngModel]="lead.status"
@@ -212,6 +203,15 @@
                   {{ status }}
                 </option>
               </select>
+            </td>
+            <td>
+              <input
+                class="cell-input cell-input-wide"
+                [value]="lead.comments"
+                (change)="
+                  updatePendingField(i, 'comments', $any($event.target).value)
+                "
+              />
             </td>
           </tr>
         </tbody>
@@ -406,14 +406,14 @@
                 Priority <span class="sort-icon">{{ sortArrow("priority") }}</span>
               </button>
             </th>
-            <th class="col-comments">
-              <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'comments'" (click)="sortBy('comments')">
-                Comments <span class="sort-icon">{{ sortArrow("comments") }}</span>
-              </button>
-            </th>
             <th>
               <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'status'" (click)="sortBy('status')">
                 Status <span class="sort-icon">{{ sortArrow("status") }}</span>
+              </button>
+            </th>
+            <th class="col-comments">
+              <button type="button" class="sort-btn" [class.sort-active]="sortColumn === 'comments'" (click)="sortBy('comments')">
+                Comments <span class="sort-icon">{{ sortArrow("comments") }}</span>
               </button>
             </th>
             <th>
@@ -566,6 +566,18 @@
                 </option>
               </select>
             </td>
+            <td>
+              <select
+                [class]="getStatusClass(lead.status)"
+                [ngModel]="lead.status"
+                (ngModelChange)="updateSavedField(lead, 'status', $event)"
+                aria-label="Lead status"
+              >
+                <option *ngFor="let status of statusOptions" [value]="status">
+                  {{ status }}
+                </option>
+              </select>
+            </td>
             <td class="col-comments">
               <textarea
                 *ngIf="editingCommentId === lead.id; else commentInput"
@@ -587,18 +599,6 @@
                   (focus)="startEditComment(lead)"
                 />
               </ng-template>
-            </td>
-            <td>
-              <select
-                [class]="getStatusClass(lead.status)"
-                [ngModel]="lead.status"
-                (ngModelChange)="updateSavedField(lead, 'status', $event)"
-                aria-label="Lead status"
-              >
-                <option *ngFor="let status of statusOptions" [value]="status">
-                  {{ status }}
-                </option>
-              </select>
             </td>
             <td class="col-submitted">{{ formatCreatedAt(lead.createdAt) }}</td>
             <td>

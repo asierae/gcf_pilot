@@ -1978,6 +1978,20 @@ async function organizationForms(env: Env, orgId: string): Promise<Response> {
     .bind(orgId)
     .first<{ submitted_at: string; data: string }>();
 
+  // The public profile assessment is stored as a lead. Link it to the
+  // organization by id, acronym or legal name (oldest rows have no link).
+  const profileRow = await env.DB.prepare(
+    `SELECT * FROM leads
+      WHERE source = 'profile' AND (
+        organization_id = ?
+        OR (acronym <> '' AND lower(trim(acronym)) = lower(?))
+        OR (organization <> '' AND lower(trim(organization)) = lower(?))
+      )
+      ORDER BY created_at DESC LIMIT 1`,
+  )
+    .bind(orgId, orgRow?.acronym ?? '', orgRow?.name ?? '')
+    .first<LeadRow>();
+
   const drafts: Record<string, string | null> = { stage1: null, readiness: null };
   for (const form of ['stage1', 'readiness'] as DraftForm[]) {
     const row = await env.DB.prepare(
@@ -1988,12 +2002,13 @@ async function organizationForms(env: Env, orgId: string): Promise<Response> {
     drafts[form] = row?.updated_at ?? null;
   }
 
-  if (!orgRow && !applicant && !readinessRow) {
+  if (!orgRow && !applicant && !readinessRow && !profileRow) {
     return json({
       organization: null,
       stage1: null,
       stage2: null,
       readiness: null,
+      profile: null,
       drafts,
       preScreeningStatus: 'Pending',
     });
@@ -2011,6 +2026,9 @@ async function organizationForms(env: Env, orgId: string): Promise<Response> {
           submittedAt: readinessRow.submitted_at,
           data: parseJson<JsonObject>(readinessRow.data, {}),
         }
+      : null,
+    profile: profileRow
+      ? { submittedAt: profileRow.created_at, data: rowToLead(profileRow) }
       : null,
     drafts,
     preScreeningStatus: applicant

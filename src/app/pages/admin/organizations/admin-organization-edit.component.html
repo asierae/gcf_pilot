@@ -25,13 +25,15 @@
             {{ (saving ? 'ADMIN_ORGANIZATION_EDIT.SAVING' : 'ADMIN_ORGANIZATION_EDIT.SAVE') | translate }}
           </button>
         }
-        <button type="button" class="btn-secondary" (click)="downloadReport()">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M12 3v12M7 10l5 5 5-5" />
-            <path d="M4 19h16" />
-          </svg>
-          {{ "ADMIN_ORGANIZATION_EDIT.DOWNLOAD_PDF" | translate }}
-        </button>
+        @if (aiRiskAnalyzedAt) {
+          <button type="button" class="btn-secondary" (click)="downloadReport()">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3v12M7 10l5 5 5-5" />
+              <path d="M4 19h16" />
+            </svg>
+            {{ "ADMIN_ORGANIZATION_EDIT.DOWNLOAD_PDF" | translate }}
+          </button>
+        }
         <button type="button" class="btn-danger" (click)="openDeleteDialog()">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
             <path d="M3 6h18" />
@@ -121,7 +123,11 @@
 
             <label class="form-field">
               <span>{{ "ADMIN_ORGANIZATION_EDIT.COUNTRY_LABEL" | translate }}</span>
-              <input name="country" type="text" [(ngModel)]="form.country" placeholder="{{ 'ADMIN_ORGANIZATION_EDIT.COUNTRY_PLACEHOLDER' | translate }}" />
+              <app-country-select
+                name="country"
+                [(ngModel)]="form.country"
+                [placeholder]="'ADMIN_ORGANIZATION_EDIT.COUNTRY_PLACEHOLDER' | translate"
+              ></app-country-select>
             </label>
 
             <label class="form-field">

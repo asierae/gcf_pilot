@@ -7,6 +7,7 @@ import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { ApiService } from "../../../services/api.service";
 import { NotificationService } from "../../../services/notification.service";
 import { BreadcrumbService } from "../../../services/breadcrumb.service";
+import { CountrySelectComponent } from "../../../shared/components/country-select/country-select.component";
 import {
   OrganizationFileGroup,
   OrganizationFilesBySection,
@@ -86,7 +87,7 @@ const ACCREDITATION_STATUSES = [
 
 const PRIORITY_LEVELS = ["low", "medium", "high", "critical"];
 
-type FormCardKey = "prescreening" | "accreditation" | "readiness";
+type FormCardKey = "profile" | "prescreening" | "accreditation" | "readiness";
 
 interface FormCardRow {
   labelKey: string;
@@ -109,7 +110,13 @@ interface FormCard {
 @Component({
   selector: "app-admin-organization-edit",
   standalone: true,
-  imports: [CommonModule, RouterLink, FormsModule, TranslatePipe],
+  imports: [
+    CommonModule,
+    RouterLink,
+    FormsModule,
+    TranslatePipe,
+    CountrySelectComponent,
+  ],
   templateUrl: "./admin-organization-edit.component.html",
   styleUrl: "./admin-organization-edit.component.css",
 })
@@ -275,7 +282,9 @@ export class AdminOrganizationEditComponent implements OnInit {
   get submittedFormCount(): number {
     const forms = this.orgForms;
     if (!forms) return 0;
-    return [forms.stage1, forms.stage2, forms.readiness].filter(Boolean).length;
+    return [forms.profile, forms.stage1, forms.stage2, forms.readiness].filter(
+      Boolean,
+    ).length;
   }
 
   /**
@@ -285,9 +294,11 @@ export class AdminOrganizationEditComponent implements OnInit {
   get formCards(): FormCard[] {
     const forms = this.orgForms;
     const org = this.organization;
+    const profile = forms?.profile ?? null;
     const stage1 = forms?.stage1 ?? null;
     const stage2 = forms?.stage2 ?? null;
     const readiness = forms?.readiness ?? null;
+    const pd = (profile?.data ?? {}) as Record<string, unknown>;
     const s1 = (stage1?.data ?? {}) as Record<string, unknown>;
     const s2 = (stage2?.data ?? {}) as Record<string, unknown>;
     const rd = (readiness?.data ?? {}) as Record<string, unknown>;
@@ -315,6 +326,41 @@ export class AdminOrganizationEditComponent implements OnInit {
     );
 
     return [
+      {
+        key: "profile",
+        titleKey: "ADMIN_ORGANIZATION_EDIT.FORMS_CARD_PROFILE",
+        icon: "🧭",
+        status: profile ? submittedLabel : notSubmitted,
+        statusTone: profile ? "ok" : "muted",
+        submittedAt: profile?.submittedAt ?? null,
+        submittedBy: this.contactLine(pd, org),
+        rows: [
+          {
+            labelKey: "ADMIN_ORGANIZATION_EDIT.FORMS_COUNTRY",
+            value: this.readText(pd, "country") || org?.country || "—",
+          },
+          {
+            labelKey: "ADMIN_ORGANIZATION_EDIT.FORMS_ENTITY_TYPE",
+            value: this.readText(pd, "entityType") || org?.entityType || "—",
+          },
+          {
+            labelKey: "ADMIN_ORGANIZATION_EDIT.FORMS_OBJECTIVE",
+            value: this.readText(pd, "objective") || "—",
+          },
+          {
+            labelKey: "ADMIN_ORGANIZATION_EDIT.FORMS_SCORE",
+            value: this.readText(pd, "readinessScore") || "—",
+          },
+          {
+            labelKey: "ADMIN_ORGANIZATION_EDIT.FORMS_ROUTE",
+            value: this.readText(pd, "suggestedRoute") || "—",
+          },
+        ],
+        link: profile ? ["/dashboard/leads"] : null,
+        queryParams: profile
+          ? { lead: this.readText(pd, "id") }
+          : undefined,
+      },
       {
         key: "prescreening",
         titleKey: "ADMIN_ORGANIZATION_EDIT.FORMS_CARD_PRESCREENING",

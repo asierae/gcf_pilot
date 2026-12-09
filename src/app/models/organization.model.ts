@@ -72,6 +72,8 @@ export interface OrganizationForms {
   stage1: FormSubmissionSummary | null;
   stage2: FormSubmissionSummary | null;
   readiness: FormSubmissionSummary | null;
+  /** Public "Check my profile" assessment, stored as a lead. */
+  profile: FormSubmissionSummary | null;
   /** Admin decision on the pre-screening form; gates access to Accreditation. */
   preScreeningStatus: SubmissionStatus;
   /** Last draft save per form, null when there is no draft. */

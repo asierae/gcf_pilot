@@ -6,7 +6,7 @@ import {
 } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
-import { RouterLink } from "@angular/router";
+import { ActivatedRoute, RouterLink } from "@angular/router";
 import * as XLSX from "xlsx";
 import { CountrySelectComponent } from "../../../shared/components/country-select/country-select.component";
 import { OptionSelectComponent } from "../../../shared/components/option-select/option-select.component";
@@ -306,10 +306,19 @@ export class LeadsImportComponent implements OnInit, OnDestroy {
     private api: ApiService,
     private notification: NotificationService,
     private translate: TranslateService,
+    private route: ActivatedRoute,
   ) {}
 
   ngOnInit(): void {
-    void this.loadSavedLeads();
+    void this.loadSavedLeads().then(() => this.openLeadFromQuery());
+  }
+
+  /** Deep link from the organization Forms tab. */
+  private openLeadFromQuery(): void {
+    const id = this.route.snapshot.queryParamMap.get("lead");
+    if (!id) return;
+    const lead = this.savedLeads.find((item) => item.id === id);
+    if (lead) this.openLeadDetail(lead);
   }
 
   async loadSavedLeads(): Promise<void> {
