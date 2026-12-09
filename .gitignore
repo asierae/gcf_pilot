@@ -55,3 +55,6 @@ Thumbs.db
 # PDF extraction scripts and output
 extract_pdf.js
 extracted_pdf.txt
+
+# Utility scripts
+scripts/i18n-email-key-update.py
