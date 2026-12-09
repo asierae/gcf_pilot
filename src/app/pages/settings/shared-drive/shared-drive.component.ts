@@ -152,8 +152,8 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
     if (!name) return;
     this.busy = true;
     try {
-      await this.api.createSharedDriveFolder(name, this.currentFolderId);
-      await this.refresh();
+      const newFolder = await this.api.createSharedDriveFolder(name, this.currentFolderId);
+      this.items = [...this.items, newFolder];
       this.dialog = null;
       this.notifications.success("Folder created.");
     } catch (error) {
@@ -179,8 +179,8 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
       const moving = this.items.find((item) => item.id === moveId);
       if (!moving || moving.parentId === destinationId) return;
       try {
-        await this.api.moveSharedDriveItem(moveId, destinationId);
-        await this.refresh();
+        const updated = await this.api.moveSharedDriveItem(moveId, destinationId);
+        this.items = this.items.map((item) => (item.id === moveId ? updated : item));
         this.notifications.success("Item moved.");
       } catch (error) {
         this.notifications.error(this.errorMessage(error));
@@ -233,8 +233,8 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
       const moving = this.items.find((item) => item.id === moveId);
       if (!moving || moving.parentId === folderId) return;
       try {
-        await this.api.moveSharedDriveItem(moveId, folderId);
-        await this.refresh();
+        const updated = await this.api.moveSharedDriveItem(moveId, folderId);
+        this.items = this.items.map((item) => (item.id === moveId ? updated : item));
         this.notifications.success("Item moved.");
       } catch (error) {
         this.notifications.error(this.errorMessage(error));
@@ -263,8 +263,8 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
     if (!item || !name) return;
     this.busy = true;
     try {
-      await this.api.renameSharedDriveItem(item.id, name);
-      await this.refresh();
+      const updated = await this.api.renameSharedDriveItem(item.id, name);
+      this.items = this.items.map((i) => (i.id === item.id ? updated : i));
       this.dialog = null;
       this.renameDialogItem = null;
       this.folderNameDraft = "";
@@ -282,7 +282,23 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
     this.busy = true;
     try {
       await this.api.deleteSharedDriveItem(item.id);
-      await this.refresh();
+      // Remove the item and all its descendants (if folder)
+      const idsToRemove = new Set([item.id]);
+      let found = true;
+      while (found) {
+        found = false;
+        for (const i of this.items) {
+          if (i.parentId && idsToRemove.has(i.parentId) && !idsToRemove.has(i.id)) {
+            idsToRemove.add(i.id);
+            found = true;
+          }
+        }
+      }
+      this.items = this.items.filter((i) => !idsToRemove.has(i.id));
+      // If we deleted the current folder, go back to parent
+      if (this.currentFolderId && idsToRemove.has(this.currentFolderId)) {
+        this.currentFolderId = item.parentId;
+      }
       this.dialog = null;
       this.dialogItem = null;
       this.notifications.success("Item deleted.");
@@ -336,8 +352,8 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
     const nextPublic = !item.isPublic;
     this.busy = true;
     try {
-      await this.api.setSharedDriveItemPublic(item.id, nextPublic);
-      await this.refresh();
+      const updated = await this.api.setSharedDriveItemPublic(item.id, nextPublic);
+      this.items = this.items.map((i) => (i.id === item.id ? updated : i));
       this.notifications.success(nextPublic ? "File is now public." : "File is private again.");
     } catch (error) {
       this.notifications.error(this.errorMessage(error));
@@ -403,12 +419,12 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
     try {
       for (const file of files) {
         try {
-          await this.api.uploadSharedDriveFile(file, destinationId);
+          const newFile = await this.api.uploadSharedDriveFile(file, destinationId);
+          this.items = [...this.items, newFile];
         } catch {
           failed += 1;
         }
       }
-      await this.refresh();
       this.notifications[failed ? "error" : "success"](
         failed ? `${failed} of ${files.length} file(s) could not be uploaded.` : `${files.length} file(s) uploaded.`,
       );

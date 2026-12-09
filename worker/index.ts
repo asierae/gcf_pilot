@@ -6614,7 +6614,9 @@ async function moveSharedDriveItem(request: Request, env: Env, id: string): Prom
     ...(object.httpMetadata ? { httpMetadata: object.httpMetadata } : {}),
     customMetadata: nextMeta,
   });
-  return empty();
+  const updatedObject = await env.DOCUMENTS.get(source.key);
+  if (!updatedObject) throw new HttpError(404, 'Item not found after update.');
+  return json({ item: sharedDriveDto(updatedObject) });
 }
 
 async function setSharedDrivePublic(request: Request, env: Env, id: string): Promise<Response> {
@@ -6633,7 +6635,9 @@ async function setSharedDrivePublic(request: Request, env: Env, id: string): Pro
     ...(object.httpMetadata ? { httpMetadata: object.httpMetadata } : {}),
     customMetadata: nextMeta,
   });
-  return json({ id, isPublic });
+  const updatedObject = await env.DOCUMENTS.get(source.key);
+  if (!updatedObject) throw new HttpError(404, 'Item not found after update.');
+  return json({ item: sharedDriveDto(updatedObject) });
 }
 
 async function servePublicSharedDriveFile(env: Env, id: string, method: string = 'GET', download: boolean = false): Promise<Response> {

@@ -945,14 +945,15 @@ export class ApiService {
     return result.items;
   }
 
-  async createSharedDriveFolder(name: string, parentId: string | null): Promise<void> {
-    await this.request("/api/admin/shared-drive", {
+  async createSharedDriveFolder(name: string, parentId: string | null): Promise<SharedDriveItem> {
+    const result = await this.request<{ item: SharedDriveItem }>("/api/admin/shared-drive", {
       method: "POST",
       body: JSON.stringify({ name, parentId }),
     }, true);
+    return result.item;
   }
 
-  async uploadSharedDriveFile(file: File, parentId: string | null): Promise<void> {
+  async uploadSharedDriveFile(file: File, parentId: string | null): Promise<SharedDriveItem> {
     const form = new FormData();
     form.append("file", file);
     if (parentId) form.append("parentId", parentId);
@@ -967,6 +968,8 @@ export class ApiService {
       const payload = (await response.json().catch(() => ({}))) as ApiErrorPayload;
       throw new Error(payload.error || `Upload failed (HTTP ${response.status}).`);
     }
+    const result = await response.json() as { item: SharedDriveItem };
+    return result.item;
   }
 
   async renameSharedDriveItem(id: string, name: string): Promise<SharedDriveItem> {
@@ -978,19 +981,21 @@ export class ApiService {
     return payload.item;
   }
 
-  async setSharedDriveItemPublic(id: string, isPublic: boolean): Promise<void> {
-    await this.request(
+  async setSharedDriveItemPublic(id: string, isPublic: boolean): Promise<SharedDriveItem> {
+    const result = await this.request<{ item: SharedDriveItem }>(
       `/api/admin/shared-drive/${encodeURIComponent(id)}/visibility`,
       { method: "PATCH", body: JSON.stringify({ isPublic }) },
       true,
     );
+    return result.item;
   }
 
-  async moveSharedDriveItem(id: string, parentId: string | null): Promise<void> {
-    await this.request(`/api/admin/shared-drive/${encodeURIComponent(id)}`, {
+  async moveSharedDriveItem(id: string, parentId: string | null): Promise<SharedDriveItem> {
+    const result = await this.request<{ item: SharedDriveItem }>(`/api/admin/shared-drive/${encodeURIComponent(id)}`, {
       method: "PATCH",
       body: JSON.stringify({ parentId }),
     }, true);
+    return result.item;
   }
 
   async deleteSharedDriveItem(id: string): Promise<void> {
