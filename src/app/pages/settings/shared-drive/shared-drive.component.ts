@@ -34,6 +34,13 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
   preview: { item: SharedDriveItem; url: string } | null = null;
   private readonly objectUrls = new Set<string>();
 
+  /** IDs of items being removed (for animation) */
+  removingIds = new Set<string>();
+  /** IDs of items being moved out of current folder (for animation) */
+  movingOutIds = new Set<string>();
+  /** IDs of newly added items (for entrance animation) */
+  newItemIds = new Set<string>();
+
   constructor(
     private readonly api: ApiService,
     private readonly breadcrumbs: BreadcrumbService,
@@ -153,6 +160,7 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
     this.busy = true;
     try {
       const newFolder = await this.api.createSharedDriveFolder(name, this.currentFolderId);
+      this.newItemIds.add(newFolder.id);
       this.items = [...this.items, newFolder];
       this.dialog = null;
       this.notifications.success("Folder created.");
@@ -167,28 +175,6 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
     const input = event.target as HTMLInputElement;
     if (input.files) await this.uploadFiles(Array.from(input.files));
     input.value = "";
-  }
-
-  async onDrop(event: DragEvent, destinationId = this.currentFolderId): Promise<void> {
-    event.preventDefault();
-    this.draggingOver = false;
-    const transfer = event.dataTransfer;
-    if (!transfer) return;
-    const moveId = transfer.getData("application/x-avera-shared-drive-item");
-    if (moveId) {
-      const moving = this.items.find((item) => item.id === moveId);
-      if (!moving || moving.parentId === destinationId) return;
-      try {
-        const updated = await this.api.moveSharedDriveItem(moveId, destinationId);
-        this.items = this.items.map((item) => (item.id === moveId ? updated : item));
-        this.notifications.success("Item moved.");
-      } catch (error) {
-        this.notifications.error(this.errorMessage(error));
-      }
-      return;
-    }
-    const files = Array.from(transfer.files);
-    if (files.length) await this.uploadFiles(files, destinationId);
   }
 
   onDragStart(event: DragEvent, item: SharedDriveItem): void {
@@ -222,30 +208,6 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
     }
   }
 
-  async onBreadcrumbDrop(event: DragEvent, folderId: string | null): Promise<void> {
-    event.preventDefault();
-    this.droppingSection = null;
-    const transfer = event.dataTransfer;
-    if (!transfer) return;
-
-    const moveId = transfer.getData("application/x-avera-shared-drive-item");
-    if (moveId) {
-      const moving = this.items.find((item) => item.id === moveId);
-      if (!moving || moving.parentId === folderId) return;
-      try {
-        const updated = await this.api.moveSharedDriveItem(moveId, folderId);
-        this.items = this.items.map((item) => (item.id === moveId ? updated : item));
-        this.notifications.success("Item moved.");
-      } catch (error) {
-        this.notifications.error(this.errorMessage(error));
-      }
-      return;
-    }
-
-    const files = Array.from(transfer.files);
-    if (files.length) await this.uploadFiles(files, folderId ?? null);
-  }
-
   deleteItem(item: SharedDriveItem): void {
     this.dialogItem = item;
     this.dialog = "delete-item";
@@ -269,39 +231,6 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
       this.renameDialogItem = null;
       this.folderNameDraft = "";
       this.notifications.success("Item renamed.");
-    } catch (error) {
-      this.notifications.error(this.errorMessage(error));
-    } finally {
-      this.busy = false;
-    }
-  }
-
-  async confirmDelete(): Promise<void> {
-    const item = this.dialogItem;
-    if (!item) return;
-    this.busy = true;
-    try {
-      await this.api.deleteSharedDriveItem(item.id);
-      // Remove the item and all its descendants (if folder)
-      const idsToRemove = new Set([item.id]);
-      let found = true;
-      while (found) {
-        found = false;
-        for (const i of this.items) {
-          if (i.parentId && idsToRemove.has(i.parentId) && !idsToRemove.has(i.id)) {
-            idsToRemove.add(i.id);
-            found = true;
-          }
-        }
-      }
-      this.items = this.items.filter((i) => !idsToRemove.has(i.id));
-      // If we deleted the current folder, go back to parent
-      if (this.currentFolderId && idsToRemove.has(this.currentFolderId)) {
-        this.currentFolderId = item.parentId;
-      }
-      this.dialog = null;
-      this.dialogItem = null;
-      this.notifications.success("Item deleted.");
     } catch (error) {
       this.notifications.error(this.errorMessage(error));
     } finally {
@@ -420,6 +349,7 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
       for (const file of files) {
         try {
           const newFile = await this.api.uploadSharedDriveFile(file, destinationId);
+          this.newItemIds.add(newFile.id);
           this.items = [...this.items, newFile];
         } catch {
           failed += 1;
@@ -436,6 +366,120 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
   private trackUrl(url: string): string {
     this.objectUrls.add(url);
     return url;
+  }
+
+  /** Called when a removal/move-out animation completes */
+  onAnimationEnd(event: AnimationEvent, itemId: string): void {
+    const animationName = event.animationName;
+    if (animationName === "item-fade-out" && this.removingIds.has(itemId)) {
+      // Remove the item and all its descendants (if folder)
+      const idsToRemove = new Set([itemId]);
+      let found = true;
+      while (found) {
+        found = false;
+        for (const i of this.items) {
+          if (i.parentId && idsToRemove.has(i.parentId) && !idsToRemove.has(i.id)) {
+            idsToRemove.add(i.id);
+            found = true;
+          }
+        }
+      }
+      this.items = this.items.filter((i) => !idsToRemove.has(i.id));
+      this.removingIds.delete(itemId);
+      // If we deleted the current folder, go back to parent
+      if (this.currentFolderId && idsToRemove.has(this.currentFolderId)) {
+        const deletedItem = this.items.find(i => i.id === itemId);
+        this.currentFolderId = deletedItem?.parentId ?? null;
+      }
+    } else if (animationName === "item-slide-out-right" && this.movingOutIds.has(itemId)) {
+      this.items = this.items.map((i) => (i.id === itemId ? { ...i, parentId: null } : i));
+      this.movingOutIds.delete(itemId);
+    } else if (animationName === "item-fade-in" && this.newItemIds.has(itemId)) {
+      this.newItemIds.delete(itemId);
+    }
+  }
+
+  /** Trigger immediate removal animation, then call API */
+  async confirmDelete(): Promise<void> {
+    const item = this.dialogItem;
+    if (!item) return;
+    this.busy = true;
+    try {
+      // Start removal animation immediately
+      this.removingIds.add(item.id);
+      // Wait for animation to complete (handled in onAnimationEnd)
+      // But we still need to call the API
+      await this.api.deleteSharedDriveItem(item.id);
+      this.dialog = null;
+      this.dialogItem = null;
+      this.notifications.success("Item deleted.");
+    } catch (error) {
+      // Revert animation on error
+      this.removingIds.delete(item.id);
+      this.notifications.error(this.errorMessage(error));
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  /** Trigger move animation for drag-drop within current view */
+  async onDrop(event: DragEvent, destinationId = this.currentFolderId): Promise<void> {
+    event.preventDefault();
+    this.draggingOver = false;
+    const transfer = event.dataTransfer;
+    if (!transfer) return;
+    const moveId = transfer.getData("application/x-avera-shared-drive-item");
+    if (moveId) {
+      const moving = this.items.find((item) => item.id === moveId);
+      if (!moving || moving.parentId === destinationId) return;
+      try {
+        // If moving within current folder view, animate slide out
+        const isInCurrentView = this.visibleItems.some((i) => i.id === moveId);
+        if (isInCurrentView) {
+          this.movingOutIds.add(moveId);
+        }
+        const updated = await this.api.moveSharedDriveItem(moveId, destinationId);
+        this.items = this.items.map((item) => (item.id === moveId ? updated : item));
+        this.notifications.success("Item moved.");
+      } catch (error) {
+        this.movingOutIds.delete(moveId);
+        this.notifications.error(this.errorMessage(error));
+      }
+      return;
+    }
+    const files = Array.from(transfer.files);
+    if (files.length) await this.uploadFiles(files, destinationId);
+  }
+
+  /** Trigger move animation for breadcrumb drop */
+  async onBreadcrumbDrop(event: DragEvent, folderId: string | null): Promise<void> {
+    event.preventDefault();
+    this.droppingSection = null;
+    const transfer = event.dataTransfer;
+    if (!transfer) return;
+
+    const moveId = transfer.getData("application/x-avera-shared-drive-item");
+    if (moveId) {
+      const moving = this.items.find((item) => item.id === moveId);
+      if (!moving || moving.parentId === folderId) return;
+      try {
+        // If moving within current folder view, animate slide out
+        const isInCurrentView = this.visibleItems.some((i) => i.id === moveId);
+        if (isInCurrentView) {
+          this.movingOutIds.add(moveId);
+        }
+        const updated = await this.api.moveSharedDriveItem(moveId, folderId);
+        this.items = this.items.map((item) => (item.id === moveId ? updated : item));
+        this.notifications.success("Item moved.");
+      } catch (error) {
+        this.movingOutIds.delete(moveId);
+        this.notifications.error(this.errorMessage(error));
+      }
+      return;
+    }
+
+    const files = Array.from(transfer.files);
+    if (files.length) await this.uploadFiles(files, folderId ?? null);
   }
 
   private errorMessage(error: unknown): string {

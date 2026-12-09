@@ -119,11 +119,15 @@
           [class.folder-target]="item.type === 'folder'"
           [class.drag-target]="draggingOverId === item.id"
           [class.focused-card]="focusedItemId === item.id"
+          [class.removing]="removingIds.has(item.id)"
+          [class.moving-out]="movingOutIds.has(item.id)"
+          [class.new-item]="newItemIds.has(item.id)"
           draggable="true"
           (dragstart)="onDragStart($event, item)"
           (dragover)="onItemDragOver($event, item)"
           (dragleave)="draggingOverId = null"
           (drop)="item.type === 'folder' && onDrop($event, item.id); draggingOverId = null"
+          (animationend)="onAnimationEnd($event, item.id)"
         >
           <button type="button" class="card-open" (click)="item.type === 'folder' ? openFolder(item) : isPdf(item) ? previewPdf(item) : download(item)">
             <span class="type-icon" [class]="iconClass(item)" aria-hidden="true">

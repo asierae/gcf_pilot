@@ -228,3 +228,60 @@
 @media (max-width: 900px) { .drive-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } }
 @media (max-width: 760px) { .drive-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: .65rem; }.drive-card { min-height: 200px; padding: .75rem; }.type-icon { height: 95px; } }
 @media (max-width: 420px) { .drive-grid { grid-template-columns: 1fr; }.drive-card { min-height: 180px; }.type-icon { height: 100px; } }
+
+/* ── Animations ── */
+@keyframes item-fade-out {
+  from {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+  to {
+    opacity: 0;
+    transform: scale(0.92) translateY(-12px);
+  }
+}
+
+@keyframes item-slide-out-right {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  to {
+    opacity: 0;
+    transform: translateX(40px);
+  }
+}
+
+@keyframes item-fade-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.drive-card.removing {
+  animation: item-fade-out 280ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.drive-card.moving-out {
+  animation: item-slide-out-right 220ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  pointer-events: none;
+}
+
+.drive-card.new-item {
+  animation: item-fade-in 350ms cubic-bezier(0.2, 0.6, 0.3, 1) forwards;
+}
+
+.drive-grid.list-view .drive-card.removing {
+  animation: item-fade-out 280ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
+
+.drive-grid.list-view .drive-card.moving-out {
+  animation: item-slide-out-right 220ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+}
