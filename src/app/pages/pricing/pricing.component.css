@@ -4,6 +4,11 @@
   color: #e2e8f0;
 }
 
+:host,
+:host * {
+  box-sizing: border-box;
+}
+
 /* ── Page ── */
 .pricing-page {
   width: 100%;
@@ -75,47 +80,70 @@
 
 /* ── Category tabs ── */
 .pricing-tabs {
-  display: flex;
+  display: inline-flex;
   flex-wrap: wrap;
-  gap: 0.35rem;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  gap: 0.3rem;
+  padding: 0.3rem;
   margin-bottom: 1.75rem;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.025);
 }
 
 .pricing-tab {
-  position: relative;
-  padding: 0.85rem 1.1rem;
-  border: 0;
-  border-radius: 10px 10px 0 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.65rem 1.05rem;
+  border: 1px solid transparent;
+  border-radius: 10px;
   background: transparent;
-  color: #64748b;
+  color: #94a3b8;
   font: inherit;
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
   transition:
     color 0.18s ease,
-    background 0.18s ease;
+    background 0.18s ease,
+    border-color 0.18s ease;
 }
 
 .pricing-tab:hover {
-  color: #cbd5e1;
-  background: rgba(255, 255, 255, 0.03);
+  color: #e2e8f0;
+  background: rgba(255, 255, 255, 0.04);
 }
 
 .pricing-tab.is-active {
-  color: #f8fafc;
+  color: #f5dfa8;
+  border-color: rgba(232, 192, 106, 0.35);
+  background: linear-gradient(
+    135deg,
+    rgba(212, 169, 78, 0.16),
+    rgba(168, 129, 47, 0.08)
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.04),
+    0 6px 18px rgba(0, 0, 0, 0.18);
 }
 
-.pricing-tab.is-active::after {
-  content: "";
-  position: absolute;
-  left: 0.6rem;
-  right: 0.6rem;
-  bottom: -1px;
-  height: 2px;
-  border-radius: 2px;
-  background: linear-gradient(90deg, #a8812f, #e8c06a);
+.pricing-tab-icon {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  opacity: 0.75;
+  transition: opacity 0.18s ease;
+}
+
+.pricing-tab-icon svg {
+  width: 100%;
+  height: 100%;
+}
+
+.pricing-tab.is-active .pricing-tab-icon {
+  opacity: 1;
 }
 
 .pricing-tab:focus-visible {
@@ -131,16 +159,35 @@
 .plans-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 1.25rem;
+  column-gap: 1.25rem;
+  row-gap: 0;
   align-items: stretch;
   margin-bottom: 1.5rem;
+}
+
+/* Shared rows keep every card's price, divider and CTA on the same line. */
+.plans-grid--pathways {
+  grid-template-rows: auto auto auto auto 1fr auto;
+}
+
+.plans-grid--pathways .plan-card {
+  grid-row: span 6;
+}
+
+.plans-grid--packages {
+  grid-template-rows: auto auto auto;
+}
+
+.plans-grid--packages .plan-card {
+  grid-row: span 3;
 }
 
 /* ── Plan card ── */
 .plan-card {
   position: relative;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-rows: subgrid;
+  min-width: 0;
   padding: 1.75rem 1.5rem;
   background: rgba(255, 255, 255, 0.03);
   border-radius: 20px;
@@ -362,6 +409,7 @@
   font-weight: 700;
   text-decoration: none;
   cursor: pointer;
+  flex-shrink: 0;
   transition: all 0.2s ease;
   margin-top: 1.35rem;
   border: 1px solid transparent;
@@ -436,7 +484,6 @@
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
-  flex: 1;
 }
 
 .feature-item {
@@ -647,6 +694,12 @@
     grid-template-columns: repeat(2, 1fr);
   }
 
+  /* Cards wrap into several grid groups; the margin recreates the row gap
+     without adding gaps between the subgrid tracks of a single card. */
+  .plan-card {
+    margin-bottom: 1.25rem;
+  }
+
   .plan-featured {
     transform: none;
   }
@@ -658,12 +711,10 @@
 
 @media (max-width: 760px) {
   .pricing-tabs {
+    display: flex;
+    max-width: 100%;
     flex-wrap: nowrap;
     overflow-x: auto;
-  }
-
-  .pricing-tab {
-    white-space: nowrap;
   }
 
   .compare-wrap {
