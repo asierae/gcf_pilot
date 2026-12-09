@@ -3312,6 +3312,9 @@ async function login(request: Request, env: Env): Promise<Response> {
         );
       }
 
+      // Sync organization_id from stored acronym (profile-assessment leads)
+      account = await syncUserOrganization(env, account);
+
       return json({
         user: publicUser(account),
         token: await recordLogin(env, request, account),
@@ -3463,6 +3466,41 @@ async function verifyPassword(
     diff |= bits[i] ^ expected[i];
   }
   return diff === 0;
+}
+
+/** Sync user's organization_id from their stored organization_acronym.
+ * This handles the case where a user was created from a lead/profile-assessment
+ * but the organization wasn't found at creation time (e.g., still pending).
+ * On login, we try to link them to an existing organization by acronym. */
+async function syncUserOrganization(
+  env: Env,
+  user: UserRow,
+): Promise<UserRow> {
+  // Only sync if user has an acronym but no organization_id
+  if (user.organization_id || !user.organization_acronym?.trim()) {
+    return user;
+  }
+
+  const acronymNorm = user.organization_acronym.trim().toLowerCase();
+  const org = await env.DB.prepare(
+    'SELECT id FROM organizations WHERE acronym_norm = ? LIMIT 1',
+  )
+    .bind(acronymNorm)
+    .first<{ id: string }>();
+
+  if (!org) {
+    return user;
+  }
+
+  // Update user with the found organization_id
+  await env.DB.prepare(
+    'UPDATE users SET organization_id = ?, updated_at = ? WHERE id = ?',
+  )
+    .bind(org.id, new Date().toISOString(), user.id)
+    .run();
+
+  const updated = { ...user, organization_id: org.id };
+  return updated;
 }
 
 function randomToken(): string {
