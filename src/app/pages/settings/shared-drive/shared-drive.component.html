@@ -1,61 +1,64 @@
 <section class="drive-page">
-  <header class="drive-header">
-    <div>
-      <p class="drive-eyebrow">FILE MANAGEMENT</p>
-      <h1>Document library</h1>
-      <p class="drive-subtitle">Organise and share documents with your admin team.</p>
-    </div>
-    <div class="drive-header-actions">
-      <button type="button" class="drive-button secondary" (click)="createFolder()" [disabled]="busy">
-        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h5l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-10Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 10.5v6M9 13.5h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-        <span>New folder</span>
-      </button>
-      <label class="drive-button primary" [class.disabled]="busy">
-        <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M4 14.5v4A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5v-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-        <span>{{ busy ? 'Working…' : 'Upload files' }}</span>
-        <input type="file" multiple (change)="onFileInput($event)" [disabled]="busy" hidden />
-      </label>
+  <header class="drive-topbar">
+    <h1 class="drive-title">File management</h1>
+    <div class="drive-toolbar">
+      <div class="drive-search-container">
+        <div class="drive-search">
+          <span aria-hidden="true">⌕</span>
+          <input
+            type="search"
+            placeholder="Search files and folders…"
+            aria-label="Search files and folders"
+            [value]="searchQuery"
+            (input)="searchQuery = $any($event.target).value; searchOpen = true"
+            (focus)="searchOpen = true"
+            (keydown.escape)="searchOpen = false"
+          />
+          @if (searchQuery) {
+            <button type="button" aria-label="Clear search" (click)="searchQuery = ''; searchOpen = false">×</button>
+          }
+          @if (searchOpen && searchQuery.trim()) {
+            <div class="search-results" role="listbox">
+              @for (result of searchResults; track result.item.id) {
+                <button type="button" role="option" class="search-result-item" (click)="selectSearchResult(result.item)">
+                  <span class="search-result-icon" [class]="iconClass(result.item)">
+                    @if (result.item.type === 'folder') { <span aria-hidden="true">▰</span> } @else { {{ icon(result.item) }} }
+                  </span>
+                  <span class="search-result-copy"><strong>{{ result.item.name }}</strong><small>{{ result.path }}</small></span>
+                  <span class="search-result-kind">{{ result.item.type }}</span>
+                </button>
+              } @empty {
+                <p class="search-no-results">No matching files or folders.</p>
+              }
+            </div>
+          }
+        </div>
+      </div>
+
+      <nav class="drive-breadcrumbs" aria-label="Folder path">
+        <button type="button" class="crumb-btn" [class.is-active]="!currentFolderId" (click)="currentFolderId = null">
+          <svg viewBox="0 0 20 20" fill="currentColor" class="crumb-icon" aria-hidden="true"><path d="M2 4.75A2.75 2.75 0 0 1 4.75 2h3.18a2.75 2.75 0 0 1 1.945.805l.805.806h4.57A2.75 2.75 0 0 1 18 6.36v8.89A2.75 2.75 0 0 1 15.25 18H4.75A2.75 2.75 0 0 1 2 15.25V4.75Z"/></svg>
+          <span>All files</span>
+        </button>
+        @for (folder of breadcrumbsPath; track folder.id) {
+          <span class="crumb-sep" aria-hidden="true">/</span>
+          <button type="button" class="crumb-btn" (click)="openFolder(folder)">{{ folder.name }}</button>
+        }
+      </nav>
+
+      <div class="drive-header-actions">
+        <button type="button" class="drive-button secondary" (click)="createFolder()" [disabled]="busy">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M3.5 7.5a2 2 0 0 1 2-2h5l2 2h6a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2v-10Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/><path d="M12 10.5v6M9 13.5h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+          <span>New folder</span>
+        </button>
+        <label class="drive-button primary" [class.disabled]="busy">
+          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 15V3m0 0L7.5 7.5M12 3l4.5 4.5M4 14.5v4A2.5 2.5 0 0 0 6.5 21h11a2.5 2.5 0 0 0 2.5-2.5v-4" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <span>{{ busy ? 'Working…' : 'Upload files' }}</span>
+          <input type="file" multiple (change)="onFileInput($event)" [disabled]="busy" hidden />
+        </label>
+      </div>
     </div>
   </header>
-
-  <nav class="drive-breadcrumbs" aria-label="Folder path">
-    <button type="button" (click)="currentFolderId = null">All files</button>
-    @for (folder of breadcrumbsPath; track folder.id) {
-      <span aria-hidden="true">/</span>
-      <button type="button" (click)="openFolder(folder)">{{ folder.name }}</button>
-    }
-  </nav>
-
-  <div class="drive-search">
-    <span aria-hidden="true">⌕</span>
-    <input
-      type="search"
-      placeholder="Search files and folders…"
-      aria-label="Search files and folders"
-      [value]="searchQuery"
-      (input)="searchQuery = $any($event.target).value; searchOpen = true"
-      (focus)="searchOpen = true"
-      (keydown.escape)="searchOpen = false"
-    />
-    @if (searchQuery) {
-      <button type="button" aria-label="Clear search" (click)="searchQuery = ''; searchOpen = false">×</button>
-    }
-    @if (searchOpen && searchQuery.trim()) {
-      <div class="search-results" role="listbox">
-        @for (result of searchResults; track result.item.id) {
-          <button type="button" role="option" class="search-result" (click)="selectSearchResult(result.item)">
-            <span class="search-result-icon" [class]="iconClass(result.item)">
-              @if (result.item.type === 'folder') { <span aria-hidden="true">▰</span> } @else { {{ icon(result.item) }} }
-            </span>
-            <span class="search-result-copy"><strong>{{ result.item.name }}</strong><small>{{ result.path }}</small></span>
-            <span class="search-result-kind">{{ result.item.type }}</span>
-          </button>
-        } @empty {
-          <p class="search-empty">No matching files or folders.</p>
-        }
-      </div>
-    }
-  </div>
 
   <div
     class="drive-dropzone"
@@ -65,7 +68,10 @@
     (drop)="onDrop($event)"
   >
     <span class="drop-icon" aria-hidden="true">⇧</span>
-    <div><strong>Drop files here to upload</strong><span>or drag items onto a folder below to move them · Up to 100 MB per file</span></div>
+    <div class="drop-text">
+      <strong>Drop files anywhere to upload</strong>
+      <span>or drag items into folders · Up to 100 MB per file</span>
+    </div>
     <label class="browse-link">Browse files<input type="file" multiple (change)="onFileInput($event)" [disabled]="busy" hidden /></label>
   </div>
 
@@ -122,11 +128,7 @@
             <span class="card-title">{{ item.name }}</span>
             <span class="card-subtitle">{{ item.type === 'folder' ? 'Folder' : formatSize(item.size) + ' · ' + icon(item) }}</span>
           </button>
-          @if (item.type === 'folder') {
-            <div class="folder-drop-hint"><span>↳</span> Drop here to move inside</div>
-          } @else {
-            <div class="card-meta"><span>By {{ item.author }}</span><time [attr.datetime]="item.uploadedAt">{{ formatDate(item.uploadedAt) }}</time></div>
-          }
+          <div class="card-meta"><span>By {{ item.author }}</span><time [attr.datetime]="item.uploadedAt">{{ formatDate(item.uploadedAt) }}</time></div>
           <div class="drive-actions">
             @if (item.type === 'file') {
               @if (isPdf(item)) {
