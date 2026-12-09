@@ -1,7 +1,7 @@
-import { Component, OnInit } from "@angular/core";
+import { Component, OnInit, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { RouterLink } from "@angular/router";
-import { TranslatePipe } from "@ngx-translate/core";
+import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { AuthService } from "../../services/auth.service";
 import { OrganizationService } from "../../services/organization.service";
 import { OrganizationForms } from "../../models/organization.model";
@@ -35,11 +35,10 @@ export class MyFormsComponent implements OnInit {
   cards: FormCard[] = [];
   expanded: Record<string, boolean> = {};
 
-  constructor(
-    private authService: AuthService,
-    private organizationService: OrganizationService,
-    private breadcrumbService: BreadcrumbService,
-  ) {}
+  private translate = inject(TranslateService);
+  private authService = inject(AuthService);
+  private organizationService = inject(OrganizationService);
+  private breadcrumbService = inject(BreadcrumbService);
 
   ngOnInit(): void {
     this.breadcrumbService.setContext("My forms");
@@ -52,7 +51,8 @@ export class MyFormsComponent implements OnInit {
     if (!this.organizationId) {
       this.loading = false;
       this.error =
-        "Your account is not linked to an organization yet. Contact the GCF team to link it.";
+        "Your account is not linked to an organization yet. " +
+        this.translate.instant("MY_FORMS.NO_ORG_HINT");
       return;
     }
 
