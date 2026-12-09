@@ -166,7 +166,7 @@ export class LeadsImportComponent implements OnInit, OnDestroy {
   }
 
   openLeadDetail(lead: LeadRecord): void {
-    this.detailLead = { ...lead, contacts: lead.contacts?.map(contact => ({ ...contact })) ?? [] };
+    this.detailLead = { ...lead, contacts: lead.contacts?.map(contact => ({ ...contact, name: contact.name ?? "" })) ?? [] };
     this.detailDocumentsText = (lead.availableDocuments ?? []).join(", ");
     this.detailError = "";
     this.detailOpen = true;
@@ -184,7 +184,11 @@ export class LeadsImportComponent implements OnInit, OnDestroy {
     const lead = this.detailLead;
     if (!lead?.id) return;
 
-    const contacts = (lead.contacts ?? []).map(c => ({ email: c.email.trim(), role: c.role.trim() }));
+    const contacts = (lead.contacts ?? []).map(c => ({
+      email: c.email.trim(),
+      name: (c.name ?? "").trim(),
+      role: c.role.trim()
+    }));
     if (contacts.some(c => !/^[^\s@;]+@[^\s@;]+\.[^\s@;]+$/.test(c.email)) ||
         new Set(contacts.map(c => c.email.toLowerCase())).size !== contacts.length) {
       this.detailError = this.translate.instant("PORTAL_ACTIVITY.INVALID_EMAILS");
@@ -818,8 +822,15 @@ export class LeadsImportComponent implements OnInit, OnDestroy {
       normalizedRow["lead status"] ||
       normalizedRow["estado"];
 
-    const contacts = (normalizedRow["contact email"] || normalizedRow["email"] || "")
-      .split(";").map(email => email.trim()).filter(Boolean).map(email => ({ email, role: "" }));
+    const contactEmails = (normalizedRow["contact email"] || normalizedRow["email"] || "")
+      .split(";").map(email => email.trim()).filter(Boolean);
+    const contactNames = (normalizedRow["contact name"] || normalizedRow["name"] || "")
+      .split(";").map(name => name.trim());
+    const contacts = contactEmails.map((email, idx) => ({
+      email,
+      name: contactNames[idx] ?? "",
+      role: ""
+    }));
     return {
       contacts,
       region:

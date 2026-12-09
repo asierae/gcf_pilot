@@ -967,18 +967,19 @@
                 }
                 <h4>{{ 'PORTAL_ACTIVITY.CONTACTS' | translate }}</h4>
                 <table class="contact-list">
-                  <thead><tr><th>{{ 'PORTAL_ACTIVITY.EMAIL' | translate }}</th><th>{{ 'PORTAL_ACTIVITY.POSITION' | translate }}</th><th></th></tr></thead>
+                  <thead><tr><th>{{ 'PORTAL_ACTIVITY.EMAIL' | translate }}</th><th>{{ 'PORTAL_ACTIVITY.NAME' | translate }}</th><th>{{ 'PORTAL_ACTIVITY.POSITION' | translate }}</th><th></th></tr></thead>
                   <tbody>
                     @for (contact of detailLead.contacts; track contact; let i = $index) {
                       <tr>
                         <td><input class="add-input" type="email" [(ngModel)]="contact.email" [attr.aria-label]="'PORTAL_ACTIVITY.EMAIL' | translate" /></td>
+                        <td><input class="add-input" [(ngModel)]="contact.name" [attr.aria-label]="'PORTAL_ACTIVITY.NAME' | translate" /></td>
                         <td><input class="add-input" [(ngModel)]="contact.role" [attr.aria-label]="'PORTAL_ACTIVITY.POSITION' | translate" /></td>
                         <td><button type="button" class="btn-ghost" (click)="detailLead.contacts?.splice(i, 1)" [attr.aria-label]="'PORTAL_ACTIVITY.REMOVE' | translate">&times;</button></td>
                       </tr>
                     }
                   </tbody>
                 </table>
-                <button type="button" class="btn-secondary" (click)="detailLead.contacts?.push({ email: '', role: '' })">{{ 'PORTAL_ACTIVITY.ADD' | translate }}</button>
+                <button type="button" class="btn-secondary" (click)="detailLead.contacts?.push({ email: '', name: '', role: '' })">{{ 'PORTAL_ACTIVITY.ADD' | translate }}</button>
               </section>
             }
           }

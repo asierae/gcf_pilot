@@ -54,7 +54,7 @@ export type LeadPriority = 'low' | 'medium' | 'high' | 'very high';
 export const LEAD_PRIORITY_OPTIONS: LeadPriority[] = ['low', 'medium', 'high', 'very high'];
 
 export interface LeadRecord {
-  contacts?: { email: string; role: string }[];
+  contacts?: { email: string; name: string; role: string }[];
   contactedBy?: string;
   /** Organization created when the lead was qualified. */
   organizationId?: string;
