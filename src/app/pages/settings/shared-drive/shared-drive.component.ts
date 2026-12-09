@@ -1,0 +1,251 @@
+import { CommonModule } from "@angular/common";
+import { Component, OnDestroy, OnInit } from "@angular/core";
+import { ActivatedRoute, Router } from "@angular/router";
+import { DomSanitizer, SafeResourceUrl } from "@angular/platform-browser";
+import { ApiService, SharedDriveItem } from "../../../services/api.service";
+import { BreadcrumbService } from "../../../services/breadcrumb.service";
+import { NotificationService } from "../../../services/notification.service";
+
+@Component({
+  selector: "app-shared-drive",
+  standalone: true,
+  imports: [CommonModule],
+  templateUrl: "./shared-drive.component.html",
+  styleUrl: "./shared-drive.component.css",
+})
+export class SharedDriveComponent implements OnInit, OnDestroy {
+  items: SharedDriveItem[] = [];
+  currentFolderId: string | null = null;
+  loading = true;
+  busy = false;
+  draggingOver = false;
+  preview: { item: SharedDriveItem; url: string } | null = null;
+  private readonly objectUrls = new Set<string>();
+
+  constructor(
+    private readonly api: ApiService,
+    private readonly breadcrumbs: BreadcrumbService,
+    private readonly notifications: NotificationService,
+    private readonly route: ActivatedRoute,
+    private readonly router: Router,
+    private readonly sanitizer: DomSanitizer,
+  ) {}
+
+  get previewSafeUrl(): SafeResourceUrl | null {
+    return this.preview ? this.sanitizer.bypassSecurityTrustResourceUrl(this.preview.url) : null;
+  }
+
+  ngOnInit(): void {
+    this.breadcrumbs.setContext("Shared files");
+    void this.refresh();
+    const openId = this.route.snapshot.queryParamMap.get("open");
+    if (openId) {
+      void this.openSharedLink(openId);
+    }
+  }
+
+  ngOnDestroy(): void {
+    this.breadcrumbs.clearContext();
+    for (const url of this.objectUrls) URL.revokeObjectURL(url);
+  }
+
+  get visibleItems(): SharedDriveItem[] {
+    return this.items
+      .filter((item) => item.parentId === this.currentFolderId)
+      .sort((a, b) => a.type === b.type ? a.name.localeCompare(b.name) : a.type === "folder" ? -1 : 1);
+  }
+
+  get breadcrumbsPath(): SharedDriveItem[] {
+    const result: SharedDriveItem[] = [];
+    let parentId = this.currentFolderId;
+    while (parentId) {
+      const folder = this.items.find((item) => item.id === parentId && item.type === "folder");
+      if (!folder) break;
+      result.unshift(folder);
+      parentId = folder.parentId;
+    }
+    return result;
+  }
+
+  async refresh(): Promise<void> {
+    this.loading = true;
+    try {
+      this.items = await this.api.getSharedDriveItems();
+      if (this.currentFolderId && !this.items.some((i) => i.id === this.currentFolderId && i.type === "folder")) {
+        this.currentFolderId = null;
+      }
+    } catch (error) {
+      this.notifications.error(this.errorMessage(error));
+    } finally {
+      this.loading = false;
+    }
+  }
+
+  openFolder(folder: SharedDriveItem): void {
+    this.currentFolderId = folder.id;
+  }
+
+  async createFolder(): Promise<void> {
+    const name = window.prompt("New folder name");
+    if (!name?.trim()) return;
+    this.busy = true;
+    try {
+      await this.api.createSharedDriveFolder(name.trim(), this.currentFolderId);
+      await this.refresh();
+      this.notifications.success("Folder created.");
+    } catch (error) {
+      this.notifications.error(this.errorMessage(error));
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  async onFileInput(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    if (input.files) await this.uploadFiles(Array.from(input.files));
+    input.value = "";
+  }
+
+  async onDrop(event: DragEvent, destinationId = this.currentFolderId): Promise<void> {
+    event.preventDefault();
+    this.draggingOver = false;
+    const transfer = event.dataTransfer;
+    if (!transfer) return;
+    const moveId = transfer.getData("application/x-avera-shared-drive-item");
+    if (moveId) {
+      const moving = this.items.find((item) => item.id === moveId);
+      if (!moving || moving.parentId === destinationId) return;
+      try {
+        await this.api.moveSharedDriveItem(moveId, destinationId);
+        await this.refresh();
+        this.notifications.success("Item moved.");
+      } catch (error) {
+        this.notifications.error(this.errorMessage(error));
+      }
+      return;
+    }
+    const files = Array.from(transfer.files);
+    if (files.length) await this.uploadFiles(files, destinationId);
+  }
+
+  onDragStart(event: DragEvent, item: SharedDriveItem): void {
+    event.dataTransfer?.setData("application/x-avera-shared-drive-item", item.id);
+    if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
+  }
+
+  async deleteItem(item: SharedDriveItem): Promise<void> {
+    const message = item.type === "folder"
+      ? `Delete “${item.name}” and all files and folders inside it?`
+      : `Delete “${item.name}”?`;
+    if (!window.confirm(message)) return;
+    try {
+      await this.api.deleteSharedDriveItem(item.id);
+      await this.refresh();
+      this.notifications.success("Item deleted.");
+    } catch (error) {
+      this.notifications.error(this.errorMessage(error));
+    }
+  }
+
+  async download(item: SharedDriveItem): Promise<void> {
+    try {
+      const blob = await this.api.getSharedDriveFile(item.id, true);
+      const url = this.trackUrl(URL.createObjectURL(blob));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = item.name;
+      link.click();
+    } catch (error) {
+      this.notifications.error(this.errorMessage(error));
+    }
+  }
+
+  async previewPdf(item: SharedDriveItem): Promise<void> {
+    try {
+      const blob = await this.api.getSharedDriveFile(item.id);
+      this.preview = { item, url: this.trackUrl(URL.createObjectURL(blob)) };
+    } catch (error) {
+      this.notifications.error(this.errorMessage(error));
+    }
+  }
+
+  async copyLink(item: SharedDriveItem): Promise<void> {
+    const link = `${location.origin}/settings/shared-files?open=${encodeURIComponent(item.id)}`;
+    try {
+      await navigator.clipboard.writeText(link);
+      this.notifications.success("Admin-only link copied.");
+    } catch {
+      this.notifications.error("Could not copy the link. Check clipboard permissions.");
+    }
+  }
+
+  icon(item: SharedDriveItem): string {
+    if (item.type === "folder") return "📁";
+    const ext = item.name.split(".").pop()?.toLowerCase() ?? "";
+    if (ext === "pdf") return "📕";
+    if (["doc", "docx", "odt", "rtf"].includes(ext)) return "📘";
+    if (["xls", "xlsx", "csv", "ods"].includes(ext)) return "📗";
+    if (["ppt", "pptx"].includes(ext)) return "📙";
+    if (["jpg", "jpeg", "png", "gif", "webp", "svg"].includes(ext)) return "🖼️";
+    if (["zip", "rar", "7z", "gz"].includes(ext)) return "🗜️";
+    if (["txt", "md", "json", "xml"].includes(ext)) return "📄";
+    return "📎";
+  }
+
+  isPdf(item: SharedDriveItem): boolean {
+    return item.type === "file" && (item.contentType === "application/pdf" || item.name.toLowerCase().endsWith(".pdf"));
+  }
+
+  formatSize(bytes: number): string {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
+  formatDate(date: string | null): string {
+    return date ? new Date(date).toLocaleString() : "—";
+  }
+
+  closePreview(): void {
+    this.preview = null;
+    void this.router.navigate([], { relativeTo: this.route, queryParams: { open: null }, queryParamsHandling: "merge", replaceUrl: true });
+  }
+
+  private async openSharedLink(id: string): Promise<void> {
+    await this.refresh();
+    const item = this.items.find((candidate) => candidate.id === id);
+    if (item && this.isPdf(item)) await this.previewPdf(item);
+    else if (item?.type === "file") await this.download(item);
+    else if (item?.type === "folder") this.currentFolderId = item.id;
+  }
+
+  private async uploadFiles(files: File[], destinationId = this.currentFolderId): Promise<void> {
+    if (!files.length) return;
+    this.busy = true;
+    let failed = 0;
+    try {
+      for (const file of files) {
+        try {
+          await this.api.uploadSharedDriveFile(file, destinationId);
+        } catch {
+          failed += 1;
+        }
+      }
+      await this.refresh();
+      this.notifications[failed ? "error" : "success"](
+        failed ? `${failed} of ${files.length} file(s) could not be uploaded.` : `${files.length} file(s) uploaded.`,
+      );
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private trackUrl(url: string): string {
+    this.objectUrls.add(url);
+    return url;
+  }
+
+  private errorMessage(error: unknown): string {
+    return error instanceof Error ? error.message : "Something went wrong.";
+  }
+}

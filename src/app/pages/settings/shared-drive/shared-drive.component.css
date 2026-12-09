@@ -1,0 +1,58 @@
+:host { display: block; color: #e2e8f0; }
+.drive-page { max-width: 1440px; margin: 0 auto; padding: 1.25rem 1.5rem 3rem; }
+.drive-header { display: flex; align-items: flex-end; justify-content: space-between; gap: 1.5rem; margin-bottom: 1.5rem; }
+.drive-eyebrow { margin: 0 0 .45rem; color: #d4a94e; font-size: .72rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+.drive-header h1 { margin: 0; color: #f8fafc; font-size: clamp(1.5rem, 3vw, 2rem); }
+.drive-subtitle { margin: .45rem 0 0; color: #94a3b8; font-size: .9rem; }
+.drive-header-actions { display: flex; gap: .65rem; }
+.drive-button { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: .65rem 1rem; border: 1px solid rgba(212,169,78,.32); border-radius: 10px; font: inherit; font-size: .83rem; font-weight: 650; cursor: pointer; }
+.drive-button.primary { background: linear-gradient(135deg,#d4a94e,#a8812f); color: #111827; }
+.drive-button.secondary { background: rgba(212,169,78,.08); color: #f5dfa8; }
+.drive-button:disabled,.drive-button.disabled { opacity: .55; cursor: wait; }
+.drive-breadcrumbs { display: flex; align-items: center; gap: .65rem; margin-bottom: 1rem; color: #64748b; font-size: .82rem; }
+.drive-breadcrumbs button { border: 0; background: none; color: #cbd5e1; font: inherit; cursor: pointer; }
+.drive-breadcrumbs button:hover { color: #f5dfa8; }
+.drive-dropzone { display: flex; align-items: center; gap: 1rem; min-height: 102px; padding: 1.15rem 1.4rem; border: 1px dashed rgba(212,169,78,.35); border-radius: 14px; background: rgba(212,169,78,.035); transition: .18s ease; }
+.drive-dropzone.dragging { border-color: #e8c06a; background: rgba(212,169,78,.12); box-shadow: inset 0 0 0 1px rgba(212,169,78,.2); }
+.drop-icon { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: rgba(212,169,78,.12); color: #f5dfa8; font-size: 1.5rem; }
+.drive-dropzone strong,.drive-dropzone span:not(.drop-icon) { display: block; }
+.drive-dropzone strong { color: #e2e8f0; font-size: .88rem; }
+.drive-dropzone div span { margin-top: .3rem; color: #64748b; font-size: .76rem; }
+.browse-link { margin-left: auto; color: #f5dfa8; font-size: .82rem; font-weight: 650; cursor: pointer; white-space: nowrap; }
+.drive-list { margin-top: 1.25rem; overflow-x: auto; border: 1px solid rgba(255,255,255,.07); border-radius: 14px; background: rgba(255,255,255,.018); }
+.drive-list-head,.drive-row { display: grid; grid-template-columns: minmax(240px, 1fr) minmax(100px,.42fr) minmax(170px,.55fr) 85px 145px; align-items: center; gap: 1rem; min-width: 800px; padding: .85rem 1rem; }
+.drive-list-head { color: #64748b; font-size: .68rem; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; border-bottom: 1px solid rgba(255,255,255,.07); }
+.drive-row { min-height: 72px; border-bottom: 1px solid rgba(255,255,255,.045); }
+.drive-row:last-child { border-bottom: 0; }
+.drive-row:hover,.drive-row.folder-target:has(:hover) { background: rgba(255,255,255,.025); }
+.drive-name { display: flex; align-items: center; gap: .8rem; min-width: 0; padding: 0; border: 0; background: none; color: inherit; text-align: left; cursor: pointer; }
+.file-icon { display: grid; place-items: center; width: 40px; height: 40px; flex: 0 0 auto; border: 1px solid rgba(255,255,255,.07); border-radius: 11px; background: rgba(255,255,255,.035); font-size: 1.15rem; }
+.file-name-wrap { min-width: 0; }
+.file-name-wrap strong { display: block; overflow: hidden; color: #e2e8f0; font-size: .84rem; text-overflow: ellipsis; white-space: nowrap; }
+.file-name-wrap small { display: block; overflow: hidden; margin-top: .25rem; color: #64748b; font-size: .7rem; text-overflow: ellipsis; white-space: nowrap; }
+.drive-author,.drive-date,.drive-size { color: #94a3b8; font-size: .76rem; }
+.drive-actions { display: flex; justify-content: flex-end; gap: .25rem; }
+.drive-actions button { width: 30px; height: 30px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #94a3b8; font-size: 1rem; cursor: pointer; }
+.drive-actions button:hover { border-color: rgba(212,169,78,.2); background: rgba(212,169,78,.08); color: #f5dfa8; }
+.drive-actions .delete-action:hover { border-color: rgba(248,113,113,.2); background: rgba(248,113,113,.08); color: #f87171; }
+.drive-state,.drive-empty { padding: 3rem 1rem; color: #94a3b8; text-align: center; }
+.drive-empty > span { font-size: 2rem; }
+.drive-empty h2 { margin: .8rem 0 .35rem; color: #e2e8f0; font-size: 1rem; }
+.drive-empty p { margin: 0; font-size: .82rem; }
+.drive-footnote { margin: 1rem 0 0; color: #64748b; font-size: .73rem; line-height: 1.5; }
+.preview-backdrop { position: fixed; z-index: 1100; inset: 0; display: grid; place-items: center; padding: 2vh 2vw; background: rgba(2,6,23,.82); backdrop-filter: blur(5px); }
+.preview-modal { display: flex; flex-direction: column; width: min(1100px,96vw); height: min(92vh,1000px); overflow: hidden; border: 1px solid rgba(212,169,78,.25); border-radius: 14px; background: #0f172a; box-shadow: 0 25px 80px rgba(0,0,0,.5); }
+.preview-modal header { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .8rem 1rem; border-bottom: 1px solid rgba(255,255,255,.08); }
+.preview-modal header strong,.preview-modal header span { display: block; }
+.preview-modal header strong { overflow: hidden; max-width: 80vw; color: #e2e8f0; font-size: .85rem; text-overflow: ellipsis; white-space: nowrap; }
+.preview-modal header span { margin-top: .2rem; color: #64748b; font-size: .7rem; }
+.preview-modal header button { width: 34px; height: 34px; border: 0; border-radius: 8px; background: rgba(255,255,255,.06); color: #e2e8f0; font-size: 1.4rem; cursor: pointer; }
+.preview-modal iframe { flex: 1; width: 100%; border: 0; background: #fff; }
+@media (max-width: 760px) {
+  .drive-page { padding: 1rem .75rem 2rem; }
+  .drive-header { align-items: flex-start; flex-direction: column; }
+  .drive-header-actions { width: 100%; }
+  .drive-header-actions > * { flex: 1; }
+  .drive-dropzone { align-items: flex-start; flex-wrap: wrap; }
+  .browse-link { margin-left: 58px; }
+}

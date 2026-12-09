@@ -80,6 +80,9 @@ interface R2HttpMetadata {
   contentDisposition?: string;
   cacheControl?: string;
 }
+interface R2CustomMetadata {
+  [key: string]: string;
+}
 
 interface R2ObjectBodyLike {
   body: ReadableStream;
@@ -92,6 +95,7 @@ interface R2ObjectLike {
   size: number;
   uploaded?: string | Date;
   httpMetadata?: R2HttpMetadata;
+  customMetadata?: R2CustomMetadata;
 }
 
 interface R2ObjectsLike {
@@ -104,9 +108,9 @@ interface R2BucketLike {
   put(
     key: string,
     value: ArrayBuffer,
-    options?: { httpMetadata?: R2HttpMetadata },
+    options?: { httpMetadata?: R2HttpMetadata; customMetadata?: R2CustomMetadata },
   ): Promise<unknown>;
-  get(key: string): Promise<R2ObjectBodyLike | null>;
+  get(key: string): Promise<(R2ObjectBodyLike & { customMetadata?: R2CustomMetadata; size: number }) | null>;
   delete(key: string | string[]): Promise<void>;
   list(options?: {
     prefix?: string;
@@ -6386,6 +6390,150 @@ async function serveFile(env: Env, key: string, method: string): Promise<Respons
   return new Response(method === 'HEAD' ? null : object.body, { headers });
 }
 
+/* Admin shared drive: all entries live in a private R2 namespace. */
+const SHARED_DRIVE_PREFIX = 'shared-drive/';
+const SHARED_DRIVE_MAX_BYTES = 100 * 1024 * 1024;
+
+async function sharedDriveItems(env: Env): Promise<R2ObjectLike[]> {
+  const items: R2ObjectLike[] = [];
+  let cursor: string | undefined;
+  do {
+    const page = await env.DOCUMENTS.list({ prefix: SHARED_DRIVE_PREFIX, limit: 1000, cursor });
+    items.push(...page.objects);
+    cursor = page.truncated ? page.cursor : undefined;
+  } while (cursor);
+  return items;
+}
+
+function sharedDriveDto(object: R2ObjectLike): JsonObject {
+  const meta = object.customMetadata ?? {};
+  return {
+    id: object.key.slice(SHARED_DRIVE_PREFIX.length),
+    name: meta.name ?? object.key.split('/').pop() ?? 'Untitled',
+    type: meta.type === 'folder' ? 'folder' : 'file',
+    parentId: meta.parentId || null,
+    author: meta.author ?? 'Admin',
+    uploadedAt: meta.uploadedAt ?? object.uploaded?.toString() ?? null,
+    size: object.size,
+    contentType: meta.contentType ?? object.httpMetadata?.contentType ?? 'application/octet-stream',
+  };
+}
+
+async function listSharedDrive(env: Env): Promise<Response> {
+  const objects = await sharedDriveItems(env);
+  return json({ items: objects.map(sharedDriveDto) });
+}
+
+async function createSharedDriveFolder(request: Request, env: Env): Promise<Response> {
+  const body = await readJson<{ name?: unknown; parentId?: unknown }>(request);
+  const name = asString(body.name, 'name').trim();
+  if (!name || name.length > 120 || /[\\/\u0000-\u001f]/.test(name)) {
+    throw new HttpError(400, 'Folder name must be 1–120 characters and cannot contain slashes.');
+  }
+  const parentId = typeof body.parentId === 'string' ? body.parentId : '';
+  const objects = await sharedDriveItems(env);
+  if (parentId && !objects.some((item) => item.key === `${SHARED_DRIVE_PREFIX}${parentId}` && item.customMetadata?.type === 'folder')) {
+    throw new HttpError(400, 'Parent folder not found.');
+  }
+  const actor = actors.get(request);
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  await env.DOCUMENTS.put(`${SHARED_DRIVE_PREFIX}${id}`, new ArrayBuffer(0), {
+    customMetadata: { type: 'folder', name, parentId, author: actor?.username ?? 'Admin', uploadedAt: now },
+  });
+  return json({ id, name, type: 'folder', parentId: parentId || null, author: actor?.username ?? 'Admin', uploadedAt: now, size: 0 }, 201);
+}
+
+async function uploadSharedDriveFile(request: Request, env: Env): Promise<Response> {
+  let form: FormData;
+  try { form = await request.formData(); } catch { throw new HttpError(400, 'Expected multipart/form-data.'); }
+  const file = form.get('file');
+  if (!(file instanceof File) || file.size === 0) throw new HttpError(400, 'Select a non-empty file.');
+  if (file.size > SHARED_DRIVE_MAX_BYTES) throw new HttpError(413, 'Files must be 100 MB or smaller.');
+  const parentId = form.get('parentId');
+  const parent = typeof parentId === 'string' ? parentId : '';
+  const objects = await sharedDriveItems(env);
+  if (parent && !objects.some((item) => item.key === `${SHARED_DRIVE_PREFIX}${parent}` && item.customMetadata?.type === 'folder')) {
+    throw new HttpError(400, 'Destination folder not found.');
+  }
+  const actor = actors.get(request);
+  const id = crypto.randomUUID();
+  const now = new Date().toISOString();
+  const name = sanitizeFileName(file.name).slice(0, 240) || 'document';
+  const contentType = file.type || 'application/octet-stream';
+  await env.DOCUMENTS.put(`${SHARED_DRIVE_PREFIX}${id}`, await file.arrayBuffer(), {
+    httpMetadata: { contentType, contentDisposition: `inline; filename="${name}"` },
+    customMetadata: { type: 'file', name, parentId: parent, author: actor?.username ?? 'Admin', uploadedAt: now, contentType },
+  });
+  return json({ id, name, type: 'file', parentId: parent || null, author: actor?.username ?? 'Admin', uploadedAt: now, size: file.size, contentType }, 201);
+}
+
+async function moveSharedDriveItem(request: Request, env: Env, id: string): Promise<Response> {
+  const body = await readJson<{ parentId?: unknown }>(request);
+  const parentId = typeof body.parentId === 'string' ? body.parentId : '';
+  const objects = await sharedDriveItems(env);
+  const source = objects.find((item) => item.key === `${SHARED_DRIVE_PREFIX}${id}`);
+  if (!source) throw new HttpError(404, 'Item not found.');
+  if (parentId && !objects.some((item) => item.key === `${SHARED_DRIVE_PREFIX}${parentId}` && item.customMetadata?.type === 'folder')) {
+    throw new HttpError(400, 'Destination folder not found.');
+  }
+  if (id === parentId) throw new HttpError(400, 'An item cannot be moved into itself.');
+  const metadata = source.customMetadata ?? {};
+  if (metadata.type === 'folder') {
+    let ancestor = parentId;
+    while (ancestor) {
+      if (ancestor === id) throw new HttpError(400, 'A folder cannot be moved into its own descendant.');
+      const parent = objects.find((item) => item.key === `${SHARED_DRIVE_PREFIX}${ancestor}`);
+      ancestor = parent?.customMetadata?.parentId ?? '';
+    }
+  }
+  const object = await env.DOCUMENTS.get(source.key);
+  if (!object) throw new HttpError(404, 'Item not found.');
+  const nextMeta = { ...metadata, parentId };
+  await env.DOCUMENTS.put(source.key, await new Response(object.body).arrayBuffer(), {
+    ...(object.httpMetadata ? { httpMetadata: object.httpMetadata } : {}),
+    customMetadata: nextMeta,
+  });
+  return empty();
+}
+
+async function deleteSharedDriveItem(env: Env, id: string): Promise<Response> {
+  const objects = await sharedDriveItems(env);
+  if (!objects.some((item) => item.key === `${SHARED_DRIVE_PREFIX}${id}`)) throw new HttpError(404, 'Item not found.');
+  const ids = new Set([id]);
+  let found = true;
+  while (found) {
+    found = false;
+    for (const item of objects) {
+      const meta = item.customMetadata ?? {};
+      if (meta.type === 'folder' && meta.parentId && ids.has(meta.parentId) && !ids.has(item.key.slice(SHARED_DRIVE_PREFIX.length))) {
+        ids.add(item.key.slice(SHARED_DRIVE_PREFIX.length));
+        found = true;
+      }
+    }
+  }
+  for (const item of objects) {
+    if (ids.has(item.key.slice(SHARED_DRIVE_PREFIX.length)) ||
+        (item.customMetadata?.parentId && ids.has(item.customMetadata.parentId))) {
+      await env.DOCUMENTS.delete(item.key);
+    }
+  }
+  return empty();
+}
+
+async function serveSharedDriveFile(env: Env, id: string, disposition: 'inline' | 'attachment'): Promise<Response> {
+  const object = await env.DOCUMENTS.get(`${SHARED_DRIVE_PREFIX}${id}`);
+  if (!object || object.customMetadata?.type !== 'file') return json({ error: 'File not found.' }, 404);
+  const headers = new Headers();
+  headers.set('Content-Type', object.httpMetadata?.contentType ?? 'application/octet-stream');
+  headers.set('Content-Disposition', `${disposition}; filename="${sanitizeFileName(object.customMetadata.name ?? 'document')}"`);
+  headers.set('Cache-Control', 'private, no-store');
+  headers.set('X-Content-Type-Options', 'nosniff');
+  headers.set('Content-Security-Policy', "default-src 'none'; sandbox");
+  headers.set('Content-Length', String(object.size));
+  return new Response(object.body, { headers });
+}
+
 /** Where a document was uploaded from, used to order the admin Files tab. */
 type DocumentGroup = 'readiness' | 'prescreening' | 'accreditation' | 'other';
 
@@ -6646,6 +6794,36 @@ async function handleApi(request: Request, env: Env, path: string): Promise<Resp
   if (path === '/api/send-review-email') {
     if (method !== 'POST') return methodNotAllowed('POST');
     return sendReviewEmail(request, env);
+  }
+
+  if (path === '/api/admin/shared-drive') {
+    if (method === 'GET') return withAdmin(env, request, () => listSharedDrive(env));
+    if (method === 'POST') return withAdmin(env, request, () => createSharedDriveFolder(request, env));
+    return methodNotAllowed('GET, POST');
+  }
+
+  if (path === '/api/admin/shared-drive/upload') {
+    if (method !== 'POST') return methodNotAllowed('POST');
+    return withAdmin(env, request, () => uploadSharedDriveFile(request, env));
+  }
+
+  const sharedDriveContentMatch = /^\/api\/admin\/shared-drive\/([^/]+)\/content$/.exec(path);
+  if (sharedDriveContentMatch) {
+    if (method !== 'GET') return methodNotAllowed('GET');
+    const id = decodeURIComponent(sharedDriveContentMatch[1]);
+    return withAdmin(env, request, () => serveSharedDriveFile(
+      env,
+      id,
+      new URL(request.url).searchParams.get('download') === '1' ? 'attachment' : 'inline',
+    ));
+  }
+
+  const sharedDriveItemMatch = /^\/api\/admin\/shared-drive\/([^/]+)$/.exec(path);
+  if (sharedDriveItemMatch) {
+    const id = decodeURIComponent(sharedDriveItemMatch[1]);
+    if (method === 'PATCH') return withAdmin(env, request, () => moveSharedDriveItem(request, env, id));
+    if (method === 'DELETE') return withAdmin(env, request, () => deleteSharedDriveItem(env, id));
+    return methodNotAllowed('PATCH, DELETE');
   }
 
   // Admin: broadcast emails

@@ -60,6 +60,17 @@ export interface ApiUser {
   createdAt?: string;
 }
 
+export interface SharedDriveItem {
+  id: string;
+  name: string;
+  type: "file" | "folder";
+  parentId: string | null;
+  author: string;
+  uploadedAt: string | null;
+  size: number;
+  contentType: string;
+}
+
 export type ApiActivityKind =
   | "login"
   | "contact"
@@ -921,6 +932,64 @@ export class ApiService {
   /** Aggregated system metrics for the admin overview page. */
   async getAdminStats(): Promise<AdminStats> {
     return this.request<AdminStats>("/api/admin/stats", { method: "GET" }, true);
+  }
+
+  async getSharedDriveItems(): Promise<SharedDriveItem[]> {
+    const result = await this.request<{ items: SharedDriveItem[] }>(
+      "/api/admin/shared-drive",
+      { method: "GET" },
+      true,
+    );
+    return result.items;
+  }
+
+  async createSharedDriveFolder(name: string, parentId: string | null): Promise<void> {
+    await this.request("/api/admin/shared-drive", {
+      method: "POST",
+      body: JSON.stringify({ name, parentId }),
+    }, true);
+  }
+
+  async uploadSharedDriveFile(file: File, parentId: string | null): Promise<void> {
+    const form = new FormData();
+    form.append("file", file);
+    if (parentId) form.append("parentId", parentId);
+    const token = this.token;
+    if (!token) throw new Error("Your session has expired. Please sign in again.");
+    const response = await fetch(`${API_BASE_URL}/api/admin/shared-drive/upload`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${token}` },
+      body: form,
+    });
+    if (!response.ok) {
+      const payload = (await response.json().catch(() => ({}))) as ApiErrorPayload;
+      throw new Error(payload.error || `Upload failed (HTTP ${response.status}).`);
+    }
+  }
+
+  async moveSharedDriveItem(id: string, parentId: string | null): Promise<void> {
+    await this.request(`/api/admin/shared-drive/${encodeURIComponent(id)}`, {
+      method: "PATCH",
+      body: JSON.stringify({ parentId }),
+    }, true);
+  }
+
+  async deleteSharedDriveItem(id: string): Promise<void> {
+    await this.request(`/api/admin/shared-drive/${encodeURIComponent(id)}`, { method: "DELETE" }, true);
+  }
+
+  async getSharedDriveFile(id: string, download = false): Promise<Blob> {
+    const token = this.token;
+    if (!token) throw new Error("Your session has expired. Please sign in again.");
+    const response = await fetch(
+      `${API_BASE_URL}/api/admin/shared-drive/${encodeURIComponent(id)}/content${download ? "?download=1" : ""}`,
+      { headers: { Authorization: `Bearer ${token}` } },
+    );
+    if (!response.ok) {
+      const payload = (await response.json().catch(() => ({}))) as ApiErrorPayload;
+      throw new Error(payload.error || `Could not open file (HTTP ${response.status}).`);
+    }
+    return response.blob();
   }
 
   // ── Transport ───────────────────────────────────────────────────────────

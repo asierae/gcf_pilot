@@ -15,6 +15,7 @@ import { ReadinessDashboardComponent } from "./pages/dashboard/readiness-dashboa
 import { LeadsImportComponent } from "./pages/dashboard/leads-import/leads-import.component";
 import { UserManagementComponent } from "./pages/settings/user-management/user-management.component";
 import { SendEmailComponent } from "./pages/settings/send-email/send-email.component";
+import { SharedDriveComponent } from "./pages/settings/shared-drive/shared-drive.component";
 import { AdminOrganizationsListComponent } from "./pages/admin/organizations/admin-organizations-list.component";
 import { AdminOrganizationEditComponent } from "./pages/admin/organizations/admin-organization-edit.component";
 import { PricingComponent } from "./pages/pricing/pricing.component";
@@ -98,6 +99,11 @@ export const routes: Routes = [
       {
         path: "settings/send-email",
         component: SendEmailComponent,
+        canActivate: [adminGuard],
+      },
+      {
+        path: "settings/shared-files",
+        component: SharedDriveComponent,
         canActivate: [adminGuard],
       },
       {

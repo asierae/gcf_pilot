@@ -1,0 +1,87 @@
+<section class="drive-page">
+  <header class="drive-header">
+    <div>
+      <p class="drive-eyebrow">Admin workspace</p>
+      <h1>Shared files</h1>
+      <p class="drive-subtitle">A private document library shared with your admin team.</p>
+    </div>
+    <div class="drive-header-actions">
+      <button type="button" class="drive-button secondary" (click)="createFolder()" [disabled]="busy">＋ New folder</button>
+      <label class="drive-button primary" [class.disabled]="busy">
+        {{ busy ? 'Working…' : '＋ Upload files' }}
+        <input type="file" multiple (change)="onFileInput($event)" [disabled]="busy" hidden />
+      </label>
+    </div>
+  </header>
+
+  <nav class="drive-breadcrumbs" aria-label="Folder path">
+    <button type="button" (click)="currentFolderId = null">Shared files</button>
+    @for (folder of breadcrumbsPath; track folder.id) {
+      <span aria-hidden="true">/</span>
+      <button type="button" (click)="openFolder(folder)">{{ folder.name }}</button>
+    }
+  </nav>
+
+  <div
+    class="drive-dropzone"
+    [class.dragging]="draggingOver"
+    (dragover)="$event.preventDefault(); draggingOver = true"
+    (dragleave)="draggingOver = false"
+    (drop)="onDrop($event)"
+  >
+    <span class="drop-icon" aria-hidden="true">⇧</span>
+    <div><strong>Drop files here to upload</strong><span>or drag items onto a folder below to move them · Up to 100 MB per file</span></div>
+    <label class="browse-link">Browse files<input type="file" multiple (change)="onFileInput($event)" [disabled]="busy" hidden /></label>
+  </div>
+
+  @if (loading) {
+    <div class="drive-state">Loading shared files…</div>
+  } @else if (visibleItems.length === 0) {
+    <div class="drive-empty">
+      <span aria-hidden="true">📂</span>
+      <h2>This folder is empty</h2>
+      <p>Create a folder or drop documents here to share them with the admin team.</p>
+    </div>
+  } @else {
+    <div class="drive-list">
+      <div class="drive-list-head"><span>Name</span><span>Uploaded by</span><span>Uploaded</span><span>Size</span><span>Actions</span></div>
+      @for (item of visibleItems; track item.id) {
+        <article
+          class="drive-row"
+          [class.folder-target]="item.type === 'folder'"
+          draggable="true"
+          (dragstart)="onDragStart($event, item)"
+          (dragover)="item.type === 'folder' && $event.preventDefault()"
+          (drop)="item.type === 'folder' && onDrop($event, item.id)"
+        >
+          <button type="button" class="drive-name" (click)="item.type === 'folder' ? openFolder(item) : isPdf(item) ? previewPdf(item) : download(item)">
+            <span class="file-icon" aria-hidden="true">{{ icon(item) }}</span>
+            <span class="file-name-wrap"><strong>{{ item.name }}</strong><small>{{ item.type === 'folder' ? 'Folder · Drop items here to move' : item.contentType }}</small></span>
+          </button>
+          <span class="drive-author">{{ item.author }}</span>
+          <time class="drive-date" [attr.datetime]="item.uploadedAt">{{ formatDate(item.uploadedAt) }}</time>
+          <span class="drive-size">{{ item.type === 'folder' ? '—' : formatSize(item.size) }}</span>
+          <div class="drive-actions">
+            @if (item.type === 'file') {
+              @if (isPdf(item)) { <button type="button" title="Preview PDF" aria-label="Preview PDF" (click)="previewPdf(item)">▣</button> }
+              <button type="button" title="Download" aria-label="Download" (click)="download(item)">↓</button>
+              <button type="button" title="Copy admin link" aria-label="Copy admin link" (click)="copyLink(item)">⧉</button>
+            }
+            <button type="button" class="delete-action" title="Delete" aria-label="Delete" (click)="deleteItem(item)">×</button>
+          </div>
+        </article>
+      }
+    </div>
+  }
+
+  <p class="drive-footnote">Files and folders are visible to admins only. Links require an active admin session. Deleting a folder also deletes its contents.</p>
+
+  @if (preview) {
+    <div class="preview-backdrop" (click)="closePreview()">
+      <section class="preview-modal" role="dialog" aria-modal="true" [attr.aria-label]="'PDF preview: ' + preview.item.name" (click)="$event.stopPropagation()">
+        <header><div><strong>{{ preview.item.name }}</strong><span>PDF preview</span></div><button type="button" aria-label="Close preview" (click)="closePreview()">×</button></header>
+        <iframe [src]="previewSafeUrl" title="PDF preview"></iframe>
+      </section>
+    </div>
+  }
+</section>
