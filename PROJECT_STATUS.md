@@ -1,9 +1,11 @@
 # PROJECT_STATUS.md — registro de desarrollo
 
-> Estado a **2026-12-09** (edición de organización con selector de país, tarjeta de Profile assessment en Forms, PDF tras análisis IA y Status antes de Comments en Leads). `git status -sb`: `master` en `origin/master` tras el push de la entrega; solo este documento queda por commitear.
+> Estado a **2026-12-09** (nueva página Plans & Pricing con el schedule v1.0, selector de país en organización, tarjeta de Profile assessment en Forms, PDF tras análisis IA y Status antes de Comments en Leads). `git status -sb`: `master` en `origin/master` tras el push de la entrega; solo este documento queda por commitear.
 > Este archivo se actualiza al terminar cada tarea importante. Para contexto permanente, ver `AGENTS.md`.
 
 ## Resumen
+
+2026-12-09: la página Plans & Pricing se reconstruye con el contenido del schedule v1.0 (USD) manteniendo el diseño existente (hero, tarjetas con acentos dorados, tipografía y tabla). Tres pestañas accesibles (Service pathways, Accreditation packages, Compare services, con navegación por flechas/Home/End): cuatro vías de servicio (Profile Assessment y Readiness Check gratuitos, GCF Accreditation desde $1.500 con salto a la pestaña de paquetes, Talk to an Adviser), cuatro paquetes de acreditación (Essential $1.500, Professional $5.500, Comprehensive $15.000, Full Partnership desde $25.000) y la tabla comparativa de 11 filas. Los CTA enlazan a `/profile-assessment`, `/readiness` y al correo de contacto. El texto sigue en inglés fijo, igual que el resto de la página de marketing anterior (no usa claves i18n). Verificado en navegador a 1233 px: pestañas, tarjetas, precios y tabla sin errores de consola; `tsc --noEmit` y `ng build` en verde. Desplegado en producción (versión `e051cee0`, bundle `main-AC74JKAC.js` con el contenido nuevo).
 
 2026-12-09: la edición de organización usa el selector de país compartido y la pestaña Forms incorpora la tarjeta "Profile assessment" cuando existe un lead `source='profile'` de la organización (se enlaza por `organization_id`, acrónimo o nombre; el enlace abre ese lead en `/dashboard/leads?lead=<id>`). El botón "Download signed PDF" solo aparece cuando la organización tiene `aiRiskAnalyzedAt` (es decir, tras ejecutar el análisis de riesgo IA). En las tablas de Leads (vista previa y guardados) la columna Status pasa antes de Comments, manteniendo el orden y los estilos de las cabeceras. Verificado con `tsc --noEmit`, `worker:typecheck` y `ng build`, y en navegador contra el Worker local: la tarjeta muestra estado, remitente, país, tipo de entidad, objetivo, score y ruta sugerida, el enlace abre el lead y el PDF aparece/desaparece al fijar o limpiar `ai_risk_analyzed_at`; los datos de prueba se borraron de D1 local. Desplegado en producción (Worker nuevo y assets con `FORMS_CARD_PROFILE`).
 
@@ -25,6 +27,7 @@ Portal Avera/GCF: SPA Angular 18 + un Cloudflare Worker con D1/R2. Cubre leads, 
 
 | Tarea | Commit(es) | Archivos clave |
 | --- | --- | --- |
+| Plans & Pricing reconstruida con el schedule v1.0: pestañas de vías de servicio, paquetes de acreditación y comparativa, manteniendo el diseño de la página (texto fijo en inglés, sin claves i18n) | `a79f565` | `pages/pricing/pricing.component.{ts,html,css}` |
 | Edición de organización: selector de país compartido (`app-country-select`), tarjeta "Profile assessment" en Forms (lead `source='profile'` vinculado por `organization_id`, acrónimo o nombre) con enlace que abre su lead, botón "Download signed PDF" solo tras un análisis de riesgo IA, y columna Status antes de Comments en las dos tablas de Leads | `5101e9f` | `pages/admin/organizations/admin-organization-edit.*`, `models/organization.model.ts`, `worker/index.ts` (`organizationForms`), `pages/dashboard/leads-import/leads-import.component.*`, `src/assets/i18n/*.json` |
 | Reconstrucción del cuestionario Stage 1 según el PDF de referencia (5 pasos, secciones 1.1–3.5) | `f48cab0` | `pages/stage1/*`, `shared/components/stage1-steps/*`, `shared/data/form-steps.config.ts` |
 | Logout → `/home` | `69b0cc8` | `services/auth.service.ts` |
