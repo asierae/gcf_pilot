@@ -5604,6 +5604,10 @@ async function updateLead(
   // Qualifying a lead opens a portal account for the organization.
   let linkedId = saved.organization_id ?? null;
   if (saved.status === 'Qualified') {
+    // Auto-archive qualified leads so they don't clutter the main leads table
+    const archiveResult = await env.DB.prepare(
+      'UPDATE leads SET archived = 1 WHERE id = ?'
+    ).bind(saved.id).run();
     linkedId = await ensureOrganizationForLead(
       env,
       request,
