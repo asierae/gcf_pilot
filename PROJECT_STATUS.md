@@ -27,7 +27,7 @@ Portal Avera/GCF: SPA Angular 18 + un Cloudflare Worker con D1/R2. Cubre leads, 
 
 | Tarea | Commit(es) | Archivos clave |
 | --- | --- | --- |
-| Pricing page actualizada con el contenido completo del schedule v1.0 (6 vías, 4 paquetes detallados con entregables, comparativa de 14 filas, proceso y FAQs de acreditación) manteniendo estrictamente el diseño y estilo del portal Avera (hero, tarjetas con acentos dorados, pestañas segmentadas con iconos, alineación limpia y botones dentro de límites) | `c27e93f` | `pages/pricing/pricing.component.{ts,html,css}` |
+| Pricing page actualizada con el contenido completo del schedule v1.0 (6 vías, 4 paquetes detallados con entregables, comparativa de 14 filas usando `-` para ítems no incluidos, proceso y FAQs de acreditación) manteniendo estrictamente el diseño y estilo del portal Avera | `c27e93f`, `57d35a6` | `pages/pricing/pricing.component.{ts,html,css}` |
 | Edición de organización: selector de país compartido (`app-country-select`), tarjeta "Profile assessment" en Forms (lead `source='profile'` vinculado por `organization_id`, acrónimo o nombre) con enlace que abre su lead, botón "Download signed PDF" solo tras un análisis de riesgo IA, y columna Status antes de Comments en las dos tablas de Leads | `5101e9f` | `pages/admin/organizations/admin-organization-edit.*`, `models/organization.model.ts`, `worker/index.ts` (`organizationForms`), `pages/dashboard/leads-import/leads-import.component.*`, `src/assets/i18n/*.json` |
 | Reconstrucción del cuestionario Stage 1 según el PDF de referencia (5 pasos, secciones 1.1–3.5) | `f48cab0` | `pages/stage1/*`, `shared/components/stage1-steps/*`, `shared/data/form-steps.config.ts` |
 | Logout → `/home` | `69b0cc8` | `services/auth.service.ts` |
