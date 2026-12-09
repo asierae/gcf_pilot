@@ -192,49 +192,6 @@
   text-overflow: ellipsis;
 }
 
-.user-badge {
-  font-size: 0.85rem;
-  color: #94a3b8;
-  padding: 0.35rem 0.75rem;
-  background: rgba(255, 255, 255, 0.05);
-  border-radius: 8px;
-}
-
-.btn-header {
-  padding: 0.5rem 1.25rem;
-  border-radius: 10px;
-  font-size: 0.875rem;
-  font-weight: 600;
-  text-decoration: none;
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  background: rgba(255, 255, 255, 0.05);
-  color: #e2e8f0;
-  cursor: pointer;
-  transition: all 0.2s;
-}
-
-.btn-header:hover,
-.btn-header.active {
-  background: rgba(212, 169, 78, 0.15);
-  border-color: rgba(212, 169, 78, 0.4);
-  color: #f5dfa8;
-}
-
-.btn-login {
-  background: linear-gradient(135deg, #e8c06a 0%, #c99b3c 100%);
-  border-color: transparent;
-  color: #0f172a;
-}
-
-.btn-login:hover {
-  background: linear-gradient(135deg, #f2d79a 0%, #e8c06a 100%);
-  color: #0f172a;
-}
-
-.btn-logout {
-  background: transparent;
-}
-
 .layout-body {
   display: flex;
   flex: 1;
@@ -303,6 +260,11 @@
   border-left-color: #d4a94e;
 }
 
+/* Collapsed sidebar: reduce padding so icons fit and are clickable */
+.sidebar-collapsed .nav-link {
+  padding: 0.8rem 0.5rem;
+}
+
 .nav-icon {
   display: inline-flex;
   align-items: center;
@@ -326,11 +288,11 @@
 .nav-label {
   opacity: 1;
   transition: opacity 0.15s ease;
+  flex-shrink: 0;
 }
 
 .sidebar-collapsed .nav-label {
   opacity: 0;
-  pointer-events: none;
 }
 
 /* Pre-screening decision, mirrored from the admin dashboard. */
