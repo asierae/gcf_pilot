@@ -145,14 +145,14 @@
               <button type="button" class="action-card" title="Download" aria-label="Download" (click)="download(item)">
                 <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 3.5v11m0 0 4-4m-4 4-4-4M4.5 16v3A1.5 1.5 0 0 0 6 20.5h12a1.5 1.5 0 0 0 1.5-1.5v-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
               </button>
-              <button type="button" class="action-card" [title]="item.isPublic ? 'Copy public link' : 'Copy admin link'" [attr.aria-label]="item.isPublic ? 'Copy public link' : 'Copy admin link'" (click)="copyLink(item)">
+              <button type="button" class="action-card" [title]="item.isPublic ? 'Copy shareable link' : 'Copy admin link'" [attr.aria-label]="item.isPublic ? 'Copy shareable link' : 'Copy admin link'" (click)="copyLink(item)">
                   <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M9.8 14.2a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1.7 1.7M14.2 9.8a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1.7-1.7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
                 </button>
                 <button
                   type="button"
                   class="action-card"
                   [class.is-public]="item.isPublic"
-                  [title]="item.isPublic ? 'Make private (admin-only)' : 'Make public (shareable link)'"
+                  [title]="item.isPublic ? 'Make private (admin-only access)' : 'Make public (shareable link)'"
                   [attr.aria-label]="item.isPublic ? 'Make private' : 'Make public'"
                   [attr.aria-pressed]="item.isPublic"
                   (click)="togglePublic(item)"
@@ -176,7 +176,7 @@
     </div>
   }
 
-  <p class="drive-footnote">Files and folders are visible to admins only. Files marked as public can be opened by anyone with their direct link, without signing in. Deleting a folder also deletes its contents.</p>
+  <p class="drive-footnote">Files and folders are public by default and accessible via shareable links. Use the toggle button to make files private (admin-only access). Deleting a folder also deletes its contents.</p>
 
   @if (dialog) {
     <div class="drive-dialog-backdrop" (click)="closeDialog()">
