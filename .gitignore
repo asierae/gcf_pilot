@@ -51,3 +51,7 @@ Thumbs.db
 # Legacy data migration output (contains applicant PII)
 /firestore-export.json
 /worker/import.sql
+
+# PDF extraction scripts and output
+extract_pdf.js
+extracted_pdf.txt
