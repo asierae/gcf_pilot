@@ -23,9 +23,9 @@ export class PricingComponent implements OnInit, OnDestroy {
   }
 
   readonly tabs: { id: PricingTab; label: string }[] = [
-    { id: 'pathways', label: 'Service pathways' },
-    { id: 'accreditation', label: 'Accreditation packages' },
-    { id: 'compare', label: 'Compare services' },
+    { id: 'pathways', label: 'Start here' },
+    { id: 'accreditation', label: 'Accreditation support' },
+    { id: 'compare', label: 'Compare packages' },
   ];
 
   activeTab: PricingTab = 'pathways';
