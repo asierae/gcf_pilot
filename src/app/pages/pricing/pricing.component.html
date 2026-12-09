@@ -2,10 +2,10 @@
 
   <!-- Hero -->
   <div class="pricing-hero">
-    <span class="pricing-eyebrow">Consulting Engagements</span>
-    <h1 class="pricing-title">Secure the Funding You Deserve</h1>
+    <span class="pricing-eyebrow">AVERA pricing schedule v1.0 · USD</span>
+    <h1 class="pricing-title">Pricing &amp; Packages</h1>
     <p class="pricing-subtitle">
-      Navigating the GCF accreditation and securing millions in funding requires precision, rigorous planning, and expert guidance. Choose the engagement model that ensures your success.
+      Explore complimentary screening tools and specialist advisory packages tailored to your institution’s climate finance and GCF accreditation needs.
     </p>
     <div class="pricing-guarantee">
       <span class="guarantee-icon" aria-hidden="true">
@@ -14,173 +14,438 @@
           <path d="m9 12 2 2 4-4" />
         </svg>
       </span>
-      <span>Transparent scoping · Expert-led advisory · Proven accreditation frameworks</span>
+      <span>Complimentary screening · Four accreditation packages · Transparent USD fees</span>
     </div>
   </div>
 
-  <!-- Plans grid -->
-  <div class="plans-grid">
-    @for (plan of plans; track plan.id) {
-      <div class="plan-card" [class]="plan.accentClass" [class.plan-featured]="plan.featured">
-
-        @if (plan.badge) {
-          <div class="plan-badge">
-            <span class="badge-star">✦</span> {{ plan.badge }}
-          </div>
-        }
-
-        <!-- Plan header -->
-        <div class="plan-header">
-          <span class="plan-icon" aria-hidden="true">
-            @switch (plan.id) {
-              @case ("free") {
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 21v-7" />
-                  <path d="M12 14c0-4 3-7 8-7 0 5-3 8-8 8Z" />
-                  <path d="M12 14c0-3.5-2.5-6-7-6 0 4 2.5 7 7 7Z" />
-                </svg>
-              }
-              @case ("essentials") {
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="10.5" cy="10.5" r="6.5" />
-                  <path d="m15.5 15.5 4.5 4.5" />
-                  <path d="M8 10.5h5M10.5 8v5" />
-                </svg>
-              }
-              @case ("professional") {
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M14 6c3-3 6-3 6-3s0 3-3 6l-3.5 3.5-3-3L14 6Z" />
-                  <path d="M10.5 9.5 7 11l-3 1 5 5 1-3 1.5-3.5" />
-                  <path d="M6 18c-1 1-2 3-2 3s2-1 3-2" />
-                  <circle cx="15.5" cy="8.5" r="1.2" />
-                </svg>
-              }
-              @default {
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M3 21h18" />
-                  <path d="M5 21V9l7-5 7 5v12" />
-                  <path d="M9.5 21v-5h5v5" />
-                  <path d="M9.5 11.5h5" />
-                </svg>
-              }
-            }
-          </span>
-          <h2 class="plan-name">{{ plan.name }}</h2>
-          <p class="plan-tagline">{{ plan.tagline }}</p>
-        </div>
-
-        <!-- Price -->
-        <div class="plan-price-wrap">
-          @if (plan.price) {
-            <div class="plan-price">
-              <span class="price-currency">{{ plan.currency }}</span>
-              <span class="price-amount">{{ plan.price }}</span>
-            </div>
-            <span class="price-period">{{ plan.period }}</span>
-          } @else if (!plan.ctaExternal) {
-            <div class="plan-price">
-              <span class="price-amount price-free">Complimentary</span>
-            </div>
-            <span class="price-period">initial evaluation</span>
-          } @else {
-            <div class="plan-price">
-              <span class="price-amount price-custom">Custom</span>
-            </div>
-            <span class="price-period">tailored to your needs</span>
-          }
-        </div>
-
-        <!-- CTA -->
-        @if (plan.ctaExternal) {
-          <a [href]="plan.ctaLink" class="plan-cta" [class]="'cta-' + plan.id">
-            {{ plan.ctaLabel }}
-            <span class="cta-arrow">→</span>
-          </a>
-        } @else {
-          <a [routerLink]="plan.ctaLink" class="plan-cta" [class]="'cta-' + plan.id">
-            {{ plan.ctaLabel }}
-            <span class="cta-arrow">→</span>
-          </a>
-        }
-
-        <!-- Divider -->
-        <div class="plan-divider"></div>
-
-        <!-- Features -->
-        <ul class="plan-features">
-          @for (feature of plan.features; track feature.text) {
-            <li class="feature-item" [class.feature-excluded]="!feature.included">
-              <span class="feature-icon">
-                @if (feature.included) { ✓ } @else { – }
-              </span>
-              <span class="feature-text">{{ feature.text }}</span>
-            </li>
-          }
-        </ul>
-
-      </div>
+  <!-- Category tabs -->
+  <div class="pricing-tabs" role="tablist" aria-label="Pricing categories">
+    @for (tab of tabs; track tab.id; let i = $index) {
+      <button
+        type="button"
+        class="pricing-tab"
+        role="tab"
+        [id]="'pricing-tab-' + tab.id"
+        [attr.aria-controls]="'pricing-panel-' + tab.id"
+        [attr.aria-selected]="activeTab === tab.id"
+        [tabIndex]="activeTab === tab.id ? 0 : -1"
+        [class.is-active]="activeTab === tab.id"
+        (click)="selectTab(tab.id)"
+        (keydown)="onTabKeydown($event, i)"
+      >
+        {{ tab.label }}
+      </button>
     }
   </div>
 
-  <!-- Fund-size commission -->
-  <section class="fund-commission" aria-labelledby="fund-commission-title">
-    <div class="fund-head">
-      <span class="fund-eyebrow">Project Pricing</span>
-      <h2 id="fund-commission-title" class="fund-title">Commission by Fund Size</h2>
-      <p class="fund-subtitle">
-        Our commission is fixed per fund and steps down as the fund grows — so larger programmes retain a greater share of every dollar raised.
-      </p>
+  <!-- ── Service pathways ── -->
+  <div
+    id="pricing-panel-pathways"
+    class="pricing-panel"
+    role="tabpanel"
+    aria-labelledby="pricing-tab-pathways"
+    [hidden]="activeTab !== 'pathways'"
+  >
+    <div class="plans-grid">
+
+      <article class="plan-card plan-free">
+        <span class="plan-kicker">Pathway 01</span>
+        <div class="plan-header">
+          <span class="plan-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 21v-7" />
+              <path d="M12 14c0-4 3-7 8-7 0 5-3 8-8 8Z" />
+              <path d="M12 14c0-3.5-2.5-6-7-6 0 4 2.5 7 7 7Z" />
+            </svg>
+          </span>
+          <h2 class="plan-name">Profile Assessment</h2>
+          <p class="plan-tagline">
+            A brief self-assessment of your institutional profile, strategic objectives and potential climate finance pathways.
+          </p>
+        </div>
+
+        <div class="plan-price-wrap">
+          <div class="plan-price">
+            <span class="price-tag price-free">Free</span>
+          </div>
+          <span class="price-period">Approx. 5 minutes · Automated</span>
+        </div>
+
+        <div class="plan-divider"></div>
+
+        <ul class="plan-features">
+          <li class="feature-item">
+            <span class="feature-icon">✓</span>
+            <span class="feature-text"><strong>Output:</strong> Institutional Profile Summary</span>
+          </li>
+        </ul>
+
+        <a routerLink="/profile-assessment" class="plan-cta cta-free">
+          Start profile assessment
+          <span class="cta-arrow">→</span>
+        </a>
+      </article>
+
+      <article class="plan-card plan-essentials">
+        <span class="plan-kicker">Pathway 02</span>
+        <div class="plan-header">
+          <span class="plan-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="10.5" cy="10.5" r="6.5" />
+              <path d="m15.5 15.5 4.5 4.5" />
+              <path d="M8 10.5h5M10.5 8v5" />
+            </svg>
+          </span>
+          <h2 class="plan-name">Readiness Check</h2>
+          <p class="plan-tagline">
+            A preliminary self-assessment against selected institutional readiness criteria, including governance, fiduciary and safeguards considerations.
+          </p>
+        </div>
+
+        <div class="plan-price-wrap">
+          <div class="plan-price">
+            <span class="price-tag price-free">Free</span>
+          </div>
+          <span class="price-period">Approx. 8 minutes · Automated</span>
+        </div>
+
+        <div class="plan-divider"></div>
+
+        <ul class="plan-features">
+          <li class="feature-item">
+            <span class="feature-icon">✓</span>
+            <span class="feature-text"><strong>Output:</strong> Preliminary Readiness Profile</span>
+          </li>
+          <li class="feature-item">
+            <span class="feature-icon">✓</span>
+            <span class="feature-text"><strong>Optional expert-validated report:</strong> $950</span>
+          </li>
+        </ul>
+
+        <a routerLink="/readiness" class="plan-cta cta-essentials">
+          Start readiness check
+          <span class="cta-arrow">→</span>
+        </a>
+      </article>
+
+      <article class="plan-card plan-professional plan-featured">
+        <div class="plan-badge">
+          <span class="badge-star">✦</span> Core accreditation service
+        </div>
+        <span class="plan-kicker">Pathway 03</span>
+        <div class="plan-header">
+          <span class="plan-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 6c3-3 6-3 6-3s0 3-3 6l-3.5 3.5-3-3L14 6Z" />
+              <path d="M10.5 9.5 7 11l-3 1 5 5 1-3 1.5-3.5" />
+              <path d="M6 18c-1 1-2 3-2 3s2-1 3-2" />
+              <circle cx="15.5" cy="8.5" r="1.2" />
+            </svg>
+          </span>
+          <h2 class="plan-name">GCF Accreditation</h2>
+          <p class="plan-tagline">
+            Targeted advisory support for pre-screening, institutional gap assessment, application preparation and GCF review responses.
+          </p>
+        </div>
+
+        <div class="plan-price-wrap">
+          <div class="plan-price">
+            <span class="price-from">From</span>
+            <span class="price-tag">$1,500</span>
+          </div>
+          <span class="price-period">Four packages · Essential to Full Partnership</span>
+        </div>
+
+        <div class="plan-divider"></div>
+
+        <ul class="plan-features">
+          <li class="feature-item">
+            <span class="feature-icon">✓</span>
+            <span class="feature-text"><strong>Packages:</strong> Essential, Professional, Comprehensive and Full Partnership.</span>
+          </li>
+        </ul>
+
+        <button type="button" class="plan-cta cta-professional" (click)="selectTab('accreditation')">
+          View accreditation packages
+          <span class="cta-arrow">→</span>
+        </button>
+      </article>
+
+      <article class="plan-card plan-enterprise">
+        <span class="plan-kicker">Pathway 04</span>
+        <div class="plan-header">
+          <span class="plan-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a8 8 0 0 1-8 8H7l-4 3V12a9 9 0 0 1 18 0Z" />
+              <path d="M8.5 11h7M8.5 14h4.5" />
+            </svg>
+          </span>
+          <h2 class="plan-name">Talk to an Adviser</h2>
+          <p class="plan-tagline">
+            Discuss your institution’s priorities and determine whether a specialist advisory engagement is appropriate.
+          </p>
+        </div>
+
+        <div class="plan-price-wrap">
+          <div class="plan-price">
+            <span class="price-tag price-free price-tag--compact">Free enquiry</span>
+          </div>
+          <span class="price-period">Complimentary introductory consultation</span>
+        </div>
+
+        <div class="plan-divider"></div>
+
+        <ul class="plan-features">
+          <li class="feature-item">
+            <span class="feature-icon">✓</span>
+            <span class="feature-text"><strong>Introductory consultation:</strong> Complimentary, subject to availability</span>
+          </li>
+          <li class="feature-item">
+            <span class="feature-icon">✓</span>
+            <span class="feature-text"><strong>Specialist consultation (60 minutes):</strong> $250</span>
+          </li>
+          <li class="feature-item">
+            <span class="feature-icon">✓</span>
+            <span class="feature-text"><strong>Tailored assignments:</strong> Custom quotation</span>
+          </li>
+        </ul>
+
+        <a href="mailto:contact@averacapitalaccess.com" class="plan-cta cta-enterprise">
+          Talk to an adviser
+          <span class="cta-arrow">→</span>
+        </a>
+      </article>
+
+    </div>
+  </div>
+
+  <!-- ── Accreditation packages ── -->
+  <div
+    id="pricing-panel-accreditation"
+    class="pricing-panel"
+    role="tabpanel"
+    aria-labelledby="pricing-tab-accreditation"
+    [hidden]="activeTab !== 'accreditation'"
+  >
+    <div class="plans-grid">
+
+      <article class="plan-card plan-free">
+        <span class="plan-kicker">Essential</span>
+        <div class="plan-header">
+          <span class="plan-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="10.5" cy="10.5" r="6.5" />
+              <path d="m15.5 15.5 4.5 4.5" />
+              <path d="M8 10.5h5M10.5 8v5" />
+            </svg>
+          </span>
+          <h2 class="plan-name">Pre-screening Support</h2>
+          <p class="plan-tagline">
+            Eligibility verification, nomination considerations, questionnaire preparation and supporting evidence checklist.
+          </p>
+        </div>
+
+        <div class="plan-price-wrap">
+          <div class="plan-price">
+            <span class="price-tag">$1,500</span>
+          </div>
+          <span class="price-period">Indicative delivery: 3–5 working days</span>
+        </div>
+      </article>
+
+      <article class="plan-card plan-essentials">
+        <span class="plan-kicker">Professional</span>
+        <div class="plan-header">
+          <span class="plan-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" />
+              <path d="M14 3v5h5" />
+              <path d="M9 13h6M9 17h4" />
+            </svg>
+          </span>
+          <h2 class="plan-name">Institutional Gap Assessment</h2>
+          <p class="plan-tagline">
+            Detailed review of applicable requirements, documentation and institutional systems, with a prioritised corrective action plan.
+          </p>
+        </div>
+
+        <div class="plan-price-wrap">
+          <div class="plan-price">
+            <span class="price-tag">$5,500</span>
+          </div>
+          <span class="price-period">Indicative delivery: 2–3 weeks</span>
+        </div>
+      </article>
+
+      <article class="plan-card plan-professional plan-featured">
+        <div class="plan-badge">
+          <span class="badge-star">✦</span> Most comprehensive
+        </div>
+        <span class="plan-kicker">Comprehensive</span>
+        <div class="plan-header">
+          <span class="plan-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M14 6c3-3 6-3 6-3s0 3-3 6l-3.5 3.5-3-3L14 6Z" />
+              <path d="M10.5 9.5 7 11l-3 1 5 5 1-3 1.5-3.5" />
+              <path d="M6 18c-1 1-2 3-2 3s2-1 3-2" />
+              <circle cx="15.5" cy="8.5" r="1.2" />
+            </svg>
+          </span>
+          <h2 class="plan-name">Application Preparation</h2>
+          <p class="plan-tagline">
+            Gap assessment, application development, evidence review, technical mock review and submission-readiness support.
+          </p>
+        </div>
+
+        <div class="plan-price-wrap">
+          <div class="plan-price">
+            <span class="price-tag">$15,000</span>
+          </div>
+          <span class="price-period">Indicative delivery: 4–8 weeks for prepared applicants</span>
+        </div>
+      </article>
+
+      <article class="plan-card plan-enterprise">
+        <span class="plan-kicker">Full Partnership</span>
+        <div class="plan-header">
+          <span class="plan-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 21h18" />
+              <path d="M5 21V9l7-5 7 5v12" />
+              <path d="M9.5 21v-5h5v5" />
+              <path d="M9.5 11.5h5" />
+            </svg>
+          </span>
+          <h2 class="plan-name">End-to-End Advisory</h2>
+          <p class="plan-tagline">
+            Application support, agreed policy and institutional improvements, capacity building and defined clarification-response assistance.
+          </p>
+        </div>
+
+        <div class="plan-price-wrap">
+          <div class="plan-price">
+            <span class="price-from">From</span>
+            <span class="price-tag">$25,000</span>
+          </div>
+          <span class="price-period">Delivery and scope: tailored proposal</span>
+        </div>
+      </article>
+
     </div>
 
-    <div class="fund-table-wrap">
-      <table class="fund-table">
-        <caption class="fund-caption">AVERA fixed commission for project funds from $1M to $100M</caption>
+    <p class="pricing-note">
+      Packages are independently scoped. Pre-screening preparation is an add-on to Professional, Comprehensive and Full Partnership unless expressly included in the proposal. GCF decisions, response periods and application windows are outside AVERA’s control.
+    </p>
+  </div>
+
+  <!-- ── Compare services ── -->
+  <div
+    id="pricing-panel-compare"
+    class="pricing-panel"
+    role="tabpanel"
+    aria-labelledby="pricing-tab-compare"
+    [hidden]="activeTab !== 'compare'"
+  >
+    <div class="compare-wrap">
+      <table class="compare-table">
+        <caption>GCF accreditation advisory — package comparison</caption>
         <thead>
           <tr>
-            <th scope="col">Fund size</th>
-            <th scope="col">AVERA commission</th>
-            <th scope="col">Fixed fee</th>
-            <th scope="col" class="col-scale">Rate scale</th>
+            <th scope="col">Service</th>
+            <th scope="col">Essential <span>$1,500</span></th>
+            <th scope="col">Professional <span>$5,500</span></th>
+            <th scope="col">Comprehensive <span>$15,000</span></th>
+            <th scope="col">Full Partnership <span>From $25,000</span></th>
           </tr>
         </thead>
         <tbody>
-          @for (tier of fundTiers; track tier.amountUSD) {
-            <tr [class.tier-best]="!!tier.note">
-              <td class="tier-amount" data-label="Fund size">
-                <span class="tier-amount-inner">
-                  <span class="tier-value">{{ tier.label }}</span>
-                  @if (tier.note) {
-                    <span class="tier-tag">{{ tier.note }}</span>
-                  }
-                </span>
-              </td>
-              <td class="tier-rate" data-label="Commission">{{ tier.rate }}%</td>
-              <td class="tier-fee" data-label="Fixed fee">${{ tier.feeUSD | number }}</td>
-              <td class="tier-scale" data-label="Rate scale">
-                <span class="scale-track" aria-hidden="true">
-                  <span class="scale-fill" [style.width.%]="(tier.rate / maxTierRate) * 100"></span>
-                </span>
-              </td>
-            </tr>
-          }
+          <tr>
+            <th scope="row">Eligibility review</th>
+            <td>Included</td>
+            <td>Included</td>
+            <td>Included</td>
+            <td>Included</td>
+          </tr>
+          <tr>
+            <th scope="row">Pre-screening preparation</th>
+            <td>Included</td>
+            <td>Add-on</td>
+            <td>Add-on</td>
+            <td>Add-on</td>
+          </tr>
+          <tr>
+            <th scope="row">Institutional gap assessment</th>
+            <td>—</td>
+            <td>Detailed</td>
+            <td>Detailed</td>
+            <td>Detailed</td>
+          </tr>
+          <tr>
+            <th scope="row">Corrective action plan</th>
+            <td>—</td>
+            <td>Included</td>
+            <td>Included</td>
+            <td>Included</td>
+          </tr>
+          <tr>
+            <th scope="row">Supporting evidence review</th>
+            <td>Basic</td>
+            <td>Detailed</td>
+            <td>Comprehensive</td>
+            <td>Comprehensive</td>
+          </tr>
+          <tr>
+            <th scope="row">Application development</th>
+            <td>—</td>
+            <td>—</td>
+            <td>Included</td>
+            <td>Included</td>
+          </tr>
+          <tr>
+            <th scope="row">Technical mock review</th>
+            <td>—</td>
+            <td>—</td>
+            <td>Included</td>
+            <td>Included</td>
+          </tr>
+          <tr>
+            <th scope="row">Institutional policy enhancement</th>
+            <td>—</td>
+            <td>—</td>
+            <td>—</td>
+            <td>Agreed scope</td>
+          </tr>
+          <tr>
+            <th scope="row">GCF clarification support</th>
+            <td>—</td>
+            <td>—</td>
+            <td>Add-on</td>
+            <td>Agreed limit</td>
+          </tr>
+          <tr>
+            <th scope="row">Capacity building</th>
+            <td>—</td>
+            <td>—</td>
+            <td>—</td>
+            <td>Agreed scope</td>
+          </tr>
+          <tr>
+            <th scope="row">Indicative delivery</th>
+            <td>3–5 working days</td>
+            <td>2–3 weeks</td>
+            <td>4–8 weeks</td>
+            <td>Tailored</td>
+          </tr>
         </tbody>
       </table>
     </div>
-
-    <div class="fund-foot">
-      <ul class="fund-notes">
-        <li>Fees are fixed per fund and quoted in US dollars.</li>
-        <li>The percentage steps down slightly as the fund grows.</li>
-        <li>Funds below $1M or above $100M are quoted individually.</li>
-      </ul>
-      <a class="fund-cta" [href]="quoteMailto">
-        Request a tailored quote
-        <span class="fund-cta-arrow" aria-hidden="true">→</span>
-      </a>
-    </div>
-  </section>
+  </div>
 
   <!-- Bottom note -->
+  <p class="pricing-note pricing-note--page">
+    All fees are quoted in USD. They exclude applicable taxes, GCF fees and separately agreed third-party expenses. Pricing and delivery depend on an agreed scope and the institution’s readiness. AVERA provides independent advisory services; no accreditation outcome or approval timeline is guaranteed.
+  </p>
+
   <div class="pricing-footer-note">
     <div class="note-grid">
       <div class="note-item">
