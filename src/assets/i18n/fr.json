@@ -1498,5 +1498,8 @@
     "RENAME": "Renommer",
     "RENAMING": "Renommage en cours…",
     "ITEM_RENAMED": "Élément renommé."
+  },
+  "MY_FORMS": {
+    "NO_ORG_HINT": "Contactez l'équipe Avera pour lier votre organisation et débloquer le tableau de bord."
   }
 }

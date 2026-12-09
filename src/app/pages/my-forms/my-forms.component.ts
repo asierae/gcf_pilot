@@ -8,7 +8,7 @@ import { OrganizationForms } from "../../models/organization.model";
 import { BreadcrumbService } from "../../services/breadcrumb.service";
 
 interface FormCard {
-  key: "stage1" | "readiness";
+  key: "profile" | "stage1" | "readiness";
   title: string;
   description: string;
   route: string;
@@ -80,32 +80,60 @@ export class MyFormsComponent implements OnInit {
   }
 
   private buildCards(forms: OrganizationForms): FormCard[] {
-    return [
-      this.card(
-        "stage1",
-        "Pre-screening",
-        "Stage 1 general information, legal status and fast-track eligibility.",
-        "/stage1",
-        forms.stage1?.submittedAt ?? null,
-        forms.drafts.stage1,
-        forms.stage1?.data ?? null,
-        ["applicantName", "applicantAcronym", "headquartersCountry", "typeOfEntity"],
-      ),
-      this.card(
-        "readiness",
-        "Readiness application",
-        "GCF Readiness 2024–2027 proposal, budget, FMCA and supporting documents.",
-        "/readiness",
-        forms.readiness?.submittedAt ?? null,
-        forms.drafts.readiness,
-        forms.readiness?.data ?? null,
-        ["metadata.proposalTitle", "metadata.country", "metadata.requestedAmountUSD"],
-      ),
-    ];
+    const cards: FormCard[] = [];
+
+    // Profile assessment card
+    if (forms.profile) {
+      cards.push(
+        this.card(
+          "profile",
+          "Profile assessment",
+          "Initial organization profile and readiness score.",
+          "/profile-assessment",
+          forms.profile.submittedAt,
+          null,
+          forms.profile.data,
+          ["organization", "acronym", "country"],
+        ),
+      );
+    }
+
+    // Pre-screening card
+    if (forms.stage1) {
+      cards.push(
+        this.card(
+          "stage1",
+          "Pre-screening",
+          "Stage 1 general information, legal status and fast-track eligibility.",
+          "/stage1",
+          forms.stage1.submittedAt,
+          forms.drafts.stage1,
+          forms.stage1.data,
+          ["applicantName", "applicantAcronym", "headquartersCountry", "typeOfEntity"],
+        ),
+      );
+    }
+
+    // Readiness card
+    if (forms.readiness) {
+      cards.push(
+        this.card(
+          "readiness",
+          "Readiness application",
+          "GCF Readiness 2024–2027 proposal, budget, FMCA and supporting documents.",
+          "/readiness",
+          forms.readiness.submittedAt,
+          null,
+          forms.readiness.data,
+          ["metadata.proposalTitle", "metadata.country", "metadata.requestedAmountUSD"],
+        ),
+      );
+    }
+    return cards;
   }
 
   private card(
-    key: "stage1" | "readiness",
+    key: "profile" | "stage1" | "readiness",
     title: string,
     description: string,
     route: string,
@@ -136,6 +164,9 @@ export class MyFormsComponent implements OnInit {
 
   private labelFor(path: string): string {
     const labels: Record<string, string> = {
+      organization: "Organization",
+      acronym: "Acronym",
+      country: "Country",
       applicantName: "Organization",
       applicantAcronym: "Acronym",
       headquartersCountry: "Country",

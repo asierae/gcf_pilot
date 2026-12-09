@@ -106,6 +106,19 @@ const SEED_USERS: AppUser[] = [
     linkedSubmissionIds: ['sub-2024-005'],
     createdAt: '2024-05-02T12:00:00.000Z',
   },
+  {
+    id: 'usr-nuriyevjelil51',
+    username: 'nuriyevjelil51',
+    password: '',
+    email: 'nuriyevjelil51@gmail.com',
+    role: 'applicant',
+    status: 'active',
+    organizationName: 'nuriyevjelil51',
+    organizationId: 'org-nuriyevjelil51',
+    organizationAcronym: 'nuriyevjelil51',
+    linkedSubmissionIds: ['profile-001'],
+    createdAt: '2026-12-09T20:40:00.000Z',
+  },
 ];
 
 @Injectable({ providedIn: 'root' })

@@ -5719,11 +5719,13 @@ interface PortalAccountInput {
   organizationName: string;
   organizationAcronym?: string;
   organizationId?: string | null;
+  status?: 'active' | 'pending';
 }
 
 /**
  * Ensure an email has a portal account. Unknown emails get an inactive
  * (pending, passwordless) applicant account for the admin to approve manually.
+ * Profile assessment users receive an active status immediately.
  * Existing accounts are never modified — the email is only used to detect them.
  */
 async function ensurePortalUser(
@@ -5759,17 +5761,19 @@ async function ensurePortalUser(
   }
 
   const now = new Date().toISOString();
+  const userStatus = input.status ?? 'pending';
   await env.DB.prepare(
     `INSERT INTO users (
        id, username, email, password_hash, role, status,
        organization_id, organization_name, organization_acronym,
        created_at, updated_at
-     ) VALUES (?, ?, ?, NULL, 'applicant', 'pending', ?, ?, ?, ?, ?)`,
+     ) VALUES (?, ?, ?, NULL, 'applicant', ?, ?, ?, ?, ?, ?)`,
   )
     .bind(
       `usr-${crypto.randomUUID()}`,
       username,
       email,
+      userStatus,
       organizationId,
       input.organizationName,
       input.organizationAcronym?.trim() || null,
@@ -5784,12 +5788,14 @@ async function ensurePortalUser(
 /** Profile enquiries resolve the organization by acronym. */
 async function ensureProfileUser(
   env: Env,
-  lead: LeadRecord,
+  lead: LeadRecord & { organizationId?: string | null },
 ): Promise<{ username: string; created: boolean }> {
   return ensurePortalUser(env, {
     email: lead.contactEmail,
     organizationName: lead.organization,
     organizationAcronym: lead.acronym,
+    organizationId: lead.organizationId ?? null,
+    status: 'active',
   });
 }
 
@@ -6196,6 +6202,9 @@ async function createProfileAssessment(
     updatedAt: now,
   };
 
+  // Generate an organization id for this profile assessment
+  const orgId = generateId();
+
   await env.DB.prepare(
     `INSERT INTO leads
        (id, region, country, organization, acronym, entity_type, website,
@@ -6203,7 +6212,7 @@ async function createProfileAssessment(
         contact_name, contact_role, objective, financing, timeline,
         operating_history, available_documents, project_stage, project_country,
         project_sector, access_type, compliance_issues, challenge, engagement,
-        consent, readiness_score, suggested_route, source, priority, created_at, updated_at)
+        consent, readiness_score, suggested_route, source, priority, created_at, updated_at, organization_id)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
   )
     .bind(
@@ -6239,8 +6248,58 @@ async function createProfileAssessment(
       created.priority,
       created.createdAt,
       created.updatedAt,
+      orgId,
     )
     .run();
+
+  // Create the organization linked to this profile assessment
+  const orgRecord = await saveOrganization(env, orgId, {
+    id: orgId,
+    name: created.organization,
+    acronym: created.acronym,
+    legalAddress: '',
+    operationalAddress: '',
+    website: created.website,
+    country: created.country,
+    entityType: created.entityType,
+    contactName: created.contactName,
+    contactEmail: created.contactEmail,
+    contactPhone: '',
+    riskScore: null,
+    riskNotes: '',
+    adminNotes: '',
+    aiRiskSummary: null,
+    aiRiskAnalyzedAt: null,
+    accreditationStatus: 'not_started',
+    priorityLevel: 'normal',
+    auditEnabled: false,
+    auditGovernance: null,
+    auditFinancial: null,
+    auditDelivery: null,
+    auditClimate: null,
+    auditTransparency: null,
+    auditBenchmark: null,
+    auditConfidence: null,
+    auditRiskBand: null,
+    auditFirm: '',
+    auditDate: null,
+    auditReportUrl: '',
+    auditNotes: '',
+    auditUpdatedAt: null,
+    createdAt: now,
+    updatedAt: now,
+  }, await activityContext(env, request));
+
+  // Ensure user account is linked to this organization
+  let account: { username: string; created: boolean } = { username: '', created: false };
+  try {
+    account = await ensureProfileUser(env, {
+      ...created,
+      organizationId: orgId,
+    });
+  } catch (error) {
+    console.error('Could not provision a portal account for the profile enquiry', error);
+  }
 
   await notifySubmission(env, {
     form: 'profile', organizationName: created.organization, contactName: created.contactName,
@@ -6248,19 +6307,10 @@ async function createProfileAssessment(
     details: [{ label: 'Country', value: created.country }, { label: 'Submitted', value: now }],
   });
 
-  // An unknown contact becomes an inactive applicant account so an admin can
-  // review and send an invitation manually. Never fail the saved lead if the
-  // account cannot be provisioned (e.g. users table not applied yet).
-  let account: { username: string; created: boolean } = { username: '', created: false };
-  try {
-    account = await ensureProfileUser(env, created);
-  } catch (error) {
-    console.error('Could not provision a portal account for the profile enquiry', error);
-  }
-
   return json(
     {
-      lead: created,
+      lead: { ...created, organizationId: orgId },
+      organization: orgRecord,
       userCreated: account.created,
       username: account.username || undefined,
     },

@@ -138,6 +138,7 @@ export interface UserTokenInfo {
 /** Result of a public profile enquiry: the lead plus account provisioning info. */
 export interface ProfileAssessmentResponse {
   lead: LeadRecord;
+  organization: OrganizationRecord | null;
   userCreated: boolean;
   username?: string;
 }

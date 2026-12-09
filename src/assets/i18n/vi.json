@@ -1498,5 +1498,8 @@
     "RENAME": "Đổi tên",
     "RENAMING": "Đang đổi tên…",
     "ITEM_RENAMED": "Đã đổi tên phần tử."
+  },
+  "MY_FORMS": {
+    "NO_ORG_HINT": "Liên hệ đội ngũ Avera để liên kết tổ chức và mở bảng điều khiển."
   }
 }

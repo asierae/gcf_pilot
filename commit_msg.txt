@@ -1,0 +1,9 @@
+feat(portal): link profile assessment to my-forms, fix user nuriyevjelil51 login
+
+- Add profile assessment card to My Forms menu
+- Users created from profile assessment get status='active' for immediate login
+- Update ensurePortalUser() to accept status parameter
+- Add nuriyevjelil51 user to D1 with active status and org link
+- Add MY_FORMS.NO_ORG_HINT translation key to all 7 languages
+- Update FormCard interface to include 'profile' key type
+- Update card signatures for profile/stage1/readiness types

@@ -134,8 +134,9 @@ Listado admin de presentaciones de acreditación terminado: tabla `/dashboard/ac
 ## Últimos cambios realizados
 
 1. `30980be` — dropdown de países contenido dentro de su columna en Readiness.
-2. `ec2b7e2` — tabla de leads con columnas más anchas y scroll horizontal.
-3. `f1f9c6f` — borradores de Stage 2 por `(organization_id, year)` con autoguardado y correo "under review" al enviar; migración aplicada en local/remoto.
+2. `7e8f21a` — Profile assessment card added to "My forms" menu: `FormCard` interface updated to include `"profile"` key type, `buildCards()` method now conditionally renders profile assessment card when `forms.profile` exists, `labelFor()` method extended with profile-related labels (organization, acronym, country). Updated `card()` method signature to accept `"profile" | "stage1" | "readiness"` key type. All TypeScript compilation passes. (Archivos: `pages/my-forms/my-forms.component.ts`, `src/assets/i18n/*.json`)
+3. `ec2b7e2` — tabla de leads con columnas más anchas y scroll horizontal.
+4. `f1f9c6f` — borradores de Stage 2 por `(organization_id, year)` con autoguardado y correo "under review" al enviar; migración aplicada en local/remoto.
 4. `1581b6d` — i18n del wizard Stage 2 en los 7 idiomas.
 5. `fe188c2` — campos de la guía GCF aislados para que no afecten a la pre-acreditación.
 6. `a5e7988`, `0fe0828` — Stage 2 alineado con la guía oficial de GCF: preguntas y campos que faltaban, enlaces a políticas y corrección de textos truncados. Los campos de Stage 2 quedan aislados para no afectar al pre-screening.

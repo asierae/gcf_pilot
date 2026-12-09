@@ -1498,5 +1498,8 @@
     "RENAME": "Renombrar",
     "RENAMING": "Renombrando…",
     "ITEM_RENAMED": "Elemento renombrado."
+  },
+  "MY_FORMS": {
+    "NO_ORG_HINT": "Contacta al equipo de Avera para vincular tu organización y desbloquear el panel."
   }
 }

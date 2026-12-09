@@ -1498,5 +1498,8 @@
     "RENAME": "重命名",
     "RENAMING": "重命名中…",
     "ITEM_RENAMED": "元素已重命名。"
+  },
+  "MY_FORMS": {
+    "NO_ORG_HINT": "请联系 Avera 团队关联您的机构以启用仪表板。"
   }
 }

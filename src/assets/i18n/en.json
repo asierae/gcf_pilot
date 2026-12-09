@@ -1499,5 +1499,8 @@
     "RENAME": "Rename",
     "RENAMING": "Renaming…",
     "ITEM_RENAMED": "Item renamed."
+  },
+  "MY_FORMS": {
+    "NO_ORG_HINT": "Contact the Avera team to link your organization and unlock the dashboard."
   }
 }
