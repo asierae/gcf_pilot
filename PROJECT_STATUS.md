@@ -184,13 +184,14 @@ Listado admin de presentaciones de acreditación terminado: tabla `/dashboard/ac
 - Tabla de leads: ancho mínimo de 1830 px (1730 px en la vista previa), con Organization a 260 px y Website a 200 px; Comments pasa al 20 % para compensar. El contenedor `.table-scroll` mantiene `overflow-x: auto` y scrollbar estilizado.
 - `app-country-select`: `box-sizing: border-box` en el componente y panel inline con `max-width: 100%` y sombra más corta; en Readiness el panel mide exactamente lo que la columna (330 px) y deja 15 px de separación con el input vecino, sin solaparlo.
 - Alineación con la guía GCF 2026-07: el wizard de Stage 2 incluye las 70 preguntas del formulario oficial (ítems 1.1–13.4). Los campos que la guía marca como "additional questions (not pre-populated)" solo se muestran en Stage 2 mediante el input `applicationMode` del componente compartido `stage1-steps`; el pre-screening (Stage 1) sigue con sus campos originales. Cada sección muestra enlaces a los documentos oficiales (políticas, decisiones del Board, ESMS handbook, areas of work). No se eliminó nada del formulario: los campos `s12_status`/`s13_status` y sus comentarios son seguimiento interno de Avera, no parte del formulario GCF.
+- Profile assessment card en "My Forms": `FormCard` interface actualizado para incluir tipo `"profile"`, `buildCards()` renderiza condicionalmente la tarjeta cuando `forms.profile` existe, `labelFor()` extendido con etiquetas de organización/acrónimo/país, y `card()` acepta `"profile" | "stage1" | "readiness"` como clave. El usuario `nuriyevjelil51@gmail.com` ya tenía `status='active'` en D1 remota y estaba enlazado a organización `org-nuriyevjelil51`.
+- Layout CSS: reducir padding en `.nav-link` cuando el sidebar está colapsado (0.8rem 1.5rem → 0.8rem 0.5rem) para que los iconos y áreas clicables quepan en el ancho de 3.75rem. Eliminado `pointer-events: none` de `.nav-label` para permitir manejo correcto de clics.
 
 ## Próximas tareas recomendadas
 
-1. Hacer push y confirmar que el repositorio remoto queda sincronizado.
-2. Mover la comprobación de email a un endpoint `/api/users/check-email` (o similar), reutilizando la restricción `users.email` única.
-3. Añadir tests de regresión para: prioridad de leads (cambio + persistencia + orden), override de auditoría en `risk.source`/scores y panel de notas del solicitante.
-4. Configurar `RESEND_API_KEY` en un entorno de prueba y revisar el correo de estado "Passed" (debe indicar que Stage 2 está accesible).
+1. Mover la comprobación de email a un endpoint `/api/users/check-email` (o similar), reutilizando la restricción `users.email` única.
+2. Añadir tests de regresión para: prioridad de leads (cambio + persistencia + orden), override de auditoría en `risk.source`/scores y panel de notas del solicitante.
+3. Configurar `RESEND_API_KEY` en un entorno de prueba y revisar el correo de estado "Passed" (debe indicar que Stage 2 está accesible).
 
 ## Archivos y módulos importantes por tarea
 
