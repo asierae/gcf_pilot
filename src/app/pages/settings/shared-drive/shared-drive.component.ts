@@ -40,6 +40,8 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
   movingOutIds = new Set<string>();
   /** IDs of newly added items (for entrance animation) */
   newItemIds = new Set<string>();
+  /** Pending move updates to apply after animation completes */
+  private pendingMoveUpdates = new Map<string, SharedDriveItem>();
 
   constructor(
     private readonly api: ApiService,
@@ -392,7 +394,12 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
         this.currentFolderId = deletedItem?.parentId ?? null;
       }
     } else if (animationName === "item-slide-out-right" && this.movingOutIds.has(itemId)) {
-      this.items = this.items.map((i) => (i.id === itemId ? { ...i, parentId: null } : i));
+      // Apply the pending move update (with correct parentId from server)
+      const pendingUpdate = this.pendingMoveUpdates.get(itemId);
+      if (pendingUpdate) {
+        this.items = this.items.map((i) => (i.id === itemId ? pendingUpdate : i));
+        this.pendingMoveUpdates.delete(itemId);
+      }
       this.movingOutIds.delete(itemId);
     } else if (animationName === "item-fade-in" && this.newItemIds.has(itemId)) {
       this.newItemIds.delete(itemId);
@@ -439,7 +446,8 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
           this.movingOutIds.add(moveId);
         }
         const updated = await this.api.moveSharedDriveItem(moveId, destinationId);
-        this.items = this.items.map((item) => (item.id === moveId ? updated : item));
+        // Store the updated item to apply after animation completes
+        this.pendingMoveUpdates.set(moveId, updated);
         this.notifications.success("Item moved.");
       } catch (error) {
         this.movingOutIds.delete(moveId);
@@ -469,7 +477,8 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
           this.movingOutIds.add(moveId);
         }
         const updated = await this.api.moveSharedDriveItem(moveId, folderId);
-        this.items = this.items.map((item) => (item.id === moveId ? updated : item));
+        // Store the updated item to apply after animation completes
+        this.pendingMoveUpdates.set(moveId, updated);
         this.notifications.success("Item moved.");
       } catch (error) {
         this.movingOutIds.delete(moveId);
