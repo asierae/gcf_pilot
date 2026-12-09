@@ -116,6 +116,7 @@ interface R2BucketLike {
     prefix?: string;
     cursor?: string;
     limit?: number;
+    include?: ('httpMetadata' | 'customMetadata')[];
   }): Promise<R2ObjectsLike>;
 }
 
@@ -6398,7 +6399,12 @@ async function sharedDriveItems(env: Env): Promise<R2ObjectLike[]> {
   const items: R2ObjectLike[] = [];
   let cursor: string | undefined;
   do {
-    const page = await env.DOCUMENTS.list({ prefix: SHARED_DRIVE_PREFIX, limit: 1000, cursor });
+    const page = await env.DOCUMENTS.list({
+      prefix: SHARED_DRIVE_PREFIX,
+      limit: 1000,
+      cursor,
+      include: ['customMetadata', 'httpMetadata'],
+    });
     items.push(...page.objects);
     cursor = page.truncated ? page.cursor : undefined;
   } while (cursor);
@@ -6459,10 +6465,11 @@ async function uploadSharedDriveFile(request: Request, env: Env): Promise<Respon
   const actor = actors.get(request);
   const id = crypto.randomUUID();
   const now = new Date().toISOString();
-  const name = sanitizeFileName(file.name).slice(0, 240) || 'document';
+  const name = file.name.replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 240) || 'document';
+  const safeName = sanitizeFileName(name).slice(0, 240) || 'document';
   const contentType = file.type || 'application/octet-stream';
   await env.DOCUMENTS.put(`${SHARED_DRIVE_PREFIX}${id}`, await file.arrayBuffer(), {
-    httpMetadata: { contentType, contentDisposition: `inline; filename="${name}"` },
+    httpMetadata: { contentType, contentDisposition: `inline; filename="${safeName}"` },
     customMetadata: { type: 'file', name, parentId: parent, author: actor?.username ?? 'Admin', uploadedAt: now, contentType },
   });
   return json({ id, name, type: 'file', parentId: parent || null, author: actor?.username ?? 'Admin', uploadedAt: now, size: file.size, contentType }, 201);

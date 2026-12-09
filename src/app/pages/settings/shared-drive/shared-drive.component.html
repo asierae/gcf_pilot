@@ -96,8 +96,12 @@
                   <path d="M8 21h48" stroke="white" stroke-opacity=".35" stroke-width="2"/>
                 </svg>
               } @else {
-                <span class="file-glyph">{{ icon(item) }}</span>
-                <span class="file-fold"></span>
+                <svg class="file-illustration" viewBox="0 0 96 112" fill="none" aria-hidden="true">
+                  <path d="M20 6h37l23 23v70a7 7 0 0 1-7 7H20a7 7 0 0 1-7-7V13a7 7 0 0 1 7-7Z" fill="currentColor" fill-opacity=".12" stroke="currentColor" stroke-width="2"/>
+                  <path d="M57 7v17a6 6 0 0 0 6 6h16" stroke="currentColor" stroke-width="2"/>
+                  <rect x="22" y="52" width="52" height="22" rx="6" fill="currentColor"/>
+                  <text x="48" y="67" text-anchor="middle" fill="#101827" font-size="12" font-weight="800" font-family="Arial,sans-serif">{{ icon(item) }}</text>
+                </svg>
               }
             </span>
             <span class="card-title">{{ item.name }}</span>
@@ -122,6 +126,65 @@
   }
 
   <p class="drive-footnote">Files and folders are visible to admins only. Links require an active admin session. Deleting a folder also deletes its contents.</p>
+
+  @if (dialog) {
+    <div class="drive-dialog-backdrop" (click)="closeDialog()">
+      <section
+        class="drive-dialog"
+        role="dialog"
+        aria-modal="true"
+        [attr.aria-labelledby]="'drive-dialog-title'"
+        (click)="$event.stopPropagation()"
+        (keydown.escape)="closeDialog()"
+      >
+        @if (dialog === 'create-folder') {
+          <div class="dialog-symbol folder-symbol" aria-hidden="true">
+            <svg viewBox="0 0 64 52" fill="none">
+              <path d="M5 11a5 5 0 0 1 5-5h16l6 7h22a5 5 0 0 1 5 5v25a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5V11Z" fill="currentColor" opacity=".24"/>
+              <path d="M5 21a5 5 0 0 1 5-5h44a5 5 0 0 1 5 5v22a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5V21Z" fill="currentColor" opacity=".82"/>
+            </svg>
+          </div>
+          <p class="dialog-eyebrow">Shared files</p>
+          <h2 id="drive-dialog-title">Create a folder</h2>
+          <p class="dialog-description">Add a clear name so your team can find and organise these documents.</p>
+          <label class="dialog-field">
+            <span>Folder name</span>
+            <input
+              type="text"
+              maxlength="120"
+              placeholder="e.g. Board documents"
+              [(ngModel)]="folderNameDraft"
+              (keydown.enter)="saveFolder()"
+            />
+          </label>
+          <footer class="dialog-actions">
+            <button type="button" class="dialog-button quiet" (click)="closeDialog()" [disabled]="busy">Cancel</button>
+            <button type="button" class="dialog-button primary" (click)="saveFolder()" [disabled]="busy || !folderNameDraft.trim()">
+              {{ busy ? 'Creating…' : 'Create folder' }}
+            </button>
+          </footer>
+        } @else if (dialogItem) {
+          <div class="dialog-symbol delete-symbol" aria-hidden="true">!</div>
+          <p class="dialog-eyebrow danger-eyebrow">Confirm deletion</p>
+          <h2 id="drive-dialog-title">Delete {{ dialogItem.type === 'folder' ? 'folder' : 'file' }}?</h2>
+          <p class="dialog-description">
+            <strong>{{ dialogItem.name }}</strong>
+            @if (dialogItem.type === 'folder') {
+              and all documents and folders inside it will be permanently deleted.
+            } @else {
+              will be permanently deleted from shared files.
+            }
+          </p>
+          <footer class="dialog-actions">
+            <button type="button" class="dialog-button quiet" (click)="closeDialog()" [disabled]="busy">Keep it</button>
+            <button type="button" class="dialog-button destructive" (click)="confirmDelete()" [disabled]="busy">
+              {{ busy ? 'Deleting…' : 'Delete permanently' }}
+            </button>
+          </footer>
+        }
+      </section>
+    </div>
+  }
 
   @if (preview) {
     <div class="preview-backdrop" (click)="closePreview()">

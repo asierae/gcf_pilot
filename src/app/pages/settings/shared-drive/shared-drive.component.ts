@@ -1,4 +1,5 @@
 import { CommonModule } from "@angular/common";
+import { FormsModule } from "@angular/forms";
 import { Component, OnDestroy, OnInit } from "@angular/core";
 import { ActivatedRoute, Router } from "@angular/router";
 import { DomSanitizer, SafeResourceUrl } from "@angular/platform-browser";
@@ -9,7 +10,7 @@ import { NotificationService } from "../../../services/notification.service";
 @Component({
   selector: "app-shared-drive",
   standalone: true,
-  imports: [CommonModule],
+  imports: [CommonModule, FormsModule],
   templateUrl: "./shared-drive.component.html",
   styleUrl: "./shared-drive.component.css",
 })
@@ -23,6 +24,9 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
   searchQuery = "";
   searchOpen = false;
   focusedItemId: string | null = null;
+  dialog: "create-folder" | "delete-item" | null = null;
+  folderNameDraft = "";
+  dialogItem: SharedDriveItem | null = null;
   preview: { item: SharedDriveItem; url: string } | null = null;
   private readonly objectUrls = new Set<string>();
 
@@ -119,13 +123,26 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
     return ["Shared files", ...names].join(" / ");
   }
 
-  async createFolder(): Promise<void> {
-    const name = window.prompt("New folder name");
-    if (!name?.trim()) return;
+  createFolder(): void {
+    this.folderNameDraft = "";
+    this.dialogItem = null;
+    this.dialog = "create-folder";
+  }
+
+  closeDialog(): void {
+    if (this.busy) return;
+    this.dialog = null;
+    this.dialogItem = null;
+  }
+
+  async saveFolder(): Promise<void> {
+    const name = this.folderNameDraft.trim();
+    if (!name) return;
     this.busy = true;
     try {
-      await this.api.createSharedDriveFolder(name.trim(), this.currentFolderId);
+      await this.api.createSharedDriveFolder(name, this.currentFolderId);
       await this.refresh();
+      this.dialog = null;
       this.notifications.success("Folder created.");
     } catch (error) {
       this.notifications.error(this.errorMessage(error));
@@ -173,17 +190,25 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
     this.draggingOverId = item.id;
   }
 
-  async deleteItem(item: SharedDriveItem): Promise<void> {
-    const message = item.type === "folder"
-      ? `Delete “${item.name}” and all files and folders inside it?`
-      : `Delete “${item.name}”?`;
-    if (!window.confirm(message)) return;
+  deleteItem(item: SharedDriveItem): void {
+    this.dialogItem = item;
+    this.dialog = "delete-item";
+  }
+
+  async confirmDelete(): Promise<void> {
+    const item = this.dialogItem;
+    if (!item) return;
+    this.busy = true;
     try {
       await this.api.deleteSharedDriveItem(item.id);
       await this.refresh();
+      this.dialog = null;
+      this.dialogItem = null;
       this.notifications.success("Item deleted.");
     } catch (error) {
       this.notifications.error(this.errorMessage(error));
+    } finally {
+      this.busy = false;
     }
   }
 
