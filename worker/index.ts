@@ -3263,7 +3263,7 @@ async function recordLogin(
   if (user.role === 'admin' || user.role === 'superadmin') {
     token = randomToken();
     statements.push(env.DB.prepare("DELETE FROM staff_sessions WHERE expires_at <= CURRENT_TIMESTAMP"),
-      env.DB.prepare("INSERT INTO staff_sessions VALUES (?, ?, ?, datetime('now','+12 hours'))")
+      env.DB.prepare("INSERT INTO staff_sessions VALUES (?, ?, ?, datetime('now','+7 days'))")
         .bind(await sessionDigest(token), user.id, legacy ? user.username : null));
   }
   await env.DB.batch(statements);

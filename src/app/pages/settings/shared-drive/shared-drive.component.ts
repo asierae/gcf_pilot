@@ -394,12 +394,9 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
         this.currentFolderId = deletedItem?.parentId ?? null;
       }
     } else if (animationName === "item-slide-out-right" && this.movingOutIds.has(itemId)) {
-      // Apply the pending move update (with correct parentId from server)
-      const pendingUpdate = this.pendingMoveUpdates.get(itemId);
-      if (pendingUpdate) {
-        this.items = this.items.map((i) => (i.id === itemId ? pendingUpdate : i));
-        this.pendingMoveUpdates.delete(itemId);
-      }
+      // Move update was already applied immediately after API success.
+      // Just clean up the animation state.
+      this.pendingMoveUpdates.delete(itemId);
       this.movingOutIds.delete(itemId);
     } else if (animationName === "item-fade-in" && this.newItemIds.has(itemId)) {
       this.newItemIds.delete(itemId);
@@ -446,8 +443,11 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
           this.movingOutIds.add(moveId);
         }
         const updated = await this.api.moveSharedDriveItem(moveId, destinationId);
-        // Store the updated item to apply after animation completes
-        this.pendingMoveUpdates.set(moveId, updated);
+        // Apply the move update IMMEDIATELY so the item appears in the destination folder
+        // without waiting for the animation to complete
+        this.items = this.items.map((i) => (i.id === moveId ? updated : i));
+        // Clear pending update if it was stored (animation will just be visual)
+        this.pendingMoveUpdates.delete(moveId);
         this.notifications.success("Item moved.");
       } catch (error) {
         this.movingOutIds.delete(moveId);
@@ -477,8 +477,11 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
           this.movingOutIds.add(moveId);
         }
         const updated = await this.api.moveSharedDriveItem(moveId, folderId);
-        // Store the updated item to apply after animation completes
-        this.pendingMoveUpdates.set(moveId, updated);
+        // Apply the move update IMMEDIATELY so the item appears in the destination folder
+        // without waiting for the animation to complete
+        this.items = this.items.map((i) => (i.id === moveId ? updated : i));
+        // Clear pending update if it was stored (animation will just be visual)
+        this.pendingMoveUpdates.delete(moveId);
         this.notifications.success("Item moved.");
       } catch (error) {
         this.movingOutIds.delete(moveId);

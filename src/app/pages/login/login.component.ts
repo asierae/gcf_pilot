@@ -1,7 +1,7 @@
-import { Component } from '@angular/core';
+import { Component, OnInit } from '@angular/core';
 import { CommonModule } from '@angular/common';
 import { FormBuilder, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { Router, RouterLink, ActivatedRoute } from '@angular/router';
 import { AuthService } from '../../services/auth.service';
 import { ApiService } from '../../services/api.service';
 import { NotificationService } from '../../services/notification.service';
@@ -13,7 +13,7 @@ import { NotificationService } from '../../services/notification.service';
   templateUrl: './login.component.html',
   styleUrl: './login.component.css'
 })
-export class LoginComponent {
+export class LoginComponent implements OnInit {
   loginForm: FormGroup;
   recoveryForm: FormGroup;
 
@@ -28,6 +28,7 @@ export class LoginComponent {
     private authService: AuthService,
     private apiService: ApiService,
     private router: Router,
+    private route: ActivatedRoute,
     private notificationService: NotificationService
   ) {
     this.loginForm = this.fb.group({
@@ -38,10 +39,19 @@ export class LoginComponent {
     this.recoveryForm = this.fb.group({
       username: ['', Validators.required]
     });
+  }
 
+  ngOnInit(): void {
     if (this.authService.isLoggedIn) {
       this.redirectUser();
     }
+
+    // Check if session expired
+    this.route.queryParams.subscribe(params => {
+      if (params['expired'] === 'true') {
+        this.notificationService.warning('Your session has expired. Please sign in again.');
+      }
+    });
   }
 
   async onSubmit(): Promise<void> {
