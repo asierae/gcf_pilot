@@ -275,6 +275,39 @@
   opacity: 0;
 }
 
+/* Grouped navigation (applicant): one caption per workspace area. */
+.nav-section + .nav-section {
+  margin-top: 1.15rem;
+}
+
+.nav-link.is-disabled {
+  color: #64748b;
+  cursor: default;
+  opacity: 0.7;
+}
+
+.nav-link.is-disabled:hover {
+  color: #64748b;
+  background: transparent;
+}
+
+.nav-soon {
+  margin-left: auto;
+  padding: 0.12rem 0.42rem;
+  border-radius: 999px;
+  font-size: 0.56rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #94a3b8;
+  background: rgba(148, 163, 184, 0.12);
+  white-space: nowrap;
+}
+
+.sidebar-collapsed .nav-soon {
+  display: none;
+}
+
 .sidebar.sidebar-collapsed {
   width: 3.75rem;
 }
