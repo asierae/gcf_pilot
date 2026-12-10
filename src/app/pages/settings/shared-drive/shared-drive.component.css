@@ -195,6 +195,10 @@
 .dialog-field input { width: 100%; height: 44px; padding: 0 .8rem; border: 1px solid rgba(255,255,255,.12); border-radius: 9px; outline: 0; background: rgba(2,6,23,.34); color: #f1f5f9; font: inherit; font-size: .85rem; transition: border-color .16s ease,box-shadow .16s ease; }
 .dialog-field input:focus { border-color: rgba(212,169,78,.62); box-shadow: 0 0 0 3px rgba(212,169,78,.09); }
 .dialog-field input::placeholder { color: #64748b; }
+.name-with-extension { display: flex; align-items: stretch; gap: .4rem; }
+.name-with-extension input { flex: 1; min-width: 0; }
+.file-extension { display: inline-flex; align-items: center; padding: 0 .7rem; border: 1px dashed rgba(212,169,78,.4); border-radius: 9px; background: rgba(212,169,78,.08); color: #e8c06a; font-size: .82rem; font-weight: 650; white-space: nowrap; user-select: none; }
+.dialog-hint { margin-top: .1rem; color: #718097; font-size: .68rem; font-weight: 500; }
 .dialog-actions { display: flex; justify-content: flex-end; gap: .6rem; margin-top: 1.5rem; }
 .dialog-button { min-height: 40px; padding: .6rem .9rem; border: 1px solid transparent; border-radius: 9px; font: inherit; font-size: .78rem; font-weight: 700; cursor: pointer; transition: .15s ease; }
 .dialog-button:disabled { opacity: .48; cursor: not-allowed; }

@@ -29,6 +29,8 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
   viewMode: "grid" | "list" = "grid";
   dialog: "create-folder" | "delete-item" | "rename-item" | null = null;
   folderNameDraft = "";
+  /** Fixed extension kept when renaming a file (e.g. ".pdf"). Not editable. */
+  renameExtension = "";
   renameDialogItem: SharedDriveItem | null = null;
   dialogItem: SharedDriveItem | null = null;
   preview: { item: SharedDriveItem; url: string } | null = null;
@@ -153,6 +155,7 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
 
   createFolder(): void {
     this.folderNameDraft = "";
+    this.renameExtension = "";
     this.dialogItem = null;
     this.dialog = "create-folder";
   }
@@ -163,6 +166,7 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
     this.dialogItem = null;
     this.renameDialogItem = null;
     this.folderNameDraft = "";
+    this.renameExtension = "";
   }
 
   async saveFolder(): Promise<void> {
@@ -226,14 +230,39 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
 
   renameItem(item: SharedDriveItem): void {
     this.renameDialogItem = item;
-    this.folderNameDraft = item.name;
+    if (item.type === "file") {
+      const { base, extension } = this.splitFileName(item.name);
+      this.folderNameDraft = base;
+      this.renameExtension = extension;
+    } else {
+      this.folderNameDraft = item.name;
+      this.renameExtension = "";
+    }
     this.dialog = "rename-item";
+  }
+
+  /** Splits a file name into its editable base and its fixed final extension. */
+  private splitFileName(name: string): { base: string; extension: string } {
+    const dot = name.lastIndexOf(".");
+    // No extension, a leading dot (.gitignore) or a trailing dot are all treated as "no extension".
+    if (dot <= 0 || dot === name.length - 1) return { base: name, extension: "" };
+    return { base: name.slice(0, dot), extension: name.slice(dot) };
+  }
+
+  /** True when the rename draft matches the item's current (base) name. */
+  get renameUnchanged(): boolean {
+    const item = this.renameDialogItem;
+    if (!item) return true;
+    const base = this.folderNameDraft.trim();
+    const originalBase = item.type === "file" ? this.splitFileName(item.name).base : item.name;
+    return base === originalBase;
   }
 
   async saveRename(): Promise<void> {
     const item = this.renameDialogItem;
-    const name = this.folderNameDraft.trim();
-    if (!item || !name) return;
+    const base = this.folderNameDraft.trim();
+    if (!item || !base) return;
+    const name = item.type === "file" ? `${base}${this.renameExtension}` : base;
     this.busy = true;
     try {
       const updated = await this.api.renameSharedDriveItem(item.id, name);
@@ -241,6 +270,7 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
       this.dialog = null;
       this.renameDialogItem = null;
       this.folderNameDraft = "";
+      this.renameExtension = "";
       this.notifications.success("Item renamed.");
     } catch (error) {
       this.notifications.error(this.errorMessage(error));

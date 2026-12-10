@@ -6568,24 +6568,43 @@ async function uploadSharedDriveFile(request: Request, env: Env): Promise<Respon
   return json({ item: { id, name, type: 'file', parentId: parent || null, author: actor?.username ?? 'Admin', uploadedAt: now, size: file.size, contentType, isPublic: true } }, 201);
 }
 
+/** Final extension of a file name (".pdf"), or "" when it has none. */
+function sharedDriveExtension(name: string): string {
+  const dot = name.lastIndexOf('.');
+  if (dot <= 0 || dot === name.length - 1) return '';
+  return name.slice(dot);
+}
+
+/** File name without its final extension. */
+function sharedDriveBaseName(name: string): string {
+  const extension = sharedDriveExtension(name);
+  return extension ? name.slice(0, name.length - extension.length) : name;
+}
+
 async function renameSharedDriveItem(request: Request, env: Env, id: string): Promise<Response> {
   const body = await readJson<{ name?: unknown }>(request);
   const name = asString(body.name, 'name').trim();
-  if (!name || name.length > 240) {
+  if (!name) {
     throw new HttpError(400, 'Item name must be 1–240 characters.');
   }
   const objects = await sharedDriveItems(env);
   const source = objects.find((item) => item.key === `${SHARED_DRIVE_PREFIX}${id}`);
   if (!source) throw new HttpError(404, 'Item not found.');
-  const currentName = (source.customMetadata ?? {}).name;
+  const meta = source.customMetadata ?? {};
+  // Files keep their original final extension: only the base name is editable.
+  const extension = meta.type === 'folder' ? '' : sharedDriveExtension(meta.name ?? '');
+  const finalName = extension ? `${sharedDriveBaseName(name)}${extension}` : name;
+  if (finalName.length > 240) {
+    throw new HttpError(400, 'Item name must be 1–240 characters.');
+  }
   const object = await env.DOCUMENTS.get(source.key);
   if (!object) throw new HttpError(404, 'Item not found.');
-  const nextMeta = { ...source.customMetadata, name };
+  const nextMeta = { ...meta, name: finalName };
   await env.DOCUMENTS.put(source.key, await new Response(object.body).arrayBuffer(), {
     ...(object.httpMetadata ? { httpMetadata: object.httpMetadata } : {}),
     customMetadata: nextMeta,
   });
-  return json({ id, name, type: source.customMetadata?.type, parentId: source.customMetadata?.parentId || null, author: source.customMetadata?.author ?? 'Admin', uploadedAt: source.uploaded?.toString() ?? null, size: object.size, contentType: object.httpMetadata?.contentType ?? 'application/octet-stream', isPublic: source.customMetadata?.isPublic === 'true' });
+  return json({ item: { id, name: finalName, type: meta.type, parentId: meta.parentId || null, author: meta.author ?? 'Admin', uploadedAt: source.uploaded?.toString() ?? meta.uploadedAt ?? null, size: object.size, contentType: object.httpMetadata?.contentType ?? 'application/octet-stream', isPublic: meta.isPublic === 'true' } });
 }
 
 async function moveSharedDriveItem(request: Request, env: Env, id: string): Promise<Response> {

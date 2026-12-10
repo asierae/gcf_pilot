@@ -267,16 +267,29 @@
           </p>
           <label class="dialog-field">
             <span>New name</span>
-            <input
-              type="text"
-              maxlength="240"
-              [(ngModel)]="folderNameDraft"
-              (keydown.enter)="saveRename()"
-            />
+            @if (renameExtension) {
+              <div class="name-with-extension">
+                <input
+                  type="text"
+                  [attr.maxlength]="240 - renameExtension.length"
+                  [(ngModel)]="folderNameDraft"
+                  (keydown.enter)="saveRename()"
+                />
+                <span class="file-extension" title="The file extension cannot be changed">{{ renameExtension }}</span>
+              </div>
+              <small class="dialog-hint">The file extension cannot be changed.</small>
+            } @else {
+              <input
+                type="text"
+                maxlength="240"
+                [(ngModel)]="folderNameDraft"
+                (keydown.enter)="saveRename()"
+              />
+            }
           </label>
           <footer class="dialog-actions">
             <button type="button" class="dialog-button quiet" (click)="closeDialog()" [disabled]="busy">Cancel</button>
-            <button type="button" class="dialog-button primary" (click)="saveRename()" [disabled]="busy || !folderNameDraft.trim() || folderNameDraft === renameDialogItem.name">
+            <button type="button" class="dialog-button primary" (click)="saveRename()" [disabled]="busy || !folderNameDraft.trim() || renameUnchanged">
               {{ busy ? 'Renaming…' : 'Rename' }}
             </button>
           </footer>
