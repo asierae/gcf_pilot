@@ -6540,7 +6540,7 @@ async function createSharedDriveFolder(request: Request, env: Env): Promise<Resp
   await env.DOCUMENTS.put(`${SHARED_DRIVE_PREFIX}${id}`, new ArrayBuffer(0), {
     customMetadata: { type: 'folder', name, parentId, author: actor?.username ?? 'Admin', uploadedAt: now, isPublic: 'true' },
   });
-  return json({ id, name, type: 'folder', parentId: parentId || null, author: actor?.username ?? 'Admin', uploadedAt: now, size: 0, contentType: 'application/octet-stream', isPublic: true }, 201);
+  return json({ item: { id, name, type: 'folder', parentId: parentId || null, author: actor?.username ?? 'Admin', uploadedAt: now, size: 0, contentType: 'application/octet-stream', isPublic: true } }, 201);
 }
 
 async function uploadSharedDriveFile(request: Request, env: Env): Promise<Response> {
@@ -6565,7 +6565,7 @@ async function uploadSharedDriveFile(request: Request, env: Env): Promise<Respon
     httpMetadata: { contentType, contentDisposition: `inline; filename="${safeName}"` },
     customMetadata: { type: 'file', name, parentId: parent, author: actor?.username ?? 'Admin', uploadedAt: now, contentType, isPublic: 'true' },
   });
-  return json({ id, name, type: 'file', parentId: parent || null, author: actor?.username ?? 'Admin', uploadedAt: now, size: file.size, contentType, isPublic: true }, 201);
+  return json({ item: { id, name, type: 'file', parentId: parent || null, author: actor?.username ?? 'Admin', uploadedAt: now, size: file.size, contentType, isPublic: true } }, 201);
 }
 
 async function renameSharedDriveItem(request: Request, env: Env, id: string): Promise<Response> {
