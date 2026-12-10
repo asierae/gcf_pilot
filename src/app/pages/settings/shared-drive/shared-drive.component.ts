@@ -109,6 +109,7 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
       this.items = await this.api.getSharedDriveItems();
       if (this.currentFolderId && !this.items.some((i) => i.id === this.currentFolderId && i.type === "folder")) {
         this.currentFolderId = null;
+        this.movingOutIds.clear();
       }
     } catch (error) {
       this.notifications.error(this.errorMessage(error));
@@ -121,6 +122,14 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
     this.currentFolderId = folder.id;
     this.searchOpen = false;
     this.focusedItemId = null;
+    this.movingOutIds.clear();
+  }
+
+  goToRoot(): void {
+    this.currentFolderId = null;
+    this.searchOpen = false;
+    this.focusedItemId = null;
+    this.movingOutIds.clear();
   }
 
   selectSearchResult(item: SharedDriveItem): void {

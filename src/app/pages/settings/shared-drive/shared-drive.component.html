@@ -41,7 +41,7 @@
           class="crumb-btn"
           [class.is-active]="!currentFolderId"
           [class.drop-target]="droppingSection === null"
-          (click)="currentFolderId = null"
+          (click)="goToRoot()"
           (dragover)="onBreadcrumbDragOver($event, null)"
           (dragleave)="onBreadcrumbDragLeave($event, null)"
           (drop)="onBreadcrumbDrop($event, null)"
