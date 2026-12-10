@@ -251,7 +251,7 @@
 }
 
 .sidebar {
-  width: 224px;
+  width: 252px;
   flex-shrink: 0;
   background: linear-gradient(180deg, rgba(0, 0, 0, 0.22), rgba(0, 0, 0, 0.1));
   border-right: 1px solid rgba(255, 255, 255, 0.06);
@@ -293,6 +293,7 @@
 
 .nav-soon {
   margin-left: auto;
+  flex-shrink: 0;
   padding: 0.12rem 0.42rem;
   border-radius: 999px;
   font-size: 0.56rem;
@@ -372,7 +373,11 @@
 .nav-label {
   opacity: 1;
   transition: opacity 0.15s ease;
-  flex-shrink: 0;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .sidebar-collapsed .nav-label {
@@ -382,6 +387,7 @@
 /* Pre-screening decision, mirrored from the admin dashboard. */
 .nav-status {
   margin-left: auto;
+  flex-shrink: 0;
   padding: 0.15rem 0.4rem;
   border-radius: 999px;
   font-size: 0.62rem;
@@ -418,6 +424,7 @@
 
 .nav-lock {
   margin-left: auto;
+  flex-shrink: 0;
   font-size: 0.8rem;
   line-height: 1;
 }
