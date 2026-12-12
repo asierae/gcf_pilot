@@ -2,6 +2,12 @@
 
 Contraste del 11-12-2026 con `AVERA-Opportunity-Intelligence-Full-Implementation-Brief-for-OpenCode.pdf` (10-12-2026, 72 páginas). Es un inventario de implementación, no una certificación de aceptación. Las páginas 39–72 son una referencia visual con datos simulados; sus números no son resultados del portal.
 
+## Revisión de entrega · 12-12-2026
+
+Se volvió a contrastar el brief original de 72 páginas con la implementación, en especial §§9, 10, 13 y 14. Los PDF identifican la metodología y versiones en el pie, diferencian referencias y enlaces, y muestran las rutas principal y alternativa sin adjudicarlas en ausencia de respaldo. El dictamen presenta los cambios en tabla y los conceptos en orden de revisión. La cuenta interna asignada aparece como revisor de AVERA; no hay una credencial externa independiente. El alcance, la profundidad y el tiempo empleado se documentan en el texto del experto, no mediante cronometraje automático.
+
+Guías ilustradas en español: [Solicitante](docs/Avera-Opportunity-Intelligence-Applicant-ES.pdf) y [Administración y revisión experta](docs/Avera-Opportunity-Intelligence-Admin-Experto-ES.pdf). Capturas del portal local con datos sintéticos. Se verificaron 63 pruebas con `OI_UI_TEST=1`, compilación y ambos typechecks. Siguen abiertos los puntos de aceptación final indicados abajo, en particular las comprobaciones reales de proveedores, catálogo y pilotos. Las referencias de despliegue y número de páginas anteriores son históricas.
+
 ## Alcance y decisiones
 
 - Por instrucción posterior, Groq es el proveedor principal; Gemini solo se intenta tras HTTP 429 en tareas estructuradas. La búsqueda de políticas es de Groq. El registro manual es complementario. La UI se ha alineado con Leads.
