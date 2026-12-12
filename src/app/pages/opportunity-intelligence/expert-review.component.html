@@ -102,7 +102,7 @@
         @if (report.output.findings[i].origin === 'unverified_scan') {
           <p>Check amounts, signs, units and years against the original page. A review note is required even if you accept the transcription.</p>
         }
-        <app-option-select ariaLabel="Claim action" [options]="actions" [(ngModel)]="claim.action" />
+        <app-option-select [overlay]="true" ariaLabel="Claim action" [options]="actions" [(ngModel)]="claim.action" />
         @if (claim.action === 'Modify') { <label class="oi-field">Revised claim<textarea [(ngModel)]="claim.replacement"></textarea></label> }
         <label class="oi-field">Review note<textarea [(ngModel)]="claim.note"></textarea></label>
       </details>
@@ -111,11 +111,11 @@
     @for (item of model.concepts; track item.id) {
       <details><summary>{{ item.id }} · {{ item.status }}</summary>
         <label class="oi-field">Rank<input type="number" min="1" [max]="model.concepts.length" [(ngModel)]="item.rank"></label>
-        <div class="oi-field">Status<app-option-select ariaLabel="Status" [options]="statuses" [(ngModel)]="item.status" /></div>
-        <div class="oi-field">Readiness<app-option-select ariaLabel="Readiness" [options]="maturity" [(ngModel)]="item.readiness" /></div>
+        <div class="oi-field">Status<app-option-select [overlay]="true" ariaLabel="Status" [options]="statuses" [(ngModel)]="item.status" /></div>
+        <div class="oi-field">Readiness<app-option-select [overlay]="true" ariaLabel="Readiness" [options]="maturity" [(ngModel)]="item.readiness" /></div>
         @for (key of fields; track key) { <label class="oi-field">{{ key }}<textarea maxlength="4000" [(ngModel)]="item[key]"></textarea></label> }
         @for (gate of gates; track gate.key) {
-          <div class="oi-field">{{ gate.key.replaceAll('_',' ') }}<app-option-select [ariaLabel]="gate.key" [options]="gate.options" [(ngModel)]="item.gates[gate.key]" /></div>
+          <div class="oi-field">{{ gate.key.replaceAll('_',' ') }}<app-option-select [overlay]="true" [ariaLabel]="gate.key" [options]="gate.options" [(ngModel)]="item.gates[gate.key]" /></div>
         }
       </details>
     }
@@ -130,12 +130,12 @@
           @if (row.exclusion || row.fit === 'excluded_by_user' || row.fit === 'not_applicable') {
             <p>Existing exclusion retained. {{ row.exclusion?.reason }}</p>
           } @else {
-            <div class="oi-field">Fit decision<app-option-select ariaLabel="Fit decision" [options]="fitActions" [ngModel]="route.fitAction" (ngModelChange)="setFit(route,$event)" /></div>
+            <div class="oi-field">Fit decision<app-option-select [overlay]="true" ariaLabel="Fit decision" [options]="fitActions" [ngModel]="route.fitAction" (ngModelChange)="setFit(route,$event)" /></div>
           }
           @if (row.complementary_only) {
             <p>{{ row.purpose }} · Complementary only. This cannot serve as the primary or alternative source of project capital.</p>
           } @else if (route.fitAction === 'Confirm') {
-            <div class="oi-field">Designation<app-option-select ariaLabel="Pathway designation" [options]="designations" [(ngModel)]="route.designation" /></div>
+            <div class="oi-field">Designation<app-option-select [overlay]="true" ariaLabel="Pathway designation" [options]="designations" [(ngModel)]="route.designation" /></div>
           }
           <label class="oi-field">Conditions and rationale<textarea [(ngModel)]="route.conditions"></textarea></label>
           <label class="oi-field">Owner<input [(ngModel)]="route.owner"></label>
@@ -157,10 +157,10 @@
                 @if (row.route === term.route) {
                   <fieldset><legend>{{ term.question }}</legend><blockquote>{{ term.quote }}</blockquote>
                   @if (pathwayCheck(row.concept_id,term.id ?? term.quote); as check) {
-                    <div class="oi-field">Finding<app-option-select ariaLabel="Finding" [disabled]="busy" [options]="outcomes"
+                    <div class="oi-field">Finding<app-option-select [overlay]="true" ariaLabel="Finding" [disabled]="busy" [options]="outcomes"
                       [name]="'path-outcome'+ri+'-'+ti" [(ngModel)]="check.outcome" /></div>
                     <div class="oi-field">Cited passage
-                      <app-option-select required [disabled]="busy" ariaLabel="Cited passage" [name]="'passage'+ri+'-'+ti"
+                      <app-option-select [overlay]="true" required [disabled]="busy" ariaLabel="Cited passage" [name]="'passage'+ri+'-'+ti"
                         placeholder="Select supporting evidence" [options]="passageOptions(report,row.concept_id)"
                         [ngModel]="passageIndex(check)" (ngModelChange)="selectPassage(check,$event)" />
                     </div>
@@ -181,11 +181,11 @@
             <fieldset><legend>{{ d.dimension.replaceAll('_',' ') }} · Preliminary: {{ d.score ?? 'Unknown' }}</legend>
               @if (correction(concept.id, d.dimension); as edit) {
                 <div class="oi-field">Expert score
-                  <app-option-select [disabled]="busy" ariaLabel="Expert score" [name]="concept.id+d.dimension+'score'" [options]="scores"
+                  <app-option-select [overlay]="true" [disabled]="busy" ariaLabel="Expert score" [name]="concept.id+d.dimension+'score'" [options]="scores"
                     [ngModel]="edit.score === null ? '' : edit.score.toString()" (ngModelChange)="setScore(edit,$event)" />
                 </div>
                 <div class="oi-field">Supporting evidence
-                  <app-option-select [disabled]="busy" ariaLabel="Supporting evidence" [options]="evidenceOptions(concept.statement_id,d.dimension)"
+                  <app-option-select [overlay]="true" [disabled]="busy" ariaLabel="Supporting evidence" [options]="evidenceOptions(concept.statement_id,d.dimension)"
                     [required]="edit.score !== null" [name]="concept.id+d.dimension+'evidence'" [(ngModel)]="edit.evidence_id" />
                 </div>
                 <label class="oi-field">Reason for correction<textarea required maxlength="2000" [name]="concept.id+d.dimension+'reason'" [(ngModel)]="edit.reason"></textarea></label>
@@ -198,7 +198,7 @@
         </details>
       }
       <h3>Expert assessment</h3>
-      <div class="oi-field">Expert disposition<app-option-select ariaLabel="Expert disposition" required [disabled]="busy" name="decision" [(ngModel)]="decision" [options]="decisions" /></div>
+      <div class="oi-field">Expert disposition<app-option-select [overlay]="true" ariaLabel="Expert disposition" required [disabled]="busy" name="decision" [(ngModel)]="decision" [options]="decisions" /></div>
       <label class="oi-field">Assessment, evidence references, overrides and remaining uncertainties
         <textarea required maxlength="20000" name="assessment" [(ngModel)]="assessment"></textarea></label>
       <label class="oi-field">Reason for this decision or change

@@ -86,15 +86,13 @@
   box-shadow: 0 12px 26px rgba(0, 0, 0, 0.35);
 }
 
-/* Forms use a floating panel: the dropdown overlays the fields below instead
-   of growing the card or shifting the form layout. */
-.os-panel-float {
-  position: absolute;
-  top: calc(100% + 6px);
-  left: 0;
+/* Inline in forms: pushes following fields down instead of covering them. */
+.os-panel-inline {
+  position: relative;
   width: 100%;
   max-width: 100%;
-  z-index: 1500;
+  margin-top: 6px;
+  z-index: 1;
 }
 
 /* Only table cells use a floating panel (their containers clip overflow). */

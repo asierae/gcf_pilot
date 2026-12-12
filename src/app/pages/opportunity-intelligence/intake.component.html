@@ -125,11 +125,11 @@
                 </label>
               }</div>
             } @else if (f.key === 'country' || (f.key === 'target' && !region)) {
-              <app-country-select [inputId]="'oi-'+f.key" [ariaLabel]="f.label" [disabled]="busy"
+              <app-country-select [overlay]="true" [inputId]="'oi-'+f.key" [ariaLabel]="f.label" [disabled]="busy"
                 [errorId]="invalidKey === f.key ? 'oi-error' : null"
                 [ngModel]="d.fields[f.key]" (ngModelChange)="edit(f.key,$event)" />
             } @else if (f.options) {
-              <app-option-select [inputId]="'oi-'+f.key" [ariaLabel]="f.label" [disabled]="busy"
+              <app-option-select [overlay]="true" [inputId]="'oi-'+f.key" [ariaLabel]="f.label" [disabled]="busy"
                 [errorId]="invalidKey === f.key ? 'oi-error' : null"
                 [options]="options[f.key]" placeholder="Select an option" [ngModel]="d.fields[f.key]" (ngModelChange)="edit(f.key,$event)" />
             } @else if (f.kind === 'long') {
@@ -197,7 +197,7 @@
         <details>
           <summary>Read scanned pages on this device · Free OCR</summary>
           <p>For uploaded PDFs up to 8 MiB. Reads up to four pages with little embedded text. No external OCR service receives your files. Confirming evidence saves the transcripts below with your assessment for manual review.</p>
-          <app-option-select ariaLabel="Document language" [options]="scanLanguages" [(ngModel)]="scanLanguage" />
+          <app-option-select [overlay]="true" ariaLabel="Document language" [options]="scanLanguages" [(ngModel)]="scanLanguage" />
           <button type="button" (click)="localScan()">Read scans on this device</button>
           <p role="status" aria-live="polite">{{ scanStatus }}</p>
           @for (reading of localReadings; track reading) {

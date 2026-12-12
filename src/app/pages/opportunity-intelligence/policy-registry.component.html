@@ -6,7 +6,7 @@
   <p>Reports reuse current findings for up to seven days. If no priority is verified, the next report can retry after six hours. Refresh now to search independently of the manual registry. Previous reports stay unchanged.</p>
   <div class="oi-grid">
     <div class="oi-field">Target country
-      <app-country-select ariaLabel="Target country" [disabled]="searching" [ngModel]="country" (ngModelChange)="checkCountry($event)" />
+      <app-country-select [overlay]="true" ariaLabel="Target country" [disabled]="searching" [ngModel]="country" (ngModelChange)="checkCountry($event)" />
     </div>
     <div class="oi-tools">
       <button class="primary" [disabled]="!country || searching || search?.running" (click)="checkCountry(country,true)">Refresh policies</button>
@@ -48,8 +48,8 @@
   <form #editor="ngForm" (ngSubmit)="refresh(true)"><fieldset [disabled]="busy">
     <legend>{{ source.id ? 'Edit policy excerpt' : 'New policy excerpt' }}</legend>
     <div class="oi-grid">
-    <div class="oi-field">Country<app-country-select required ariaLabel="Country" [disabled]="busy" name="country" [(ngModel)]="source.country" /></div>
-    <div class="oi-field">Policy status<app-option-select ariaLabel="Policy status" [disabled]="busy" name="status" [(ngModel)]="source.status" [options]="statuses" /></div>
+    <div class="oi-field">Country<app-country-select [overlay]="true" required ariaLabel="Country" [disabled]="busy" name="country" [(ngModel)]="source.country" /></div>
+    <div class="oi-field">Policy status<app-option-select [overlay]="true" ariaLabel="Policy status" [disabled]="busy" name="status" [(ngModel)]="source.status" [options]="statuses" /></div>
     </div>
     <label class="oi-field">Document title<input required maxlength="500" name="title" [(ngModel)]="source.title"></label>
     <label class="oi-field">Issuing authority<input required maxlength="500" name="issuer" [(ngModel)]="source.issuer"></label>

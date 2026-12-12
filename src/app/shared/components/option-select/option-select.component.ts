@@ -35,7 +35,7 @@ export class OptionSelectComponent implements ControlValueAccessor {
   @Input() options: OptionItem[] = [];
   @Input() placeholder = "Select...";
   @Input() compact = false;
-  /** Table cells need a fixed panel; forms use an absolutely positioned panel. */
+  /** Table cells need a floating panel; forms use an inline one. */
   @Input() overlay = false;
   @Input() searchPlaceholder = "Search...";
   @Input() ariaLabel = "";
@@ -108,21 +108,26 @@ export class OptionSelectComponent implements ControlValueAccessor {
 
     const control = this.control?.nativeElement;
     const maxHeight = 250;
-    if (control && window.innerHeight - control.getBoundingClientRect().bottom < maxHeight + 16) {
+    const rect = control?.getBoundingClientRect();
+    if (!this.overlay && control && rect &&
+        window.innerHeight - rect.bottom < maxHeight + 16) {
+      // Inline panels stay in flow, so bringing the field into view is safe.
       control.scrollIntoView({ block: "center", behavior: "auto" });
     }
 
-    if (this.overlay && control) {
-      const rect = control.getBoundingClientRect();
+    if (this.overlay && rect) {
       const margin = 8;
       const available = Math.max(window.innerWidth - rect.left - margin, 160);
       const width = Math.min(Math.max(rect.width, 200), available);
-      this.panelStyle = {
-        left: `${rect.left}px`,
-        width: `${width}px`,
-        top: `${rect.bottom + 4}px`,
-        maxHeight: `${maxHeight}px`,
-      };
+      const below = window.innerHeight - rect.bottom - margin;
+      const above = rect.top - margin;
+      const openAbove = below < maxHeight && above > below;
+      const height = Math.min(maxHeight, Math.max(openAbove ? above : below, 120));
+      this.panelStyle = openAbove
+        ? { left: `${rect.left}px`, width: `${width}px`, top: "auto",
+            bottom: `${window.innerHeight - rect.top + 4}px`, maxHeight: `${height}px` }
+        : { left: `${rect.left}px`, width: `${width}px`, top: `${rect.bottom + 4}px`,
+            bottom: "auto", maxHeight: `${height}px` };
     }
 
     setTimeout(() => this.searchInput?.nativeElement.focus({ preventScroll: true }));
