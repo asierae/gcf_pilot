@@ -92,6 +92,20 @@
     <label class="browse-link">Browse files<input type="file" multiple (change)="onFileInput($event)" [disabled]="busy" hidden /></label>
   </div>
 
+  @if (upload; as transfer) {
+    <div class="drive-transfer">
+      <span role="status" id="drive-transfer-label">
+        {{ (transfer.percent === 100 ? 'SHARED_DRIVE.SAVING' : 'SHARED_DRIVE.UPLOADING') | translate }}
+        ({{ transfer.current }}/{{ transfer.total }}) · <bdi>{{ transfer.name }}</bdi>
+      </span>
+      @if (transfer.percent !== null && transfer.percent < 100) {
+        <strong>{{ transfer.percent }}%</strong>
+      }
+      <progress aria-labelledby="drive-transfer-label" max="100"
+        [attr.value]="transfer.percent === 100 ? null : transfer.percent"></progress>
+    </div>
+  }
+
   @if (loading) {
     <div class="drive-state">Loading shared files…</div>
   } @else if (visibleItems.length === 0) {
@@ -173,6 +187,7 @@
                   type="button"
                   class="action-card"
                   [class.is-public]="item.isPublic"
+                  [disabled]="busy"
                   [title]="item.isPublic ? 'Make private (admin-only access)' : 'Make public (shareable link)'"
                   [attr.aria-label]="item.isPublic ? 'Make private' : 'Make public'"
                   [attr.aria-pressed]="item.isPublic"
@@ -184,11 +199,13 @@
                     <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><rect x="4.5" y="10.5" width="15" height="10" rx="2.5" stroke="currentColor" stroke-width="1.7"/><path d="M8 10.5V7.8a4 4 0 0 1 8 0v2.7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
                   }
                 </button>
-                <button type="button" class="action-card" title="Rename" aria-label="Rename" (click)="renameItem(item)">
-                  <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M15 3h6a2 2 0 0 1 2 2v6.5a2 2 0 0 1-.586 1.414l-4.915 4.914a2 2 0 0 1-1.414.586H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6Z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><path d="M15 3v6h6" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
-                </button>
-              }
-            <button type="button" class="action-card delete-action" title="Delete" aria-label="Delete" (click)="deleteItem(item)">
+            }
+            <button type="button" class="action-card" [disabled]="busy" (click)="renameItem(item)"
+              [title]="(item.type === 'folder' ? 'SHARED_DRIVE.RENAME_FOLDER' : 'SHARED_DRIVE.RENAME_FILE') | translate"
+              [attr.aria-label]="('SHARED_DRIVE.RENAME' | translate) + ' ' + item.name">
+              <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="m4 16 12-12a2.83 2.83 0 0 1 4 4L8 20l-5 1 1-5Zm10-10 4 4" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>
+            </button>
+            <button type="button" class="action-card delete-action" [disabled]="busy" title="Delete" aria-label="Delete" (click)="deleteItem(item)">
               <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M4.5 7h15M9 7V4.5h6V7m-8 0 1 12.5h8L17 7m-6 3.5v5m3-5v5" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </button>
           </div>
@@ -260,13 +277,13 @@
               <path d="M5 21a5 5 0 0 1 5-5h44a5 5 0 0 1 5 5v22a5 5 0 0 1-5 5H10a5 5 0 0 1-5-5V21Z" fill="currentColor" opacity=".82"/>
             </svg>
           </div>
-          <p class="dialog-eyebrow">Rename item</p>
-          <h2 id="drive-dialog-title">Rename {{ renameDialogItem.type === 'folder' ? 'folder' : 'file' }}</h2>
+          <p class="dialog-eyebrow">{{ 'SHARED_DRIVE.RENAME_ITEM' | translate }}</p>
+          <h2 id="drive-dialog-title">{{ (renameDialogItem.type === 'folder' ? 'SHARED_DRIVE.RENAME_FOLDER' : 'SHARED_DRIVE.RENAME_FILE') | translate }}</h2>
           <p class="dialog-description">
             <strong>{{ renameDialogItem.name }}</strong>
           </p>
           <label class="dialog-field">
-            <span>New name</span>
+            <span>{{ 'SHARED_DRIVE.NEW_NAME' | translate }}</span>
             @if (renameExtension) {
               <div class="name-with-extension">
                 <input
@@ -288,9 +305,9 @@
             }
           </label>
           <footer class="dialog-actions">
-            <button type="button" class="dialog-button quiet" (click)="closeDialog()" [disabled]="busy">Cancel</button>
+            <button type="button" class="dialog-button quiet" (click)="closeDialog()" [disabled]="busy">{{ 'SHARED_DRIVE.CANCEL' | translate }}</button>
             <button type="button" class="dialog-button primary" (click)="saveRename()" [disabled]="busy || !folderNameDraft.trim() || renameUnchanged">
-              {{ busy ? 'Renaming…' : 'Rename' }}
+              {{ (busy ? 'SHARED_DRIVE.RENAMING' : 'SHARED_DRIVE.RENAME') | translate }}
             </button>
           </footer>
         }

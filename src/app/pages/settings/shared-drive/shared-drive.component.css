@@ -1,5 +1,15 @@
 :host { display: block; color: #e2e8f0; }
 .drive-page { max-width: 1440px; margin: 0 auto; padding: 1.25rem 1.5rem 3rem; }
+.drive-transfer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: .5rem 1rem;
+  margin-top: 1rem;
+  color: #e2e8f0;
+  font-size: .85rem;
+  overflow-wrap: anywhere;
+}
+.drive-transfer progress { grid-column: 1 / -1; width: 100%; accent-color: #e8c06a; }
 
 .drive-topbar {
   display: flex;

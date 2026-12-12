@@ -1511,6 +1511,8 @@
     "NOTE_EXPORT": "Complétez les exigences restantes avant d’exporter."
   },
   "SHARED_DRIVE": {
+    "UPLOADING": "Envoi en cours…",
+    "SAVING": "Enregistrement…",
     "TITLE": "Gestion des fichiers",
     "SEARCH": "Rechercher des fichiers et dossiers…",
     "NEW_FOLDER": "Nouveau dossier",

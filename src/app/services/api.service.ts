@@ -953,23 +953,36 @@ export class ApiService {
     return result.item;
   }
 
-  async uploadSharedDriveFile(file: File, parentId: string | null): Promise<SharedDriveItem> {
+  async uploadSharedDriveFile(
+    file: File,
+    parentId: string | null,
+    onProgress: (percent: number) => void,
+  ): Promise<SharedDriveItem> {
     const form = new FormData();
     form.append("file", file);
     if (parentId) form.append("parentId", parentId);
     const token = this.token;
     if (!token) throw new Error("Your session has expired. Please sign in again.");
-    const response = await fetch(`${API_BASE_URL}/api/admin/shared-drive/upload`, {
-      method: "POST",
-      headers: { Authorization: `Bearer ${token}` },
-      body: form,
+    // Fetch does not expose upload progress. Only the server response confirms storage.
+    return new Promise<SharedDriveItem>((resolve, reject) => {
+      const request = new XMLHttpRequest();
+      request.open("POST", `${API_BASE_URL}/api/admin/shared-drive/upload`);
+      request.setRequestHeader("Authorization", `Bearer ${token}`);
+      request.responseType = "json";
+      request.upload.onprogress = ({ loaded, total, lengthComputable }) => {
+        if (lengthComputable && total) onProgress(Math.floor(100 * loaded / total));
+      };
+      request.upload.onload = () => onProgress(100);
+      request.onloadend = () => {
+        const payload: { item?: SharedDriveItem; error?: string } | null = request.response;
+        if (request.status >= 200 && request.status < 300 && payload?.item) {
+          resolve(payload.item);
+        } else {
+          reject(new Error(payload?.error || `Upload failed (HTTP ${request.status}).`));
+        }
+      };
+      request.send(form);
     });
-    if (!response.ok) {
-      const payload = (await response.json().catch(() => ({}))) as ApiErrorPayload;
-      throw new Error(payload.error || `Upload failed (HTTP ${response.status}).`);
-    }
-    const result = await response.json() as { item: SharedDriveItem };
-    return result.item;
   }
 
   async renameSharedDriveItem(id: string, name: string): Promise<SharedDriveItem> {

@@ -1511,6 +1511,8 @@
     "NOTE_EXPORT": "导出前请完成剩余要求。"
   },
   "SHARED_DRIVE": {
+    "UPLOADING": "正在上传…",
+    "SAVING": "正在保存…",
     "TITLE": "文件管理",
     "SEARCH": "搜索文件和文件夹…",
     "NEW_FOLDER": "新建文件夹",

@@ -1511,6 +1511,8 @@
     "NOTE_EXPORT": "Complete the remaining requirements before exporting."
   },
   "SHARED_DRIVE": {
+    "UPLOADING": "Uploading…",
+    "SAVING": "Saving…",
     "TITLE": "File management",
     "SEARCH": "Search files and folders…",
     "NEW_FOLDER": "New folder",

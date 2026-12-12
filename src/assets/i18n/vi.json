@@ -1511,6 +1511,8 @@
     "NOTE_EXPORT": "Hoàn thành các yêu cầu còn lại trước khi xuất."
   },
   "SHARED_DRIVE": {
+    "UPLOADING": "Đang tải lên…",
+    "SAVING": "Đang lưu…",
     "TITLE": "Quản lý tệp tin",
     "SEARCH": "Tìm kiếm tệp tin và thư mục…",
     "NEW_FOLDER": "Thư mục mới",

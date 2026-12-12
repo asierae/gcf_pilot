@@ -1,5 +1,6 @@
 import { CommonModule } from "@angular/common";
 import { FormsModule } from "@angular/forms";
+import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { Component, OnDestroy, OnInit } from "@angular/core";
 import { ActivatedRoute, Router } from "@angular/router";
 import { DomSanitizer, SafeResourceUrl } from "@angular/platform-browser";
@@ -11,7 +12,7 @@ import { NotificationService } from "../../../services/notification.service";
 @Component({
   selector: "app-shared-drive",
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule, FormsModule, TranslatePipe],
   templateUrl: "./shared-drive.component.html",
   styleUrl: "./shared-drive.component.css",
 })
@@ -20,6 +21,7 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
   currentFolderId: string | null = null;
   loading = true;
   busy = false;
+  upload: { name: string; current: number; total: number; percent: number | null } | null = null;
   draggingOver = false;
   draggingOverId: string | null = null;
   droppingSection: string | null = null;
@@ -49,6 +51,7 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
     private readonly api: ApiService,
     private readonly breadcrumbs: BreadcrumbService,
     private readonly notifications: NotificationService,
+    private readonly translate: TranslateService,
     private readonly route: ActivatedRoute,
     private readonly router: Router,
     private readonly sanitizer: DomSanitizer,
@@ -261,7 +264,7 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
   async saveRename(): Promise<void> {
     const item = this.renameDialogItem;
     const base = this.folderNameDraft.trim();
-    if (!item || !base) return;
+    if (this.busy || !item || !base || this.renameUnchanged) return;
     const name = item.type === "file" ? `${base}${this.renameExtension}` : base;
     this.busy = true;
     try {
@@ -271,7 +274,7 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
       this.renameDialogItem = null;
       this.folderNameDraft = "";
       this.renameExtension = "";
-      this.notifications.success("Item renamed.");
+      this.notifications.success(this.translate.instant("SHARED_DRIVE.ITEM_RENAMED"));
     } catch (error) {
       this.notifications.error(this.errorMessage(error));
     } finally {
@@ -383,13 +386,16 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
   }
 
   private async uploadFiles(files: File[], destinationId = this.currentFolderId): Promise<void> {
-    if (!files.length) return;
+    if (this.busy || !files.length) return;
     this.busy = true;
     let failed = 0;
     try {
-      for (const file of files) {
+      for (const [index, file] of files.entries()) {
+        this.upload = { name: file.name, current: index + 1, total: files.length, percent: null };
         try {
-          const newFile = await this.api.uploadSharedDriveFile(file, destinationId);
+          const newFile = await this.api.uploadSharedDriveFile(file, destinationId, (percent) => {
+            if (this.upload) this.upload.percent = percent;
+          });
           this.newItemIds.add(newFile.id);
           this.items = [...this.items, newFile];
         } catch {
@@ -400,6 +406,7 @@ export class SharedDriveComponent implements OnInit, OnDestroy {
         failed ? `${failed} of ${files.length} file(s) could not be uploaded.` : `${files.length} file(s) uploaded.`,
       );
     } finally {
+      this.upload = null;
       this.busy = false;
     }
   }

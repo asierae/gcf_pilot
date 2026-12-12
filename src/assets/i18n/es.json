@@ -1511,6 +1511,8 @@
     "NOTE_EXPORT": "Completa los requisitos pendientes antes de exportar."
   },
   "SHARED_DRIVE": {
+    "UPLOADING": "Subiendo…",
+    "SAVING": "Guardando…",
     "TITLE": "Gestión de archivos",
     "SEARCH": "Buscar archivos y carpetas…",
     "NEW_FOLDER": "Nueva carpeta",
