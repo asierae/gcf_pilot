@@ -8,7 +8,7 @@ export interface User {
   id: string;
   username: string;
   email: string;
-  role: "admin" | "superadmin" | "applicant";
+  role: "admin" | "superadmin" | "applicant" | "expert";
   /** Organization the account belongs to (applicant accounts only). */
   organizationId?: string;
   organizationName?: string;
@@ -132,6 +132,8 @@ export class AuthService {
     sessionStorage.setItem(SESSION_USER_KEY, JSON.stringify(updated));
     this.currentUserSubject.next(updated);
   }
+
+  get isExpert(): boolean { return this.currentUserValue?.role === 'expert'; }
 
   get isAdmin(): boolean {
     const role = this.currentUserValue?.role;

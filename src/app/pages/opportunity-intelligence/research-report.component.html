@@ -1,13 +1,13 @@
 <ng-template #structures let-id>
-  @for (structure of result.intelligence?.concept_strategies?.[id]?.structures; track structure.kind) {
+  @for (structure of result.intelligence?.concept_strategies?.[id]?.structures; track structure.title) {
     <article class="oi-structure">
-      <small>{{ structure.kind === 'blended' ? 'Blended finance hypothesis' : 'Preparation sequence' }} · {{ id }}</small>
+      <small>{{ structureLabels[structure.kind] }} · {{ id }}</small>
       <h3>{{ structure.title }}</h3>
       <div class="oi-layers oi-flow">
         @for (part of structure.components; track part.pathway_id; let first = $first) {
           @if (!first) {
             <span class="oi-connector" aria-hidden="true">
-              @if (structure.kind === 'blended') { + }
+              @if (structure.kind !== 'preparation') { + }
               @else { <svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg> }
             </span>
           }
@@ -15,7 +15,13 @@
             <small>{{ part.pathway_id }} · {{ part.component }}</small>
             <h4>{{ part.instrument }}</h4>
             <p>{{ part.rationale }}</p>
-            <p>Evidence: {{ part.evidence_ids.join(', ') }}</p>
+            <p>Evidence:
+              @for (ref of part.evidence_ids; track $index) {
+                @if (evidenceLinks.get(ref); as url) {
+                  <a [href]="url" target="_blank" rel="noopener noreferrer">[{{ ref }}]</a>
+                } @else { <span>[{{ ref }}]</span> }
+              }
+            </p>
           </div>
         }
       </div>
@@ -48,6 +54,29 @@
     <div>Priority pathways<strong>{{ priority }}</strong></div>
     <div>Evidence gaps<strong>{{ info.gaps.length }}</strong></div>
   </div>
+  @if (brief.length) {
+    <h3>Investment committee brief</h3>
+    <p>Decide which checks to commission before committing capital. Score ranges reflect missing evidence. They are not rankings or funding probabilities.</p>
+    @for (row of brief; track row.id) {
+      <article class="oi-brief">
+        <div class="oi-meta"><strong>{{ row.id }} · Preliminary decision: {{ row.decision }}</strong>
+          <span>Critical gaps: {{ row.critical }}</span></div>
+        <h4>{{ row.title }}</h4>
+        <dl>
+          <div><dt>Opportunity score</dt><dd>{{ row.score }}</dd></div>
+          <div><dt>Score coverage</dt><dd>{{ row.coverage }}</dd></div>
+          <div><dt>Evidence confidence</dt><dd>{{ row.confidence }}</dd></div>
+          <div><dt>Readiness</dt><dd>{{ row.readiness }}</dd></div>
+          <div><dt>Primary pathway</dt><dd>{{ row.route }}</dd></div>
+        </dl>
+        @if (row.next; as gap) {
+          <div class="oi-output"><strong>Next check · {{ gap.owner }} @if (row.days) { · Days {{ row.days }} }</strong>
+            <p>{{ gap.description }} @if (gap.id) { [{{ gap.id }}] }</p>{{ gap.method }}
+          </div>
+        } @else { <p>No check recorded. Verify the source documents before proceeding.</p> }
+      </article>
+    }
+  }
   @if (info.narrative; as narrative) {
     <h3>Executive decision</h3>
     @for (paragraph of narrative.executive_decision.split('\n\n'); track $index) { <p>{{ paragraph }}</p> }
@@ -176,6 +205,7 @@
     <details><summary>{{ policy.title }} · {{ policy.status }}</summary>
       <p>{{ policy.issuer }} · {{ policy.section }} · {{ policy.effective_from }} – {{ policy.effective_to }}</p>
       <p>{{ policy.origin === 'live_research' ? 'Automatic policy research' : 'Registered source' }}</p>
+      @if (policy.publication_index) { <a [href]="policy.publication_index" target="_blank" rel="noopener noreferrer">Government publication</a> }
       @if (policy.submission_registry) {
         <p><a [href]="policy.submission_registry" target="_blank" rel="noopener noreferrer">UNFCCC submission registry</a> · {{ policy.submitted_at }}</p>
       }

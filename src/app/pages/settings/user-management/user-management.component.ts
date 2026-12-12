@@ -59,6 +59,7 @@ export class UserManagementComponent implements OnInit, OnDestroy {
 
   readonly roleOptions: { value: UserRole; label: string }[] = [
     { value: 'applicant', label: 'Applicant' },
+    { value: 'expert', label: 'External expert' },
     { value: 'admin', label: 'Admin' },
   ];
 

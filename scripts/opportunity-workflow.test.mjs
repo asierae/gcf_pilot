@@ -32,8 +32,38 @@ test('regional bank mandates and sovereign exclusions are applied to distinct op
 
 const policy = {id:'p',url:'https://example.invalid/plan',section:'Water',status:'adopted',effective_from:'2020-01-01',effective_to:'2090-12-31'};
 const cap = {id:'cap',source_id:'document',excerpt:'Documented flood management operations'};
+test('a disputed section with a fragment URL blocks its priority but leaves other sections available',()=>{
+  const other={...policy,id:'other',section:'Transport'};
+  const dispute={...policy,id:'conflict',status:'disputed',section:' WATER ',url:policy.url+'#page=5'};
+  const result=assessPriorities({country:'KE',policies:[policy,dispute,other],gaps:[]});
+  assert.deepEqual(result.priorities,[other]);
+  assert.match(result.gaps.join(' '),/Conflicting/);
+});
 const concept = {id:'c',statement_id:'s',title:'Flood resilience',score:{coverage:100,dimensions:[{score:75,evidence_ids:['cap']}]}};
 const portfolio = {concepts:[concept],capabilities:[cap],statements:[{id:'s',capability_id:'cap',priority_id:'p'}]};
+test('regional rules apply beyond the demo markets and a country match cannot prove eligibility',()=>{
+  assert.ok(initialCatalog.every(r=>r.operation && r.instrument));
+  for (const [country,bank,outside] of [['PE','IDB','African Development Bank'],['GH','African Development Bank','Asian Development Bank'],['BD','Asian Development Bank','IDB']]) {
+    const landscape=screenLandscape(initialCatalog,country,{});
+    for (const suffix of ['',' / sovereign']) {
+      const local=landscape.find(r=>r.route===bank+suffix);
+      assert.equal(local.filters.geography,'Matched');
+      assert.equal(local.fit,'insufficient_evidence');
+      assert.equal(landscape.find(r=>r.route===outside+suffix).fit,'not_applicable');
+    }
+  }
+});
+
+test('shortlist ranks current in-scope criteria before exclusions and caps distinct pathways, not concepts',()=>{
+  const rules=Array.from({length:13},(_,i)=>({...initialCatalog[0],route:`Bank ${i}`,countries:i===12?['KE']:[]}));
+  const matrix=rules.flatMap(({route},i)=>['a','b'].map(concept_id=>({concept_id,route,complete_terms:true,exclusion:i===0?{reason:'Restricted'}:null})));
+  const funding={checked_at:'2026-12-11',matrix,criteria:rules.map(({route})=>({route})),gaps:[]};
+  shortlist(funding,portfolio,rules,'KE',{});
+  assert.equal(funding.criteria.length,10);
+  assert.equal(funding.matrix.length,20);
+  assert.equal(funding.matrix.filter(row=>row.route==='Bank 12').length,2);
+  assert.ok(!funding.matrix.some(row=>row.route==='Bank 0'));
+});
 test('only dated curated terms with a matching mandate enter the evidence shortlist',()=>{
   const rule = {...initialCatalog[0],source:'https://example.invalid/terms',countries:['KE'],quote:'Pilot criterion',question:'Verify?',validUntil:'2026-12-31'};
   const funding = {checked_at:'2026-12-11',criteria:[],matrix:[]};
@@ -129,6 +159,9 @@ test('seven cited sections, concept-specific strategy and roadmap survive PDF ex
   const pdf=new TextDecoder().decode(opportunityPdf(output,3));
   assert.match(pdf,/Limited credit/);
   assert.match(pdf,/Dated lending policy/);
+  assert.match(pdf,/Investment committee brief/);
+  assert.match(pdf,/Concept \/ critical gaps/);
+  assert.doesNotMatch(pdf,/undefined%|NaN%/);
 });
 
 test('editor cannot inject invented text or citations; invalid responses use a flagged evidence-only summary',async t=>{
@@ -190,6 +223,57 @@ test('two complementary routes are linked only within one concept and preparatio
   assert.deepEqual(analyse([]).concept_strategies.c.structures,[]);
 });
 
+test('debt and equity alternatives never stack lenders or use a balance-sheet heading as investment experience',()=>{
+  const output=pairedFixture();
+  const c=output.portfolio.concepts[0];
+  c.finance_hypotheses=[{instrument:'Commercial debt'},{instrument:'Equity'}];
+  const base=output.funding.matrix[0];
+  output.funding.matrix=[base];
+  for (const [route,ids] of [['EIB',['eib-0-access','eib-0-cost']],['EBRD',['ebrd-country','ebrd-size','ebrd-pricing','ebrd-security']]]) {
+    output.funding.matrix.push({...base,route,detail:{...base.detail,criterion:ids[1]}});
+    for (const id of ids) output.funding.criteria.push({route,id,source:'https://example.invalid/terms',quote:'Loan term',question:'Verify?'});
+  }
+  function structures(excerpt,excluded=[]) {
+    output.findings[0].excerpt=output.portfolio.capabilities[0].excerpt=excerpt;
+    for(const row of output.funding.matrix) row.detail.excerpt=excerpt;
+    return assemble(output,{excluded},initialCatalog,{report:3},null).concept_strategies.c.structures;
+  }
+  const activity='The institution manages commercial loans and private equity investments.';
+  assert.deepEqual(structures(activity).map(s=>s.components.map(p=>p.pathway_id)),[['IFC','EBRD'],['IFC','EIB']]);
+  for (const exclusion of ['Commercial debt','Equity']) assert.deepEqual(structures(activity,[exclusion]),[]);
+  assert.deepEqual(structures('The institution reports commercial debt and total equity.'),[]);
+  output.funding.criteria=output.funding.criteria.filter(t=>t.id!=='ebrd-country');
+  assert.deepEqual(structures(activity).map(s=>s.components[1].pathway_id),['EIB']);
+});
+
+test('political risk cover requires a matching documented exposure and independent investment and insurance terms',()=>{
+  const output=pairedFixture();
+  const c=output.portfolio.concepts[0];
+  const excerpt='The institution manages cross-border commercial loans with political risk insurance against expropriation.';
+  output.findings[0].excerpt=output.portfolio.capabilities[0].excerpt=excerpt;
+  c.finance_hypotheses=[{instrument:'Commercial debt'},{instrument:'Political risk insurance'}];
+  c.risks=['Expropriation'];
+  const base=output.funding.matrix[0];
+  base.detail.excerpt=excerpt;
+  output.funding.matrix=[base,{...base,route:'MIGA',detail:{...base.detail,criterion:'miga-risk'}}];
+  for(const id of ['miga-origin','miga-form','miga-risk','miga-standards'])
+    output.funding.criteria.push({id,route:'MIGA',quote:'Published term',source:'https://example.invalid/insurance',question:'Verify?'});
+  const analyse=(excluded=[])=>assemble(output,{excluded},initialCatalog,{report:3},null);
+  output.intelligence=analyse();
+  const [structure]=output.intelligence.concept_strategies.c.structures;
+  assert.equal(structure.kind,'risk_cover');
+  assert.ok(structure.components[1].evidence_ids.includes('miga-origin'));
+  assert.match(new TextDecoder().decode(opportunityPdf(output,3)),/Insurance does not add project capital/);
+  assert.deepEqual(analyse(['Commercial debt']).concept_strategies.c.structures,[]);
+  for(const risk of ['Credit losses','No expropriation','Currency inconvertibility']) {
+    c.risks=[risk];
+    assert.deepEqual(analyse().concept_strategies.c.structures,[]);
+  }
+  c.risks=['Expropriation'];
+  output.funding.criteria.pop();
+  assert.deepEqual(analyse().concept_strategies.c.structures,[]);
+});
+
 test('missing, excluded or assertion-only evidence cannot support a combination',()=>{
   for(const change of [
     o=>o.findings[0].origin='user_input',
@@ -237,6 +321,23 @@ function verificationFixture() {
   ];
   return output;
 }
+test('a positive model verdict cannot introduce a monetary value or prove solvency from a policy',async t=>{
+  const output=verificationFixture();
+  output.portfolio.concepts[0].role='Manager of USD 500 million';
+  reviewer(t,()=>({}));
+  await checkEvidence('test',output,{});
+  assert.equal(output.evidence_checks.find(c=>c.kind==='role').outcome,'insufficient');
+  assert.equal(output.evidence_checks.find(c=>c.subject==='financial_feasibility').outcome,'insufficient');
+  assert.equal(output.portfolio.concepts[0].decision,'hold');
+  assert.ok(output.funding.matrix.every(row=>!row.detail));
+});
+
+test('activity delivered by a partner is not an applicant capability',async t=>{
+  const source={id:'doc',origin:'organisation_document',text:'Our partner managed the solar credit facility.'};
+  const findings=[{source_id:'doc',category:'stated_capability',excerpt:'managed the solar credit facility.'}];
+  t.mock.method(globalThis,'fetch',async()=>Response.json({choices:[{message:{content:JSON.stringify({findings,questions:[]})}}]}));
+  assert.equal((await researchInstitution('test',[source])).findings[0].category,'unverified_capability');
+});
 
 function reviewer(t,override) {
   return t.mock.method(globalThis,'fetch',async (_url,init)=>{
@@ -384,6 +485,26 @@ test('multi-year CSV statements preserve accounting negatives, years, scales and
     ['total assets','1234500','2024'],['total assets','2100250','2025'],['net profit','-2500','2024'],['net profit','0','2025']]);
   assert.match(new TextDecoder().decode(opportunityPdf(output,3)),/row 3, column 2/);
   assert.equal(output.tokens,0);
+});
+
+test('compound headers preserve row positions and never move a value across a missing period',async()=>{
+  const csv=await tableReport('EUR miles\nAño;2024;2025\nPasivos corrientes;(4,25);8\nEfectivo y equivalentes de efectivo;2;3');
+  assert.deepEqual(csv.intelligence.financial_facts.map(f=>f.value),['-4250','8000','2000','3000']);
+  assert.deepEqual(csv.intelligence.financial_facts[0].locations,['doc · row 3, column 2']);
+  const excel=await tableReport('A1: USD million\nB2: 2024 | C2: 2025\nA3: Net interest income | C3: 0.25','xlsx');
+  assert.deepEqual(excel.intelligence.financial_facts.map(f=>[f.period,f.value,f.locations]),[['2025','250000',['doc · C3']]]);
+  const invalid=await tableReport('A1: USD million\nB2: 2024 | D2: 2025\nA3: Revenue | C3: 12','xlsx');
+  assert.deepEqual(invalid.intelligence.financial_facts,[]);
+});
+
+test('notes are never amounts and reversed unit captions retain original column references',async()=>{
+  const csv=await tableReport('millones de EUR;Nota;2025;2024\nIngresos;12(a);4,25;(3)\nActivo total;forecast;12;13');
+  assert.deepEqual(csv.intelligence.financial_facts.map(f=>[f.currency,f.value,f.locations]),[
+    ['EUR','4250000',['doc · row 2, column 3']],['EUR','-3000000',['doc · row 2, column 4']]]);
+  const sheet=await tableReport('A1: Thousands of USD\nB2: Notes | C2: FY 2025 | D2: FY 2024\nA3: Revenue | B3: 16 | D3: 0.25','xlsx');
+  assert.deepEqual(sheet.intelligence.financial_facts.map(f=>[f.period,f.value,f.locations]),[['FY2024','250',['doc · D3']]]);
+  const ambiguous=await tableReport('USD;Note;2025;2024\nRevenue;9;123');
+  assert.deepEqual(ambiguous.intelligence.financial_facts,[]);
 });
 
 test('seven languages share equivalent accounting labels without translation of source excerpts',async()=>{

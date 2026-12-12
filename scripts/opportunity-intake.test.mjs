@@ -46,7 +46,7 @@ test('country refresh is admin-only; reports reuse public results, respect manua
     }
     calls++;
     const req=JSON.parse(init.body);
-    if(req.tools) return new Response('',{status:429});
+    if(req.response_format.json_schema.name==='policy_locations') return new Response('',{status:429});
     assert.equal(req.response_format.json_schema.name,'ndc_priorities');
     return Response.json({choices:[{message:{content:JSON.stringify({period:0,statements:[0]})}}],usage:{total_tokens:125}});
   });
@@ -208,10 +208,11 @@ test('an applicant starts, resumes and consents only to their own assessment', a
           message: 'Rate limit reached for model `openai/gpt-oss-20b` in organization `org_fixture` on tokens per day (TPD): Limit 200000, Used 199000, Requested 5000. Please try again in 6m.' } },
           { status: 429, headers: { 'x-ratelimit-reset-tokens': '2m30s', 'x-ratelimit-remaining-tokens': '0' } });
       }
-      if (request.tools) {
+      if (request.response_format.json_schema.name==='policy_locations') {
         assert.ok(!init.body.includes('private text'));
-        assert.deepEqual(request.tools, [{ type: 'browser_search' }]);
-        return Response.json({ choices: [{ message: { content: '' } }] });
+        assert.equal(request.tools,undefined);
+        assert.ok(request.max_completion_tokens < 2200);
+        return Response.json({ choices: [{ message: { content: '{"urls":[]}' } }] });
       }
       attempts++;
       assert.equal(request.response_format.json_schema.strict, true);
@@ -308,10 +309,19 @@ test('an applicant starts, resumes and consents only to their own assessment', a
     const queueGet = (suffix='',user='reviewer-token') => worker.fetch(new Request(
       `https://test.invalid/api/admin/opportunity-reviews${suffix}`, {headers:{Authorization:`Bearer ${user}`}}),env);
     const progress = async () => (await (await queueGet()).json()).find(row=>row.id===firstJob.id).milestones;
+    db.prepare(`INSERT INTO users(id,username,email,status,role,created_at,updated_at)
+      VALUES ('external','external','external@example.invalid','active','expert',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`).run();
+    db.prepare(`INSERT INTO staff_sessions VALUES (?,'external',NULL,datetime('now','+1 hour'))`)
+      .run(createHash('sha256').update('external').digest('hex'));
+    assert.deepEqual(await (await queueGet('','external')).json(),[]);
+    assert.equal((await admin('assign',{},'external')).status,403);
+    assert.equal((await queueGet('/reviewers','external')).status,403);
+    assert.equal((await queueGet('/../opportunity-catalog','external')).status,401);
+    assert.equal((await queueGet('/'+firstJob.id,'external')).status,404);
     assert.equal(await progress(),0);
     assert.equal((await admin('assign',{})).status,200);
     assert.equal(await progress(),1);
-    for (const [id,role] of [['other','admin'],['manager','superadmin']]) {
+    for (const [id,role] of [['other','expert'],['manager','superadmin']]) {
       db.prepare(`INSERT INTO users(id,username,email,status,role,created_at,updated_at)
         VALUES (?,?,?,'active',?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`).run(id,id,`${id}@example.invalid`,role);
       db.prepare(`INSERT INTO staff_sessions VALUES (?,?,NULL,datetime('now','+1 hour'))`)
@@ -321,6 +331,7 @@ test('an applicant starts, resumes and consents only to their own assessment', a
     assert.equal((await queueGet('/reviewers','other')).status,403);
     const choices = await (await queueGet('/reviewers','manager')).json();
     assert.ok(choices.some(row=>row.username==='other'));
+    assert.ok(choices.some(row=>row.username==='external'));
     assert.ok(!choices.some(row=>row.username==='manager'));
     assert.ok(choices.every(row=>Object.keys(row).join()==='username'));
     assert.equal((await call(reviewPath,'GET','other')).status,404);
@@ -347,6 +358,15 @@ test('an applicant starts, resumes and consents only to their own assessment', a
     assert.equal((await admin('assign',{reviewer:'other'},'manager')).status,200);
     assert.equal((await (await queueGet('','other')).json())[0].milestones,2);
     assert.equal((await fetchReviewFile('reviewer-token')).status,404);
+    assert.equal((await queueGet('/'+firstJob.id+'/audit','external')).status,404);
+    assert.equal((await queueGet('/'+firstJob.id+'/audit','other')).status,200);
+    db.prepare("UPDATE users SET status='suspended' WHERE id='other'").run();
+    assert.equal((await queueGet('','other')).status,401);
+    assert.equal((await (await queueGet('/reviewers','manager')).json()).some(row=>row.username==='other'),false);
+    db.prepare("UPDATE users SET status='active' WHERE id='other'").run();
+    assert.equal((await queueGet('','other')).status,401);
+    db.prepare(`INSERT INTO staff_sessions VALUES (?,'other',NULL,datetime('now','+1 hour'))`)
+      .run(createHash('sha256').update('other').digest('hex'));
     assert.equal((await call(reviewPath,'GET','reviewer-token')).status,404);
     const reassigned = await (await call(reviewPath,'GET','other')).json();
     assert.equal(reassigned.draft,null);

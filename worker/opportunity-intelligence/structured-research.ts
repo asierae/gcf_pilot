@@ -66,7 +66,10 @@ export async function structuredResearch<T extends object>(
       if (response.status === 400 && !fallback) {
         const detail = await response.json().catch(() => null) as { error?: { code?: string } } | null;
         if (detail?.error?.code === 'json_validate_failed') {
-          if (!attempt) continue;
+          if (!attempt) {
+            correction='The provider rejected the JSON structure. Use all required properties and only allowed values. Keep lists short, return empty arrays for unsupported optional findings and no extra fields.';
+            continue;
+          }
           throw new Error(`${name.replaceAll('_',' ')}: provider could not produce the required structure.`);
         }
       }
@@ -146,12 +149,22 @@ function resetSeconds(value: string) {
 }
 
 const repairHints: Record<string,string> = {
+  'Unsupported citation.': 'Use source_id from untrusted_sources.id and copy a full sentence verbatim, including dates and punctuation. Do not combine sources.',
+  'Unsupported financial fact.': 'Omit financial_fact unless a single document sentence has metric, ISO currency, amount and reporting year. Dates of lending experience are not financial facts.',
+  'Invalid verification question.': 'Use short, complete questions ending in a question mark.',
+  'Missing institutional function.': 'Describe what the applicant would do in role (e.g. lender), not its organisation name. Exclude the concept if its role is not supported.',
+  'Incomplete evidence checks.': 'Return exactly one check for each claim ID, including claims with insufficient evidence.',
+  'Invalid pathway detail.': 'Use only complete supported pairs. If no pair qualifies return an empty assessments array.',
+  'Invalid pathway citation.': 'Use each concept and route pair once. Copy the full linked capability sentence verbatim, including dates, in excerpt. If no match exists, return no pair.',
   'Unsupported or invalid narrative.': 'Do not include digits, reference IDs or assurance claims in narrative fields. Place IDs only in reference fields.',
   'Unrecognised reference.': 'Copy each identifier exactly from its corresponding supplied record.',
   'Repeated dimension.': 'Return each scoring dimension at most once per concept.',
   'Unsupported score value.': 'Use only the numeric values 0, 25, 50, 75 or 100 in suggested_score.',
   'Invalid evidence excerpt.': 'Copy a contiguous sentence of at least twelve characters from the cited source.',
-  'Excerpt not present in the cited source.': 'Copy the supporting text exactly as supplied, without ellipses, paraphrase or joined sentences.',
+  'Excerpt not present in the cited source': 'Copy the supporting text exactly as supplied, without ellipses, paraphrase or joined sentences.',
+  'Review risk responses.': 'Provide one risk response per risk in matching order. Both lists must have equal length.',
+  'Invalid detail list.': 'Limit each list to at most eight concise items.',
+  'Invalid research list.': 'Respect array limits: five concepts, four financing hypotheses and six dimension findings per concept.',
   'Unsupported dimension score.': 'Use each dimension once and copy the supporting excerpt verbatim from the linked policy or capability. Omit unsupported dimensions.',
   'Missing disposition.': 'Return one concept or exclusion for every supplied statement ID.',
   'Duplicate statement.': 'Use each statement ID exactly once across concepts and exclusions.',

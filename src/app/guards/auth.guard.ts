@@ -3,6 +3,18 @@ import { CanActivateFn, Router } from '@angular/router';
 import { AuthService } from '../services/auth.service';
 import { OrganizationService } from '../services/organization.service';
 
+export const expertScopeGuard: CanActivateFn = (route) => {
+  const auth = inject(AuthService);
+  return !auth.isExpert || route.routeConfig?.path === 'settings/opportunity-reviews'
+    ? true : inject(Router).parseUrl('/settings/opportunity-reviews');
+};
+
+export const reviewGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  return auth.isExpert || auth.isAdmin ? true :
+    inject(Router).parseUrl(auth.isLoggedIn ? '/dashboard/applicant' : '/login');
+};
+
 export const authGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
   const router = inject(Router);

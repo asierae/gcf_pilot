@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { afterNextRender, Component, ElementRef, Injector, OnInit, inject } from '@angular/core';
 import { ResearchReportComponent } from './research-report.component';
 import { OptionSelectComponent } from '../../shared/components/option-select/option-select.component';
 import { FormsModule } from '@angular/forms';
@@ -13,7 +13,17 @@ import { PathwayFindingsComponent } from './pathway-findings.component';
   templateUrl: './expert-review.component.html', styleUrls: ['./intake.component.css', './expert-review.component.css'],
 })
 export class ExpertReviewComponent implements OnInit {
+  private readonly injector = inject(Injector);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private focusAfterRender(id:string) {
+    afterNextRender(()=>{
+      const root=this.host.nativeElement;
+      const target=root.querySelector<HTMLElement>(`#${CSS.escape(id)}`) ?? root.querySelector<HTMLElement>('h1');
+      target?.focus();
+    },{injector:this.injector});
+  }
   readonly superadmin = inject(AuthService).currentUserValue?.role === 'superadmin';
+  readonly external = inject(AuthService).isExpert;
   readonly decisions = this.options(dispositions);
   readonly actions = this.options(claimActions);
   readonly statuses = this.options(conceptStatuses);
@@ -37,6 +47,7 @@ export class ExpertReviewComponent implements OnInit {
       this.reviewers = users.filter(user => user.username !== current)
         .map(({username}) => ({value: username, label: username}));
       this.assigning = id;
+      this.focusAfterRender('oi-reviewer');
     });
   }
   question = '';
@@ -111,7 +122,8 @@ export class ExpertReviewComponent implements OnInit {
   readonly outcomes = ['Met','Not met'].map(value => ({ value, label: value }));
   private readonly api = inject(ApiService);
   queue: Awaited<ReturnType<ApiService['opportunityReviewQueue']>> = [];
-  readonly filters = ['All', 'Unassigned', 'My reviews', 'Waiting for client', 'Validated'];
+  readonly filters = this.external ? ['All','Waiting for client','Validated'] :
+    ['All', 'Unassigned', 'My reviews', 'Waiting for client', 'Validated'];
   filter = 'All';
   search = '';
   readonly steps = ['Request', 'Research', 'Evidence', 'Concepts', 'Financing', 'Assessment'];
@@ -137,9 +149,10 @@ export class ExpertReviewComponent implements OnInit {
   }
   get pendingClaims() { return this.details?.claims.filter(c => !c.action).length ?? 0; }
   back() {
+    const id=this.edition?.id;
     this.edition = this.details = undefined;
     this.message = this.question = '';
-    void this.refreshQueue();
+    void this.refreshQueue().then(()=>this.focusAfterRender(`oi-open-${id}`));
   }
   edition?: ResearchEdition;
   assessment = '';
@@ -201,7 +214,10 @@ export class ExpertReviewComponent implements OnInit {
     return this.run(async () => { this.queue = await this.api.opportunityReviewQueue(); });
   }
   open(id: string) {
-    return this.run(() => this.load(id));
+    return this.run(async () => {
+      await this.load(id);
+      this.focusAfterRender('oi-review-heading');
+    });
   }
   private async load(id:string) {
       const [edition,audit] = await Promise.all([this.api.opportunityEdition(id),this.api.reviewRequest<typeof this.audit>(`${id}/audit`)]);

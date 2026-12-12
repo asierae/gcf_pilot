@@ -25,8 +25,10 @@ export async function collectPolicies(target: string, registry: PolicyExcerpt[],
 export function assessPriorities(input: Awaited<ReturnType<typeof collectPolicies>>) {
   const { policies } = input;
   const today = new Date().toISOString().slice(0,10);
-  const conflict = (p: PolicyExcerpt) => policies.some(q => q.id !== p.id && q.url === p.url &&
-    q.section === p.section && ['disputed','superseded'].includes(q.status));
+  // Fragment links and typographic variations of the same section must not bypass a dispute.
+  const section=(value:string)=>value?.trim().toLowerCase().replace(/\s+/g,' ');
+  const conflict = (p: PolicyExcerpt) => policies.some(q => q.id !== p.id && q.url?.split('#')[0] === p.url?.split('#')[0] &&
+    section(q.section) === section(p.section) && ['disputed','superseded'].includes(q.status));
   const priorities = policies.filter(p => p.status === 'adopted' && p.effective_from <= today && today <= p.effective_to && !conflict(p));
   const gaps = [...input.gaps];
   if (policies.some(p => p.status === 'adopted' && conflict(p))) gaps.push('Conflicting or superseded policy evidence withheld pending expert review.');

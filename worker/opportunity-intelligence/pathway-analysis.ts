@@ -31,7 +31,7 @@ export function shortlist(funding:Funding, portfolio:Portfolio, rules:RouteRule[
   const today = funding.checked_at.slice(0,10);
   const custom = rules.filter(rule=>!officialRoutes.has(rule.route) && rule.source && rule.quote && rule.question && rule.validUntil && rule.validUntil>=today &&
     byName.get(rule.route)?.fit==='insufficient_evidence' && !funding.criteria.some(c=>c.route===rule.route));
-  for (const rule of custom.slice(0,Math.max(0,10-new Set(funding.matrix.map(r=>r.route)).size))) {
+  for (const rule of custom) {
     funding.criteria.push({id:`catalog-${rules.indexOf(rule)}`,source:rule.source,quote:rule.quote!,question:rule.question!,route:rule.route});
     for (const c of portfolio.concepts) funding.matrix.push({concept_id:c.id,title:c.title,route:rule.route,
       complete_terms:true,fit:'insufficient_evidence',questions:[rule.question!]});
@@ -44,6 +44,20 @@ export function shortlist(funding:Funding, portfolio:Portfolio, rules:RouteRule[
       row.exclusion = {reason:`The concept's maturity (${stage}) falls outside this route's requirements.`,
         quote:rule.maturity.join(', '),source:rule.source};
     }
+  }
+  // Rank whole routes after maturity checks, so the same ten are compared
+  // across concepts. Matched filters break ties, never establish eligibility.
+  const ranks=new Map<string,number>();
+  for (const row of funding.matrix) {
+    const matches=Object.values(byName.get(row.route)!.filters).filter(value=>value==='Matched').length;
+    const rank=row.exclusion?0:row.complete_terms?10+matches:1;
+    ranks.set(row.route,Math.max(rank,ranks.get(row.route) ?? 0));
+  }
+  if (ranks.size>10) {
+    const selected=new Set([...ranks].sort((a,b)=>b[1]-a[1]).slice(0,10).map(([route])=>route));
+    funding.matrix=funding.matrix.filter(row=>selected.has(row.route));
+    funding.criteria=funding.criteria.filter(c=>selected.has(c.route));
+    funding.gaps.push('Detailed screening is limited to ten pathways. Check the wider landscape for additional candidates.');
   }
 }
 
@@ -66,6 +80,9 @@ export async function assessFunding(key:string, funding:Funding, portfolio:Portf
   try {
     const result = await structuredResearch(key,'pathway_assessments',
       `Select up to five distinct concept and pathway pairs for deeper investigation, or none.
+Return only one assessment per concept and route, even when several criteria match. Use the single best criterion.
+The excerpt field must reproduce the linked capability, not a financing criterion. Keep dates in the verbatim excerpt.
+For rationale, change and next: no digits, URLs, names or words containing approv, eligib, guarantee, endorse, contact, commitment, confirmed or secured.
 Only use supplied verified criteria for the concept's listed routes. Respect excluded instruments.
 Where justified by documentary evidence and proposed instruments, assess both parts of a complementary
 structure separately: IFC private capital and blending principles, or preparation support and the simplified
@@ -85,8 +102,9 @@ Never imply eligibility, approval, guaranteed support, government interest or co
           const capability = portfolio.capabilities.find(c=>c.id===concept?.capability_id);
           const row = candidates.find(r=>r.concept_id===concept?.id && r.route===criterion?.route);
           const pair = JSON.stringify([row?.concept_id,row?.route]);
-          if (!row || !criterion || !capability || seen.has(pair) || card.excerpt.trim().length<12 || !capability.excerpt.includes(card.excerpt)
-            || !['client','avera','local_expert'].includes(card.owner) ||
+          if (!row || !criterion || !capability || seen.has(pair) || card.excerpt.trim().length<12 || !capability.excerpt.includes(card.excerpt))
+            throw new Error('Invalid pathway citation.');
+          if (!['client','avera','local_expert'].includes(card.owner) ||
             [card.rationale,card.change,card.next].some(s=>/\d|approv|eligib|guarantee|endorse|contact|commitment|confirmed|secured|will finance/i.test(s))) {
             throw new Error('Unsupported or invalid narrative.');
           }

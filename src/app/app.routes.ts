@@ -24,7 +24,7 @@ import { GetAssessedComponent } from "./pages/get-assessed/get-assessed.componen
 import { ProfileAssessmentComponent } from "./pages/profile-assessment/profile-assessment.component";
 import { MyFormsComponent } from "./pages/my-forms/my-forms.component";
 import { MyOrganizationComponent } from "./pages/my-organization/my-organization.component";
-import { adminGuard, authGuard, preScreeningGuard } from "./guards/auth.guard";
+import { adminGuard, authGuard, expertScopeGuard, preScreeningGuard, reviewGuard } from "./guards/auth.guard";
 
 export const routes: Routes = [
   { path: "login", component: LoginComponent },
@@ -38,6 +38,7 @@ export const routes: Routes = [
   {
     path: "",
     component: LayoutComponent,
+    canActivateChild: [expertScopeGuard],
     children: [
       { path: "my-opportunities", redirectTo: "my/opportunities", pathMatch: "full" },
       {
@@ -114,7 +115,7 @@ export const routes: Routes = [
       },
       {
         path: "settings/opportunity-reviews",
-        canActivate: [adminGuard],
+        canActivate: [reviewGuard],
         loadComponent: () => import("./pages/opportunity-intelligence/expert-review.component").then(m => m.ExpertReviewComponent),
       },
       {

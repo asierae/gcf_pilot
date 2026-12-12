@@ -68,7 +68,7 @@
 }
 @if (draft; as d) {
   @if (step < 3 || !d.consent_at) {
-  <nav class="oi-steps" aria-label="Assessment progress">
+  <nav class="oi-steps" tabindex="0" aria-label="Assessment progress">
     @for (title of steps; track title; let i = $index) {
       <button [disabled]="busy || i >= step" (click)="goTo(i)" [class.oi-done]="i < step" [attr.aria-current]="i === step ? 'step' : null">
         <b>{{ i < step ? '✓' : i + 1 }}</b>{{ title }}
@@ -76,7 +76,7 @@
     }
   </nav>
   } @else {
-    <nav class="oi-steps" aria-label="Research and validation">
+    <nav class="oi-steps" tabindex="0" aria-label="Research and validation">
       @for (title of outputs; track title; let i = $index) {
         <button [disabled]="busy || (i > 0 && !research?.result)" (click)="showOutput(i)"
           [class.oi-done]="i === 0 && !!research?.result" [attr.aria-current]="i === outputStep ? 'step' : null">
@@ -208,7 +208,10 @@
             @for (doc of localPdfs; track doc.id) {
               @if (doc.id === reading.id) { <strong>{{ doc.name }} · Page {{ reading.page }}</strong> }
             }
-            <blockquote dir="auto">{{ reading.excerpt }}</blockquote>
+            <blockquote class="oi-transcript" dir="auto">{{ reading.excerpt }}</blockquote>
+            @if (reading.excerpt.includes(' | ')) {
+              <p>Check column positions, years, signs and units against the PDF. [blank] means no value was read, not zero.</p>
+            }
             <button type="button" (click)="localReadings.splice($index,1); confirmed=false">Remove transcript</button>
           }
         </details>

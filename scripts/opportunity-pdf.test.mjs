@@ -59,6 +59,16 @@ test('a PDF table preserves page, row and year alignment with a missing middle c
   assert.ok(data.financialIssues.has(table.section));
 });
 
+test('a PDF label split into separate text spans retains aligned years and a single citation',async()=>{
+  const report=createAveraReport('Test','Test','2026');
+  for (const [x,y,text] of [[48,630,'USD'],[260,630,'2023'],[400,630,'2024'],[48,610,'Total'],[74,610,'debt'],[400,610,'12']]) report.text(x,y,text);
+  const sections=await pdfSections(report.finish(),1,true);
+  const tables=sections.filter(section=>section.format==='pdf');
+  assert.equal(tables.length,1);
+  assert.match(tables[0].text,/Total debt\t\t12/);
+  assert.ok(sections.filter(s=>!s.format).every(s=>!s.text.includes('debt')));
+});
+
 test('ambiguous column positions cannot assign a number to a year',async()=>{
   const report=createAveraReport('Test','Test','2026');
   for (const [x,y,text] of [[48,630,'EUR'],[260,630,'2023'],[400,630,'2024'],[48,610,'Revenue'],[345,610,'12']]) report.text(x,y,text);

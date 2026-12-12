@@ -92,7 +92,9 @@ test('live policy discovery verifies the actual official publication before admi
   context.mock.method(globalThis, 'fetch', async (href, init) => {
     if (href.startsWith('https://api.groq.com/')) {
       const request = JSON.parse(init.body);
-      const content = request.tools ? `https://unfccc.int.example.invalid/fake\n${url}` :
+      assert.equal(request.tools,undefined);
+      const content = request.response_format.json_schema.name==='policy_locations' ?
+        JSON.stringify({urls:['https://unfccc.int.example.invalid/fake',url]}) :
         JSON.stringify({ priorities: [{ ...item, excerpt: fabricated ? 'A priority absent from this document.' : item.excerpt }] });
       return Response.json({ choices: [{ message: { content } }], usage: { total_tokens: 10 } });
     }
@@ -131,7 +133,7 @@ test('only current adopted excerpts and matching country portfolios enter origin
 
 test('documented capability and policy produce linked opportunities before concepts, with deterministic coverage', async context => {
   const names = [];
-  const localCapability = { ...capability, excerpt: 'Farm\u2011lending experience.' };
+  const localCapability = { ...capability, excerpt: 'Sample Bank reports Farm\u2011lending experience.' };
   context.mock.method(globalThis, 'fetch', async (_url, init) => {
     const request = JSON.parse(init.body);
     const name = request.response_format.json_schema.name;
@@ -139,7 +141,7 @@ test('documented capability and policy produce linked opportunities before conce
     const statement = { problem:'Drought exposure', priority_id: policy.id, capability_id:'cap-1', barrier:'Limited access to credit',
       climate_rationale:'Crops depend on rainfall', affected_group:'Smallholders', institutional_relevance:'Farm lending experience could support credit assessment.',validation_questions:['What is local demand?'] };
     const payload = name === 'project_opportunities' ? { statements: [statement, { ...statement, problem:'Equipment access' }] } : {
-      concepts: [{ statement_id:'op-1', title:'Adaptation credit facility', role:'Financier', activities:['Assess borrower demand'],
+      concepts: [{ statement_id:'op-1', title:'Adaptation credit facility', role:names.length===2?'Sample Bank':'Financier', activities:['Assess borrower demand'],
         beneficiaries:'Smallholders', risks:['Repayment capacity'], missing_evidence:['Loan portfolio'], partner_hypotheses:['Agronomist'],
         sector:'Agriculture',climate_focus:'adaptation',readiness:'preparation_candidate',indicators:['Area under resilient cultivation'],
         finance_hypotheses:[],risk_responses:[{severity:'high',mitigation:'Check repayment assumptions'}],
@@ -150,7 +152,8 @@ test('documented capability and policy produce linked opportunities before conce
     return Response.json({ choices:[{message:{content:JSON.stringify(payload)}}],usage:{total_tokens:7} });
   });
   const result = await originateProjects('test', { priorities:[policy],projects:[] }, { findings:[localCapability] }, {});
-  assert.deepEqual(names,['project_opportunities','project_concepts']);
+  assert.deepEqual(names,['project_opportunities','project_concepts','project_concepts']);
+  assert.equal(result.concepts[0].role,'Financier');
   assert.equal(result.concepts[0].score.coverage,20);
   assert.equal(result.concepts[0].readiness,'early_concept');
   assert.equal(result.concepts[0].budget,null);
@@ -172,11 +175,11 @@ test('documented capability and policy produce linked opportunities before conce
   assert.equal(unknown.concepts[0].score.coverage, 0);
   assert.equal(result.concepts[0].decision,'hold');
   assert.equal(result.exclusions[0].statement_id,'op-2');
-  assert.equal(result.tokens,14);
+  assert.equal(result.tokens,21);
   const unsupported = await originateProjects('test', { priorities:[policy],projects:[] },
     { findings:[{...localCapability,origin:'user_input'}] }, {});
   assert.deepEqual(unsupported.concepts,[]);
-  assert.equal(names.length,2);
+  assert.equal(names.length,3);
 });
 
 test('a failed funder source does not suppress independently verified terms', async context => {
@@ -197,6 +200,17 @@ test('a failed funder source does not suppress independently verified terms', as
   assert.equal(result.matrix[0].fit, 'Unknown');
   assert.match(result.criteria[0].source, /adaptation-fund\.org/);
   assert.ok(result.gaps.length);
+});
+
+test('bank product text alone cannot replace a missing country condition or imply an offer',async t=>{
+  t.mock.method(globalThis,'fetch',async url=>{
+    if(url.endsWith('/ibrd')) return new Response('to governments at the national and subnational levels');
+    if(url.includes('ida.worldbank.org')) return new Response('supporting low-income countries by providing grants and concessional loans');
+    return new Response('',{status:503});
+  });
+  const result=await researchFunding([{id:'one',title:'Fixture'}]);
+  assert.deepEqual(result.matrix.map(r=>[r.route,r.complete_terms,r.fit]),[
+    ['World Bank IBRD',false,'Unknown'],['World Bank IDA',true,'Unknown']]);
 });
 
 test('EBRD private lending requires an unmarked country listing and all the quoted loan checks',async t=>{

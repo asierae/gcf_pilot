@@ -50,7 +50,7 @@ export interface ApiUser {
   id: string;
   username: string;
   email: string;
-  role: "admin" | "superadmin" | "applicant";
+  role: "admin" | "superadmin" | "applicant" | "expert";
   status: "active" | "pending" | "suspended";
   organizationId?: string;
   organizationName?: string;

@@ -3,6 +3,7 @@ export interface PolicyExcerpt {
   complete_sentences?: boolean;
   status_quote?: string;
   submission_registry?: string;
+  publication_index?: string;
   submitted_at?: string;
   period_quote?: string;
   territory_quote?: string;

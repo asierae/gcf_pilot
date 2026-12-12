@@ -6,21 +6,33 @@ import { chromium } from 'playwright-core';
 export async function inspectPortal(worker, env, assessment, signedUrl) {
   const browser = await chromium.launch({channel:process.env.OI_BROWSER || 'chrome'});
   const origin = 'https://portal.invalid';
+  const violations=[];
+  async function audit(page,selector) {
+    if (!process.env.OI_AXE_PATH) return;
+    if (!await page.evaluate(()=>!!window.axe)) await page.addScriptTag({path:process.env.OI_AXE_PATH});
+    const issues=await page.evaluate(async root=>{
+      const results=await window.axe.run(document.querySelector(root),{
+        runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']},
+      });
+      return results.violations.flatMap(v=>v.nodes.map(n=>`${v.id}: ${n.target} ${n.failureSummary}`));
+    },selector);
+    violations.push(...issues.map(issue=>`${selector} ${issue}`));
+  }
   const types = {js:'text/javascript', css:'text/css', json:'application/json', html:'text/html', svg:'image/svg+xml'};
   try {
-    for (const id of ['one','two','admin']) {
+    for (const id of ['one','two','admin','other']) {
       const context = await browser.newContext({viewport:{width:360,height:800},serviceWorkers:'block'});
       const page = await context.newPage();
       page.setDefaultTimeout(6000);
       await page.addInitScript(user=>{
-        sessionStorage.setItem('current_user',JSON.stringify({id:user,username:user,organizationId:user,role:user==='admin'?'admin':'applicant',name:user}));
+        sessionStorage.setItem('current_user',JSON.stringify({id:user,username:user,organizationId:user,role:user==='other'?'expert':user==='admin'?'admin':'applicant',name:user}));
         sessionStorage.setItem('api_token',user);
       },id);
       await page.route('**/*',async route=>{
         const request=route.request();
         const url=new URL(request.url());
         if (url.origin!==origin) return route.abort();
-        if (url.pathname.startsWith('/api/opportunity-intelligence/') || url.pathname.startsWith('/api/admin/opportunity-policy-')) {
+        if (url.pathname.startsWith('/api/opportunity-intelligence/') || url.pathname.startsWith('/api/admin/opportunity-')) {
           const response=await worker.fetch(new Request(url,{method:request.method(),headers:request.headers(),
             body:request.postDataBuffer() ?? undefined}),env);
           return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
@@ -31,6 +43,29 @@ export async function inspectPortal(worker, env, assessment, signedUrl) {
         if (!body) return route.fulfill({status:404});
         return route.fulfill({body,contentType:types[path.split('.').at(-1)] ?? 'application/octet-stream'});
       });
+      if (id==='other') {
+        for(const target of ['/settings/users','/opportunity-intelligence','/stage1']) {
+          await page.goto(origin+target);
+          await page.waitForURL(origin+'/settings/opportunity-reviews');
+          await page.locator('app-expert-review .oi-request').waitFor();
+          assert.equal(await page.locator('app-expert-review .oi-request').count(),1);
+          assert.equal(await page.getByText('Funding taxonomy').count(),0);
+          assert.equal(await page.getByText('Assign to me →').count(),0);
+        }
+        const open=page.getByRole('button',{name:/Open review/});
+        await audit(page,'app-expert-review');
+        await open.press('Enter');
+        await page.locator('#oi-review-heading:focus').waitFor();
+        await page.getByRole('button',{name:'Research',exact:true}).click();
+        await page.getByRole('heading',{name:'Investment committee brief'}).waitFor();
+        await audit(page,'app-expert-review');
+        await page.getByRole('button',{name:/Opportunity reviews/}).press('Enter');
+        await page.locator('.oi-request button:focus').waitFor();
+        assert.ok(await open.evaluate(el=>el===document.activeElement));
+        assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'360px review queue overflow');
+        await context.close();
+        continue;
+      }
       if (id==='admin') {
         await page.goto(`${origin}/settings/opportunity-sources`);
         const registry=page.locator('app-policy-registry');
@@ -54,6 +89,13 @@ export async function inspectPortal(worker, env, assessment, signedUrl) {
         } finally { pending.resolve(); }
         await registry.getByText(/Administrator refresh/).waitFor();
         assert.equal(await activity.count(),0);
+        await audit(page,'app-policy-registry');
+        const add=registry.getByRole('button',{name:/Add manual source/});
+        await add.press('Enter');
+        await registry.getByRole('dialog').waitFor();
+        await audit(page,'app-policy-registry dialog');
+        await page.keyboard.press('Escape');
+        assert.ok(await add.evaluate(el=>el===document.activeElement));
         await registry.getByRole('button',{name:'View saved results'}).click();
         await registry.getByText(/Administrator refresh/).waitFor();
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'360px registry overflow');
@@ -96,8 +138,10 @@ export async function inspectPortal(worker, env, assessment, signedUrl) {
         await root.locator('.cs-search').press('Escape');
         await root.locator('#oi-country:focus').waitFor();
       }
+      await audit(page,'app-opportunity-intake');
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'360px viewport overflow');
       await context.close();
     }
+    assert.deepEqual([...new Set(violations)],[]);
   } finally { await browser.close(); }
 }

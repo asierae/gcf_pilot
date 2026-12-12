@@ -97,9 +97,8 @@ npx wrangler secret put GROQ_API_KEY
 
 Opportunity Intelligence can finish a structured research call through Gemini
 when Groq answers HTTP 429. Only the same prompt, schema and literal-citation
-validation are reused; the public-policy browser search stays Groq-only and a
-rate-limited search is reported as a gap. The optional model defaults to
-`gemini-3.5-flash-lite`, whose free daily quota covers this fallback, and can
+validation are reused. The optional model defaults to
+`gemini-3.5-flash-lite`, subject to provider quota and billing, and can
 be overridden with the `GEMINI_MODEL` var.
 
 ```powershell
@@ -133,13 +132,19 @@ Optional Worker variables:
 
 - `OPPORTUNITY_DAILY_JOB_LIMIT`: new jobs per organisation and UTC day (0 pauses new work).
 - `OPPORTUNITY_STAGE_TOKEN_LIMIT`: positive integer per stage. Structured calls reserve
-  input bytes and cap output. Browser search usage is known only after the tool runs.
+  input bytes and cap output. For Opportunity Intelligence, policy discovery checks
+  official publications first, then uses a structured URL lookup with a separate
+  ceiling of 2,200 tokens within the stage budget. It does not delegate browsing
+  to the model. Only the Worker can retrieve candidate publications, with
+  allowlisted HTTPS hosts and independent verification of the cited evidence.
   `OPPORTUNITY_USD_PER_MILLION` is a blended estimate, not the provider invoice;
   without a configured rate, the cost is unknown. Unreported provider usage and
   failed attempts may be missing.
 - `OPPORTUNITY_REVIEWER_ID`: active internal admin/superadmin user ID. Otherwise the
   request enters the unassigned queue. Only the assigned identity can open the
-  report, read attachments or publish. Superadmins can reassign by username.
+  report, read attachments or publish. Superadmins select an active reviewer
+  from the request dropdown. The `expert` role is assignment-only, with no
+  access to unassigned cases, administration, policy management or taxonomy.
   `OPPORTUNITY_REVIEW_ETA` and `OPPORTUNITY_REVIEW_FEE` are displayed before consent.
 - `OPPORTUNITY_ATTACHMENT_RETENTION_DAYS`: optional positive number of days after
   validation to retain additional review attachments. Expiry removes those R2
@@ -153,6 +158,43 @@ pathways require an HTTPS source, curator-verified excerpt, question and expiry
 date to enter the shortlist. Operator URLs are citations only, never fetch targets.
 The standard funding checks use fixed official sources. Old editions are not
 recomputed on export. Both PDF and JSON exports are authenticated and audited.
+
+`origination-2.10` adds regional screening and a 55-route base catalogue,
+including separate public/private windows. A source link is not proof of fit.
+The detailed matrix retains at most ten distinct routes across all concepts.
+For local OCR, up to four independent year headers on a page, optional notes
+columns and aligned high-confidence cells allow a column-preserving transcript.
+`[blank]` means unread, not zero. Scans
+remain excluded from scoring and require independent human verification.
+
+Financial tables also accept explicit reversed scales (`Thousands of USD`,
+`millones de EUR`) and a labelled notes column before the years. A note
+number is never an amount. For private investment with political risk cover,
+both IFC and MIGA must have separately linked terms for the same concept.
+The documented capability must identify cross-border exposure, cover and
+the matching political risk. Insurance is not additional project capital.
+The committee brief uses the saved score, coverage, confidence, readiness,
+primary route and first critical check per concept. IFC equity with EBRD or
+EIB debt is shown as separate alternatives, never cumulative commitments.
+
+After building Angular, run the browser checks with `OI_UI_TEST=1` and
+`node --test scripts/opportunity-intake.test.mjs`. Set `OI_AXE_PATH` to an
+absolute path to a local axe-core `axe.min.js` (tested with 4.10.3) to run
+WCAG 2.0/2.1 A/AA automated checks against the sampled module views.
+
+Run `npm run opportunity:simulate` for six offline scenarios with the actual
+Worker router and scheduler, in-memory SQLite and synthetic documents, websites
+and AI responses. No keys are needed. Tests check PDF and JSON exports in
+memory, including recovery after quota exhaustion and evidence-only editing
+when the simulated provider selects invalid references. No simulation switch
+exists in the deployed Worker. These tests are not pilot measurements.
+
+Run `node --env-file=.dev.vars scripts/opportunity-live.mjs --resume` from the
+repository root to exercise the providers using the built-in synthetic UK case.
+This consumes live quota. The CLI writes synthetic intermediate results only
+to the OS temporary directory under `opencode/oi-synthetic-*.json`, keyed by
+code and model configuration. Resume accepts checkpoints for one hour.
+Successful runs remove the checkpoint. Omit `--resume` for a fresh run.
 
 `origination-2.3` adds IFC private investment and blending principles, MIGA
 non-commercial risk cover and EBRD private-sector lending. An official check is

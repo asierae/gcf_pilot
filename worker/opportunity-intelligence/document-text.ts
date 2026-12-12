@@ -16,7 +16,25 @@ function pageTables(spans:Span[],page:number) {
     if (row && Math.abs(y(row[0])-y(span))<=2) row.push(span);
     else rows.push([span]);
   }
-  for (const row of rows) row.sort((a,b)=>x(a)-x(b));
+  // PDF generators often emit one span per word. Join adjacent words only
+  // in the label column; never concatenate adjacent numeric cells.
+  const parts=new Map<Span,Span[]>();
+  for (const row of rows) {
+    row.sort((a,b)=>x(a)-x(b));
+    let n=1;
+    while (n<row.length && n<8) {
+      const gap=x(row[n])-x(row[n-1])-row[n-1].width;
+      if (gap<0 || gap>8 || !/^[\p{L}\p{M}’' ()]+$/u.test(row[n].str)) break;
+      n++;
+    }
+    if (n>1 && /^[\p{L}\p{M}’' ()]+$/u.test(row[0].str)) {
+      const words=row.splice(0,n);
+      const last=words[n-1];
+      const combined={...words[0],str:words.map(s=>s.str.trim()).join(' '),width:x(last)+last.width-x(words[0])};
+      parts.set(combined,words);
+      row.unshift(combined);
+    }
+  }
   for (let i=0;i<rows.length && sections.length<2;i++) {
     let header=rows[i];
     let firstData=i+1;
@@ -52,13 +70,15 @@ function pageTables(spans:Span[],page:number) {
     if (!table?.entries.length) continue;
     const count=table.citation.split('\n').length+firstData-i-1;
     sections.push({section:`Page ${page}, table ${sections.length+1}`,text:table.citation,format:'pdf'});
-    for (const row of rows.slice(i,i+count)) for (const span of row) used.add(span);
+    for (const row of rows.slice(i,i+count)) for (const span of row) {
+      for (const part of parts.get(span) ?? [span]) used.add(part);
+    }
     i+=count-1;
   }
   return {sections,used};
 }
 
-export async function pdfSections(bytes: Uint8Array, limit: number, accounting=false,scanPages?:number[],complexPages?:number[]): Promise<DocumentSection[]> {
+export async function pdfSections(bytes: Uint8Array, limit: number, accounting=false,scanPages?:number[],complexPages?:number[],selectedPages?:ReadonlySet<number>): Promise<DocumentSection[]> {
   const { getDocument } = await import('unpdf/pdfjs');
   const task = getDocument({ data: bytes, disableFontFace: true,
     useSystemFonts: false, useWorkerFetch: false, maxImageSize: 0 });
@@ -66,6 +86,7 @@ export async function pdfSections(bytes: Uint8Array, limit: number, accounting=f
     const pdf = await task.promise;
     const sections: DocumentSection[] = [];
     for (let number = 1; number <= Math.min(limit, pdf.numPages); number++) {
+      if (selectedPages && !selectedPages.has(number)) continue;
       const page = await pdf.getPage(number);
       const content = await page.getTextContent();
       const spans=content.items.filter(item=>'str' in item);

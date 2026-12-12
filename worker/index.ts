@@ -3228,7 +3228,7 @@ function clientIp(request: Request): string {
 }
 
 /** A per-user staff session, or null for anonymous requests and shared tokens. */
-async function sessionActor(env: Env, token: string): Promise<StaffActor | null> {
+async function sessionActor(env: Env, token: string, reviewOnly = false): Promise<StaffActor | null> {
   if (!token) return null;
   if (env.API_TOKEN && safeEqual(token, env.API_TOKEN)) return null;
   return env.DB.prepare(`SELECT s.user_id AS id,
@@ -3236,7 +3236,7 @@ async function sessionActor(env: Env, token: string): Promise<StaffActor | null>
     CASE WHEN s.legacy_name IS NOT NULL THEN 'admin' ELSE u.role END AS role
     FROM staff_sessions s LEFT JOIN users u ON u.id=s.user_id
     WHERE s.digest=? AND s.expires_at>CURRENT_TIMESTAMP AND
-    (s.legacy_name IS NOT NULL OR (u.status='active' AND u.role IN ('admin','superadmin')))`)
+    (s.legacy_name IS NOT NULL OR (u.status='active' AND u.role IN ('admin','superadmin'${reviewOnly ? ",'expert'" : ''})))`)
     .bind(await sessionDigest(token)).first<StaffActor>();
 }
 
@@ -3300,7 +3300,7 @@ async function recordLogin(
     }),
   ];
   let token: string | undefined;
-  if (user.role === 'admin' || user.role === 'superadmin' || user.role === 'applicant') {
+  if (['admin','superadmin','expert','applicant'].includes(user.role)) {
     token = randomToken();
     statements.push(env.DB.prepare("DELETE FROM staff_sessions WHERE expires_at <= CURRENT_TIMESTAMP"),
       env.DB.prepare("INSERT INTO staff_sessions VALUES (?, ?, ?, datetime('now','+7 days'))")
@@ -3599,7 +3599,7 @@ async function listUsers(env: Env): Promise<Response> {
 function readUserInput(body: JsonObject): {
   username: string;
   email: string;
-  role: 'admin' | 'superadmin' | 'applicant';
+  role: 'admin' | 'superadmin' | 'expert' | 'applicant';
   status: 'active' | 'pending' | 'suspended';
   organizationId?: string;
   organizationName?: string;
@@ -3618,7 +3618,7 @@ function readUserInput(body: JsonObject): {
     throw new HttpError(400, 'Enter a valid email address.');
   }
 
-  const role = body.role === 'superadmin' || body.role === 'admin' ? body.role : 'applicant';
+  const role = body.role === 'superadmin' || body.role === 'admin' || body.role === 'expert' ? body.role : 'applicant';
   const status =
     body.status === 'active' || body.status === 'suspended'
       ? body.status
@@ -3629,9 +3629,9 @@ function readUserInput(body: JsonObject): {
     email,
     role,
     status,
-    organizationId: optionalString(body.organizationId),
-    organizationName: optionalString(body.organizationName),
-    organizationAcronym: optionalString(body.organizationAcronym),
+    organizationId: role==='expert' ? undefined : optionalString(body.organizationId),
+    organizationName: role==='expert' ? undefined : optionalString(body.organizationName),
+    organizationAcronym: role==='expert' ? undefined : optionalString(body.organizationAcronym),
   };
 }
 
@@ -3710,7 +3710,7 @@ async function updateUser(
   if (!EMAIL_PATTERN.test(email)) {
     return json({ error: 'Enter a valid email address.' }, 400);
   }
-  const role = body.role === 'superadmin' || body.role === 'admin' || body.role === 'applicant' ? body.role : row.role;
+  const role = body.role === 'superadmin' || body.role === 'admin' || body.role === 'expert' || body.role === 'applicant' ? body.role : row.role;
   if ((role === 'superadmin' || row.role === 'superadmin') && actors.get(request)?.role !== 'superadmin') throw new HttpError(403, 'Superadmin required.');
   const status =
     body.status === 'active' || body.status === 'pending' || body.status === 'suspended'
@@ -3740,9 +3740,9 @@ async function updateUser(
       email,
       role,
       status,
-      optionalString(body.organizationId) ?? row.organization_id,
-      optionalString(body.organizationName) ?? row.organization_name,
-      optionalString(body.organizationAcronym) ?? row.organization_acronym,
+      role==='expert' ? null : optionalString(body.organizationId) ?? row.organization_id,
+      role==='expert' ? null : optionalString(body.organizationName) ?? row.organization_name,
+      role==='expert' ? null : optionalString(body.organizationAcronym) ?? row.organization_acronym,
       role,
       email,
       new Date().toISOString(),
@@ -7541,7 +7541,7 @@ async function opportunityIntake(request: Request, env: Env, path: string): Prom
         WHERE id=? AND organisation_id=? AND created_by=? AND revision=? AND consent_at IS NOT NULL
         AND (? IS NULL OR (SELECT COUNT(*) FROM opportunity_research WHERE organisation_id=?
           AND created_at>=date('now')) < ?)`)
-        .bind(crypto.randomUUID(), JSON.stringify(input), env.GROQ_MODEL || GROQ_MODEL, 'origination-2.9', ...params,dailyLimit,tenant,dailyLimit).run();
+        .bind(crypto.randomUUID(), JSON.stringify(input), env.GROQ_MODEL || GROQ_MODEL, 'origination-2.10', ...params,dailyLimit,tenant,dailyLimit).run();
       job = await currentJob();
       if (!job && dailyLimit !== null) {
         const usage = await env.DB.prepare(`SELECT COUNT(*) AS used FROM opportunity_research
@@ -7695,14 +7695,16 @@ async function handleApi(request: Request, env: Env, path: string): Promise<Resp
     return saved ? json(saved) : json({ error: 'Reload the latest taxonomy before editing.' },409);
   });
   const reviewRoute = /^\/api\/admin\/opportunity-reviews(?:\/([\w-]+)(?:\/(assign|start|question|export|audit|files|override-score)(?:\/([\w-]+)(\/link)?)?)?)?$/.exec(path);
-  if (reviewRoute) return withAdmin(env, request, async () => {
+  if (reviewRoute) {
     const [,id,action,fileId,link] = reviewRoute;
-    const actor = actors.get(request);
-    if (!actor) return json({ error: 'An individual reviewer session is required.' },403);
+    const actor = await sessionActor(env,bearerToken(request),true);
+    if (!actor) return json({ error: 'An individual reviewer session is required.' },401);
+    actors.set(request,actor);
+    if (actor.role==='expert' && action==='assign') return json({error:'Assignment requires an administrator.'},403);
     if (id === 'reviewers' && !action && method === 'GET') {
       if (actor.role !== 'superadmin') return json({error:'Superadmin required for reassignment.'},403);
       return json((await env.DB.prepare(`SELECT username FROM users
-        WHERE status='active' AND role IN ('admin','superadmin') AND id<>? ORDER BY username`)
+        WHERE status='active' AND role IN ('admin','superadmin','expert') AND id<>? ORDER BY username`)
         .bind(actor.id).all()).results);
     }
     if (!id && method === 'GET') return json((await env.DB.prepare(`SELECT r.id,r.revision,r.assessment_id,t.status,
@@ -7740,13 +7742,13 @@ async function handleApi(request: Request, env: Env, path: string): Promise<Resp
       LEFT JOIN users u ON u.id=t.reviewer_id
       LEFT JOIN opportunity_review_drafts d ON d.research_id=r.id AND d.reviewer_id=t.reviewer_id
       WHERE r.status='completed'
-      AND (t.reviewer_id IS NULL OR t.reviewer_id=? OR ?='superadmin')
-      ORDER BY t.status='validated', flags DESC,t.updated_at`).bind(actor.id,actor.id,actor.role).all()).results);
+      AND ((t.reviewer_id IS NULL AND ?!='expert') OR t.reviewer_id=? OR ?='superadmin')
+      ORDER BY t.status='validated', flags DESC,t.updated_at`).bind(actor.id,actor.role,actor.id,actor.role).all()).results);
     if (!id) return methodNotAllowed('GET');
     if (action === 'assign' && method === 'POST') {
       const { reviewer } = await readJson<{ reviewer?: string }>(request);
       if (reviewer && actor.role !== 'superadmin') return json({ error: 'Superadmin required for reassignment.' },403);
-      const target = reviewer ? (await env.DB.prepare(`SELECT id FROM users WHERE username=? AND role IN ('admin','superadmin') AND status='active'`)
+      const target = reviewer ? (await env.DB.prepare(`SELECT id FROM users WHERE username=? AND role IN ('admin','superadmin','expert') AND status='active'`)
         .bind(reviewer).first<{ id: string }>())?.id : actor.id;
       if (!target) return json({ error: 'Active reviewer not found.' },400);
       const assigned = await env.DB.prepare(`UPDATE opportunity_tasks SET reviewer_id=?,
@@ -7855,7 +7857,7 @@ async function handleApi(request: Request, env: Env, path: string): Promise<Resp
       AND coalesce((SELECT revision FROM opportunity_review_drafts WHERE research_id=?),0)=? RETURNING version`)
       .bind(id,version+1,actor.username,decision,rationale.trim(),assessment.trim(),JSON.stringify(scoring),id,version,id,actor.id,id,draft?.revision ?? 0).first();
     return published ? json(published,201) : json({ error: 'A new version was published. Reload before reviewing.' },409);
-  });
+  }
   if (path === '/api/admin/opportunity-policy-search') {
     return withAdmin(env,request,async()=>{
       if (method!=='GET' && method!=='POST') return methodNotAllowed('GET, POST');

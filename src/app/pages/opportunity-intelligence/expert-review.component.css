@@ -4,6 +4,8 @@
 .oi-filters [aria-pressed=true] { border-color: var(--oi-gold); color: var(--oi-gold); background: #e8c06a10; }
 nav { border-bottom: 1px solid var(--oi-line); padding-bottom: 1rem; scroll-margin-top: 100px; }
 .oi-tools input[type=search] { max-width: 22rem; }
+.oi-tools h2 span { font-size: .8rem; color: var(--oi-muted); font-weight: 500; }
+h1, .oi-actions button { scroll-margin-block: 6rem; }
 .oi-request { display: grid; grid-template-columns: minmax(0,1.3fr) minmax(0,1fr) minmax(9rem,.65fr); align-items: start; gap: 1rem; border-top: 1px solid var(--oi-line); padding: 1.25rem 0; margin-top: 1rem; }
 .oi-request h3, .oi-request p { margin: .35rem 0 .65rem; }
 .oi-request details { margin: 0; padding: 0; background: none; border: 0; color: var(--oi-muted); font-size: .78rem; }

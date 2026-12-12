@@ -1,6 +1,7 @@
 import { getDocument } from 'unpdf/pdfjs';
 import Tesseract from 'tesseract.js';
 import type { LocalReading } from '../../models/opportunity-intake';
+import { scanColumns } from './scan-columns';
 
 /** Everything, including worker code and language data, is served from this origin. */
 export async function readScans(files:{id:string;pdf:Blob}[],language:string,progress:(value:string)=>void,
@@ -33,8 +34,9 @@ export async function readScans(files:{id:string;pdf:Blob}[],language:string,pro
           canvas.height=Math.ceil(viewport.height);
           try {
             await sheet.render({canvas,viewport}).promise;
-            const {data}=await engine.recognize(canvas);
-            const excerpt=data.text.trim().slice(0,1600);
+            const {data}=await engine.recognize(canvas,{}, {text:true,blocks:true});
+            const words=data.blocks?.flatMap(block=>block.paragraphs.flatMap(p=>p.lines.flatMap(line=>line.words))) ?? [];
+            const excerpt=scanColumns(words) ?? data.text.trim().slice(0,1600);
             if (excerpt) readings.push({id,page,excerpt});
           } finally {
             canvas.width=canvas.height=0;

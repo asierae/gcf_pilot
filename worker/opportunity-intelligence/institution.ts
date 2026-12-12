@@ -62,7 +62,9 @@ function validate(content: string, sources: InstitutionSource[]) {
       const after = /[.!?;]\s*$/.test(item.excerpt) && !/^\d/.test(source.text.slice(end)) ? '' :
         source.text.slice(end).split(/(?<=[.!?;])\s+|\n/)[0];
       const context = (before+item.excerpt+after).trim();
+      const ambiguous=source.text.lastIndexOf(item.excerpt)!==start;
       if (item.category==='financial_fact') {
+        if (ambiguous) throw new Error('Ambiguous financial citation. Include the full unique line.');
         const numeric=context.replace(/[٠-٩]/g,d=>String(d.charCodeAt(0)-1632));
         if (!/\b(?:FY)?(?:19|20)\d{2}\b/i.test(numeric) ||
             !context.match(/\b[A-Z]{3}\b/g)?.some(code=>currencies.has(code)) ||
@@ -71,7 +73,10 @@ function validate(content: string, sources: InstitutionSource[]) {
         if (truncated) throw new Error('Unsupported financial fact.');
         return {category:item.category,source_id:source.id,origin:source.origin,excerpt:context};
       }
-      if (/\b(?:not|never|cannot|unable|prohibited|no (?:prior |direct )?(?:experience|authority|capacity|mandate)|(?:plans?|intends?|aims?|hopes?|seeks?|aspires?) to|would like to|subject to approval|doesn['’]t|hasn['’]t|will (?:start|begin)|no (?:tiene|cuenta|puede)|pretende|aspira a|ne (?:dispose|peut) pas)\b/i.test(context)) {
+      const thirdParty=/\b(?:our |the )?(?:partners?|contractors?|consultants?|borrowers?|suppliers?|affiliates?|subsidiar(?:y|ies))\s+(?:alone\s+)?(?:(?:has|have|had|will)\s+)?(?:finance|manage|implement|deliver|operate|administer|issue|fund|provide|build|built|lend|lent|originate)\w*\b/i;
+      if (ambiguous || thirdParty.test(context) ||
+          /\b(?:not|never|cannot|unable|prohibited|no (?:prior |direct )?(?:experience|authority|capacity|mandate)|(?:plans?|intends?|aims?|hopes?|seeks?|aspires?) to|would like to|subject to approval|doesn['’]t|hasn['’]t|will (?:start|begin)|no (?:tiene|cuenta|puede|ha|hemos|gestiona|financia)|pretende|aspira a|ne (?:dispose|peut) pas|n['’]a (?:jamais|pas))\b/i.test(context) ||
+          /(?:未曾|尚未|计划将|не осуществля|не имеем|لم نقم|لا نملك|chưa từng)/iu.test(context)) {
         return {category:'unverified_capability',source_id:source.id,origin:source.origin,excerpt:context};
       }
       return {category:item.category,source_id:source.id,origin:source.origin,excerpt:context};
@@ -108,7 +113,7 @@ Use verification questions for unknown roles, missing permissions and material d
 An ambition is not a capability. A financier is not a contractor. Assets are not deployable capital.
 Never infer permissions, approval, government endorsement, readiness or funding interest. Do not compute scores.
 Return at most 12 findings; return none when unsupported. List up to 8 concise verification questions in British English.
-Questions must not introduce new figures, actors or facts. Do not contact anyone.`;
+Questions must end with ? and must not introduce new figures, actors or facts. Do not contact anyone.`;
   const result=await structuredResearch(apiKey, 'institutional_evidence', prompt, schema, { untrusted_sources: prose },
     text => validate(text, prose), providers);
   return {...result,findings:[...result.findings,...tables]};

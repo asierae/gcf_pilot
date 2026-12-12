@@ -120,6 +120,7 @@ export class LoginComponent implements OnInit {
   }
 
   private redirectUser(): void {
-    void this.router.navigate([this.authService.isAdmin ? '/dashboard/overview' : '/dashboard/applicant']);
+    void this.router.navigate([this.authService.isExpert ? '/settings/opportunity-reviews' :
+      this.authService.isAdmin ? '/dashboard/overview' : '/dashboard/applicant']);
   }
 }

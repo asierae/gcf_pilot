@@ -1,5 +1,6 @@
 import { boundedBytes } from './document-text';
 import { exactCountryCode } from '../../src/app/shared/data/countries';
+import { mandate } from './mandates';
 
 const source = 'https://www.greenclimate.fund/access-funding/simplified-approval-process';
 const adaptationFund = 'https://www.adaptation-fund.org/apply-funding/';
@@ -60,7 +61,30 @@ const requirements = [
     ['blend-viability','Impact achieved by each operation should aim to be sustainable and contribute towards commercial viability','What transition plan would sustain commercial viability without ongoing subsidy?'],
     ['blend-distortion','minimizes the risk of market distortion or crowding out private finance','What evidence rules out displacement of private finance or undue market distortion?'],
   ]),
+  ...terms('World Bank IBRD','Sovereign borrowing',mandate('World Bank IBRD').source!,[
+    ['ibrd-borrower','to governments at the national and subnational levels','Which public entity is authorised to borrow and service the debt?'],
+    ['ibrd-country','In addition to middle-income countries, IBRD lends to creditworthy poorer countries that are also eligible for IDA support','What is the current country lending classification and borrowing capacity?'],
+  ]),
+  ...terms('World Bank IDA','Sovereign borrowing',mandate('World Bank IDA').source!,[
+    ['ida-window','supporting low-income countries by providing grants and concessional loans','Confirm the current country allocation, borrower and grant or credit terms.'],
+  ]),
+  ...terms('Climate Investment Funds','Concessional finance',mandate('Climate Investment Funds').source!,[
+    ['cif-access','working exclusively through six AAA-rated multilateral development banks','Which participating MDB and approved country investment plan would cover the activity?'],
+    ['cif-terms','CIF provides highly concessional funding, including grants, and emphasizes co-financing','What co-financing and concessionality justification are documented?'],
+  ]),
+  ...['Asian Development Bank','Asian Development Bank / sovereign'].flatMap((route,i)=>terms(route,
+    i?'Sovereign loan':'Non-sovereign finance',mandate(route).source!,[
+      [`adb-${i}-country`,'ADB supports projects in developing member countries that create economic and development impact',
+        'Is the country currently open for operations, and what measurable development impact is expected?'],
+      [`adb-${i}-channel`,'delivered through both public and private sector operations',i?
+        'Which public borrower has authority and debt headroom?':'Which enterprise or non-sovereign borrower can demonstrate repayment capacity?'],
+    ])),
+  ...['EIB','EIB / sovereign'].flatMap((route,i)=>terms(route,i?'Public loan':'Private loan',mandate(route).source!,[
+    [`eib-${i}-access`,'We lend to the public and private sectors',i?'Which public borrower and geographic mandate apply?':'What company or intermediary can document access to a current facility?'],
+    [`eib-${i}-cost`,'We typically cover up to 50% of a project’s total cost with loans starting at €25 million and even lower amounts in some cases','What loan size and co-finance are supported, and does an exception require confirmation?'],
+  ])),
 ];
+export function routeTerms(route:string) { return requirements.find(item=>item.route===route); }
 export const officialRoutes = new Set(requirements.map(item=>item.route));
 
 async function publicPage(url: string) {

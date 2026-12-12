@@ -5,15 +5,17 @@ import { gateOptions } from '../../src/app/models/opportunity-workflow';
 import { methodologyVersion } from './scoring';
 import { financingStructures } from './financing-structures';
 import { quantities } from './quantities';
+import { mandate } from './mandates';
+import { routeTerms } from './funding';
 
 // Catalogue entries are research candidates, not verified offers or evidence of eligibility.
 const groups: Record<string,string[]> = {
   'Climate funds': ['Green Climate Fund','Simplified Approval Process','Project Preparation Facility','Global Environment Facility',
     'Special Climate Change Fund · Window A','Special Climate Change Fund · Window B','Adaptation Fund','Climate Investment Funds','Fund for Responding to Loss and Damage','Regional climate funds'],
-  'Development banks': ['World Bank IBRD','World Bank IDA','IFC','MIGA','African Development Bank','Asian Development Bank','IDB','EBRD','EIB','AIIB','Islamic Development Bank','CAF'],
+  'Development banks': ['World Bank IBRD','World Bank IDA','IFC','MIGA','African Development Bank','Asian Development Bank','IDB','EBRD','EIB','AIIB','Islamic Development Bank','CAF','Regional banks'],
   'Bilateral finance': ['KfW','FMO','British International Investment','Proparco','DEG','US DFC','JICA','AFD','Sida'],
   'Public finance': ['National climate funds','National development banks','Sector ministries','Subnational programmes','Sovereign green bonds'],
-  'Private and blended finance': ['Commercial loans','Impact equity','Infrastructure funds','Private equity','Institutional investors','Blended finance','Guarantees and insurance','Philanthropic grants'],
+  'Private and blended finance': ['Commercial loans','Impact equity','Infrastructure funds','Private equity','Institutional investors','Blended finance','Guarantees and insurance','Philanthropic grants','Catalytic capital'],
 };
 export const initialCatalog: RouteRule[] = Object.entries(groups).flatMap(([category,names]) => names.flatMap(route => {
   const multi = category === 'Development banks' && !['World Bank IBRD','World Bank IDA','IFC','MIGA'].includes(route);
@@ -26,7 +28,14 @@ export const initialCatalog: RouteRule[] = Object.entries(groups).flatMap(([cate
       route === 'Project Preparation Facility' ? 'Technical assistance' : '',
   };
   return multi ? [{...base,operation:'Non-sovereign'}, {...base,route:route+' / sovereign',operation:'Sovereign borrowing'}] : [base];
-}));
+})).map(rule=>{
+  const profile=mandate(rule.route);
+  const terms=routeTerms(rule.route);
+  return {...rule,source:terms?.source ?? profile.source ?? '',countries:profile.countries?.slice() ?? [],
+    instrument:rule.instrument || profile.instrument || terms?.type || '',
+    operation:rule.operation || (['FMO','British International Investment','Proparco','DEG','US DFC','Commercial loans','Impact equity','Private equity','Infrastructure funds','Institutional investors'].includes(rule.route)
+      ? 'Private sector' : profile.instrument || terms?.type || '')};
+});
 
 export function validCatalog(value: unknown): value is RouteRule[] {
   if (!Array.isArray(value) || !value.length || value.length > 100) return false;
@@ -52,9 +61,8 @@ export function screenLandscape(routes: RouteRule[], country: string | null, pre
     const { route, category, source, operation } = rule;
     const exclusions = preferences['excluded'];
     const excluded = [operation,rule.instrument,route==='EBRD'?'Commercial debt':''].find(v=>v && Array.isArray(exclusions) && exclusions.includes(v));
-    const bank = route.split(' / ')[0];
-    const outside = (country === 'KE' && bank === 'Asian Development Bank') ||
-      (country === 'VN' && bank === 'African Development Bank');
+    const profile=mandate(route);
+    const outside = !!country && !!profile.countries && !profile.countries.includes(country);
     const filters = {
       geography: outside ? 'Mismatch' : match(rule.countries, country ?? undefined),
       theme: match(rule.sectors, preferences['sectors']), counterparty: match(rule.counterparties, preferences['type']),
@@ -67,7 +75,8 @@ export function screenLandscape(routes: RouteRule[], country: string | null, pre
       fit: excluded ? 'excluded_by_user' : misses.length ? 'not_applicable' : 'insufficient_evidence',
       reason: excluded ? `Client excluded ${excluded}.` : misses.length ? `Outside ${misses.join(', ')} criteria for ${country ?? 'this market'}.` :
         'No complete set of verified terms and project evidence.',
-      action: excluded || misses.length ? 'Do not shortlist this structure.' : 'Verify current mandate, instruments and access terms before shortlisting.' };
+      action: excluded || misses.length ? 'Do not shortlist this structure.' :
+        profile.check ?? routeTerms(route)?.question ?? 'Verify current mandate, instruments and access terms before shortlisting.' };
   });
 }
 

@@ -2,15 +2,15 @@
   @if (edition) {
     <div>
       <button class="oi-parent" [disabled]="busy" (click)="back()">← Opportunity reviews</button>
-      <h1>{{ edition.output.intelligence?.institution || 'Expert assessment' }}</h1>
+      <h1 tabindex="-1" id="oi-review-heading">{{ edition.output.intelligence?.institution || 'Expert assessment' }}</h1>
     </div>
     @if (editable) { <button class="primary" [disabled]="busy" (click)="save()">Save review draft</button> }
   } @else {
-    <div><small>Opportunity Intelligence</small><h1>Opportunity reviews</h1></div>
+    <div><small>Opportunity Intelligence</small><h1 tabindex="-1">Opportunity reviews</h1></div>
     <button [disabled]="busy" (click)="refreshQueue()">Refresh queue</button>
   }
 </header>
-@if (message) { <p class="oi-note" role="status">{{ message }}</p> }
+<div role="status" aria-atomic="true">@if (message) { <p class="oi-note">{{ message }}</p> }</div>
 @if (!edition) {
 <fieldset [disabled]="busy">
   <div class="oi-filters" aria-label="Filter requests" role="group">
@@ -20,14 +20,14 @@
   </div>
   <section>
     <div class="oi-tools">
-      <h2>Review queue</h2>
+      <h2>Review queue <span role="status" aria-atomic="true">{{ busy ? '…' : visibleQueue.length + ' of ' + queue.length }}</span></h2>
       <input type="search" aria-label="Search requests" placeholder="Institution, country, status or ID" [(ngModel)]="search">
     </div>
     @for (item of visibleQueue; track item.id) {
-      <article class="oi-request">
+      <article class="oi-request" [attr.aria-labelledby]="'oi-name-'+item.id">
         <div>
           <small>{{ item.country }} · Revision {{ item.revision }}</small>
-          <h3>{{ item.institution || item.assessment_id }}</h3>
+          <h3 [id]="'oi-name-'+item.id">{{ item.institution || item.assessment_id }}</h3>
           <span class="oi-status" [attr.data-state]="item.status">{{ item.status.replaceAll('_',' ') }}</span>
           @if (item.mine) { · Assigned to you }
           @else if (item.reviewer) { · {{ item.reviewer }} }
@@ -44,8 +44,8 @@
           </details>
         </div>
         <div class="oi-actions">
-          @if (item.mine) { <button class="primary" (click)="open(item.id)">Open review →</button> }
-          @else if (item.status === 'requested') { <button class="primary" (click)="transition(item.id,'assign')">Assign to me →</button> }
+          @if (item.mine) { <button class="primary" [id]="'oi-open-'+item.id" [attr.aria-describedby]="'oi-name-'+item.id" (click)="open(item.id)">Open review →</button> }
+          @else if (!external && item.status === 'requested') { <button class="primary" (click)="transition(item.id,'assign')">Assign to me →</button> }
           @if (superadmin && item.status !== 'validated') {
             <button [attr.aria-expanded]="assigning === item.id" (click)="chooseReviewer(item.id,item.reviewer)">
               {{ assigning === item.id ? 'Cancel' : 'Assign to another reviewer' }}
@@ -55,16 +55,17 @@
         @if (assigning === item.id) {
           <div class="oi-assign">
             @if (reviewers.length) {
-              <app-option-select [overlay]="true" [disabled]="busy" ariaLabel="Reviewer" placeholder="Select reviewer"
+              <app-option-select inputId="oi-reviewer" [overlay]="true" [disabled]="busy" ariaLabel="Reviewer" placeholder="Select reviewer"
                 searchPlaceholder="Search reviewers…" [options]="reviewers" [(ngModel)]="reviewer" />
               <button class="primary" [disabled]="!reviewer || busy" (click)="transition(item.id,'assign',reviewer)">Assign reviewer</button>
-            } @else { <p>No other active reviewers available.</p> }
+            } @else { <p id="oi-reviewer" tabindex="-1">No other active reviewers available.</p> }
           </div>
         }
       </article>
     } @empty { <p>{{ busy ? 'Loading requests…' : 'No matching requests.' }}</p> }
   </section>
 </fieldset>
+@if (!external) {
 <details><summary>Funding taxonomy</summary>
   <button [disabled]="busy" (click)="editCatalog()">Load current rules</button>
   @if (catalog; as cat) {
@@ -89,6 +90,7 @@
     <button class="primary" [disabled]="busy" (click)="editCatalog(true)">Publish taxonomy revision</button>
   }
 </details>
+}
 }
 <fieldset [disabled]="busy">
   @if (edition; as report) {
@@ -158,7 +160,7 @@
     <button (click)="acceptUnflagged()">Accept unflagged document claims and save</button>
     @for (claim of model.claims; track $index; let i = $index) {
       <details><summary>{{ report.output.findings[i].category }} · {{ report.output.findings[i].source_id }} · {{ claim.action || 'Pending' }}</summary>
-        <blockquote>{{ report.output.findings[i].excerpt }}</blockquote>
+        <blockquote class="oi-transcript" dir="auto">{{ report.output.findings[i].excerpt }}</blockquote>
         <p>{{ report.output.findings[i].origin }}</p>
         @if (report.output.findings[i].origin === 'unverified_scan') {
           <p>Check amounts, signs, units and years against the original page. A review note is required even if you accept the transcription.</p>

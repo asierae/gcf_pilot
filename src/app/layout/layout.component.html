@@ -145,7 +145,11 @@
         [class.sidebar-collapsed]="sidebarCollapsed"
         aria-label="App navigation"
       >
-        @if (authService.isAdmin) {
+        @if (authService.isExpert) {
+          <a class="nav-link" routerLink="/settings/opportunity-reviews" routerLinkActive="active">
+            {{ 'NAV.EXPERT_REVIEWS' | translate }}
+          </a>
+        } @else if (authService.isAdmin) {
           @for (group of adminNavigation; track group.caption) {
             <div class="nav-section">
               <div class="nav-caption" aria-hidden="true">{{ ('NAV.' + group.caption) | translate }}</div>

@@ -14,6 +14,13 @@ for (const names of [
   ['operating expenses','gastos operativos','charges d’exploitation','операционные расходы','营业费用','مصاريف التشغيل','chi phí hoạt động'],
   ['net income'],['annual revenue'],['operating income'],['net assets'],['assets under management'],
   ['loans outstanding'],['gross loan portfolio'],['annual budget'],['shareholders’ equity'],
+  ['cash and cash equivalents','efectivo y equivalentes de efectivo','trésorerie et équivalents de trésorerie','денежные средства и их эквиваленты','现金及现金等价物','النقد وما في حكمه','tiền và các khoản tương đương tiền'],
+  ['current assets','activo corriente','activos corrientes','actif circulant','оборотные активы','流动资产','الأصول المتداولة','tài sản ngắn hạn'],
+  ['current liabilities','pasivo corriente','pasivos corrientes','passif courant','краткосрочные обязательства','流动负债','الخصوم المتداولة','nợ ngắn hạn'],
+  ['interest income','ingresos por intereses','produits d’intérêts','процентные доходы','利息收入','إيرادات الفوائد','thu nhập lãi'],
+  ['net interest income','ingresos netos por intereses','marge nette d’intérêts','чистый процентный доход','利息净收入','صافي إيرادات الفوائد','thu nhập lãi thuần'],
+  ['operating cash flow','flujo de efectivo operativo','flux de trésorerie d’exploitation'],
+  ['total debt','deuda total','dette totale'],['customer deposits','depósitos de clientes','dépôts de la clientèle'],
 ]) for (const name of names) labels.set(name,names[0]);
 
 const scales = new Map<string,number>();
@@ -89,22 +96,39 @@ function sheetCells(line:string) {
   return {cells,number};
 }
 
-/** Only explicit first-row currency/scale and named year columns qualify. */
+/** A unit caption can stand alone immediately before an aligned year band. */
 export function financialTable(excerpt:string,id:string,format:'csv'|'xlsx'|'pdf') {
   const [header,...lines]=excerpt.split('\n');
-  const separator=header.includes(';')?';':header.includes('\t')?'\t':',';
-  const columns=format==='xlsx'?sheetCells(header)?.cells:csvCells(header,separator);
-  if (!columns?.[0] || columns.length<2 || columns.length>12) return null;
+  const sample=header.match(/[;,\t]/)?header:lines[0]??'';
+  const separator=sample.includes(';')?';':sample.includes('\t')?'\t':',';
+  const firstSheet=format==='xlsx'?sheetCells(header):null;
+  let columns=format==='xlsx'?firstSheet?.cells:csvCells(header,separator);
+  if (!columns?.[0] || columns.length>12) return null;
+  let length=header.length;
+  let headerRows=1;
+  if (!columns.slice(1).some(Boolean) && lines.length) {
+    const sheet=format==='xlsx'?sheetCells(lines[0]):null;
+    const band=format==='xlsx'?sheet?.cells:csvCells(lines[0],separator);
+    if (!band || band.length<2 || band.length>12 ||
+        (sheet && Number(sheet.number)!==Number(firstSheet?.number)+1) ||
+        (band[0] && !/^(?:metric|year|concepto|año|indicateur|année|年度|год|السنة|năm)$/iu.test(band[0]))) return null;
+    columns=[columns[0],...band.slice(1)];
+    length+=1+lines.shift()!.length;
+    headerRows++;
+  }
+  if (columns.length<2) return null;
   const caption=columns[0].replace(/^(?:metric|concepto|indicateur|показатель|指标|المؤشر|chỉ tiêu)\s*\((.+)\)$/iu,'$1');
-  const [,currency,scaleName]=/^([A-Z]{3})(?: (.+))?$/.exec(caption) ?? [];
+  const reversed=/^(.+?) (?:of |de )?([A-Z]{3})$/.exec(caption);
+  const [,currency,scaleName]=reversed ? [caption,reversed[2],reversed[1]] : /^([A-Z]{3})(?: (.+))?$/.exec(caption) ?? [];
   if (!currency || !currencies.has(currency)) return null;
   const scale=scaleName?scales.get(scaleName.toLowerCase()):0;
-  const years=Array.from(columns.slice(1),y=>y?.toUpperCase().replace(/^FY /,'FY'));
+  // An explicitly labelled notes column is a reference, never a financial amount.
+  const firstValue=/^(?:notes?|notas?|примечание|附注|إيضاح|thuyết minh)$/iu.test(columns[1])?2:1;
+  const years=Array.from(columns.slice(firstValue),y=>y?.toUpperCase().replace(/^FY /,'FY'));
   const entries:FinancialFact[]=[];
-  if (scale===undefined || years.some(y=>!y || !period.test(y)) || new Set(years).size!==years.length)
-    return {entries,incomplete:true,citation:header.trimEnd()};
+  if (!years.length || scale===undefined || years.some(y=>!y || !period.test(y)) || new Set(years).size!==years.length)
+    return {entries,incomplete:true,citation:excerpt.slice(0,length).trimEnd()};
   let incomplete=false;
-  let length=header.length;
   for (const [index,line] of lines.entries()) {
     if (!line.trim()) break;
     const sheet=format==='xlsx'?sheetCells(line):null;
@@ -116,10 +140,15 @@ export function financialTable(excerpt:string,id:string,format:'csv'|'xlsx'|'pdf
     const metric=labels.get(cells[0].toLowerCase());
     if (!metric) { incomplete=true; break; }
     length+=1+line.length;
+    if (firstValue===2 && cells[1] && !/^\d{1,3}(?:\.\d{1,3})*(?:[a-z]|\([a-z]\))?$/i.test(cells[1])) {
+      incomplete=true;
+      continue;
+    }
     for (const [i,year] of years.entries()) {
-      const value=amount(cells[i+1] ?? '',scale);
+      const column=firstValue+i;
+      const value=amount(cells[column] ?? '',scale);
       if (value===null) { incomplete=true; continue; }
-      const location=sheet?`${String.fromCharCode(66+i)}${sheet.number}`:`row ${index+2}, column ${i+2}`;
+      const location=sheet?`${String.fromCharCode(65+column)}${sheet.number}`:`row ${index+headerRows+1}, column ${column+1}`;
       entries.push({metric,value,currency,period:year,evidence_ids:[id],locations:[`${id} · ${location}`]});
     }
   }

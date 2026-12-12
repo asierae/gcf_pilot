@@ -25,7 +25,7 @@ const conceptSchema = object({
     risk_responses:{type:'array',items:object({severity:{type:'string',enum:['low','medium','high']},mitigation:string})},
     dimension_findings: { type: 'array', items: object({
       dimension: { type: 'string', enum: Object.keys(dimensionWeights) },
-      suggested_score: { type: 'integer' }, rationale: string,
+      suggested_score: { type: 'integer',enum:[0,25,50,75,100] }, rationale: string,
       evidence_id: string, excerpt: string,
     }) } }) },
   exclusions: { type: 'array', items: object({ statement_id: string, reason: string, category:{type:'string',enum:exclusionReasons} }) },
@@ -111,11 +111,13 @@ export async function developConcepts(key: string, market: Market, opportunity: 
   const portfolio = await structuredResearch(key, 'project_concepts',
     `Convert supported investment problems to at most five preliminary project concepts, independently of any funder.
 For each supplied statement return exactly one concept or one exclusion with a specific reason. Respect constraints.
-Restrict the institution's role to documented capabilities. Put other delivery roles in partner hypotheses.
+Restrict the institution's role to documented capabilities. The role field is a function, never an entity name.
+Use a functional description such as "Lender for infrastructure upgrades" only if supported. Put other delivery roles in partner hypotheses.
 Describe activities, groups, risks and missing evidence without digits or identifiers in the narrative. Use IDs only in reference fields.
+Use one to three activities and risks per concept. Limit each other list to four items. Do not invent missing information to fill a list.
 Suggest qualitative indicators without targets. Give a severity and mitigation for each risk in the same order.
 Financing instruments are hypotheses only. Respect exclusions. If unclear return no instruments.
-List complementary instruments separately using precise labels such as commercial debt, equity or concessional finance
+List complementary instruments separately using precise labels such as commercial debt, equity, concessional finance or political risk insurance
 only when the cited capability supports them and the stated barrier warrants that structure.
 Default to early_concept unless the supplied evidence supports another readiness state.
 Never give budgets, total scores, decisions or funding routes. Keep rationales and lists brief.
@@ -165,7 +167,13 @@ Return each dimension at most once. Omit unsupported dimensions entirely. Never 
         const finance = rows(c.finance_hypotheses,4).map(f=>({instrument:text(f.instrument),rationale:text(f.rationale),status:'hypothesis'}));
         const readiness = reference(c.readiness,maturityStates);
         const missing = list(c.missing_evidence);
-        return { id: `concept-${i + 1}`, statement_id, title: text(c.title), role: text(c.role),
+        const role=text(c.role);
+        const asName=(s:string)=>s.toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+        if (!asName(role) || /^(?:the )?(?:applicant|institution|organisation|organization|bank|client)$/i.test(role) ||
+            (asName(capability.excerpt).startsWith(`${asName(role)} `) &&
+              /\b(?:bank|fund|agency|ministry|authority|company|association|corporation|ltd|plc)$/i.test(role)))
+          throw new Error('Missing institutional function.');
+        return { id: `concept-${i + 1}`, statement_id, title: text(c.title), role,
           problem_statement:statement.problem,climate_rationale:statement.climate_rationale,
           priority_ids:[policy.id],capability_ids:[capability.id],
           sector:text(c.sector),climate_focus:reference(c.climate_focus,['adaptation','mitigation','cross-cutting']),

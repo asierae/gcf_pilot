@@ -61,6 +61,7 @@ export class LandingComponent implements AfterViewInit, OnDestroy {
   }
 
   get portalLink(): string {
+    if (this.authService.isExpert) return '/settings/opportunity-reviews';
     return this.authService.isAdmin
       ? '/dashboard/overview'
       : '/my-forms';

@@ -9,6 +9,7 @@
     "worker:schema": "npx --yes wrangler d1 execute averacapital-db --local --file=worker/schema.sql",
     "worker:typecheck": "tsc -p tsconfig.worker.json",
     "opportunity:pilot": "node scripts/opportunity-pilot.mjs",
+    "opportunity:simulate": "node --test scripts/opportunity-simulation.test.mjs",
     "migrate:export": "node scripts/export-firestore.mjs",
     "migrate:sql": "node scripts/firestore-to-d1.mjs",
     "migrate:import": "npx --yes wrangler d1 execute averacapital-db --remote --file=worker/import.sql",

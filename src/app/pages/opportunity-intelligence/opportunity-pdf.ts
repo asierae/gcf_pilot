@@ -2,6 +2,7 @@ import type { ExpertReview, ResearchOutput, ReviewScore } from '../../models/opp
 import type { Confidence, NarrativeSection } from '../../models/opportunity-workflow';
 import { createAveraReport, type ReportFonts } from '../../shared/avera-report-pdf';
 import { riskMatrix } from './risk-matrix';
+import { committeeBrief } from './committee-brief';
 
 const label = (value?: string) => value?.replaceAll('_', ' ') || 'Unknown';
 const expertGuide: Record<string,string> = {
@@ -201,6 +202,13 @@ export function opportunityPdf(output: ResearchOutput, revision: number, review?
     const details = review.scoring.details;
     heading('01   Expert executive summary',true);
     paragraph(`${review.reviewer}  |  ${review.published_at}  |  Decision: ${label(review.decision)}`);
+    if (details?.concepts?.length) {
+      subhead('Investment committee brief / Expert review order');
+      table(['Concept','Disposition','Readiness','Outstanding issues'],[144,105,104,146],
+        [...details.concepts].sort((a,b)=>a.rank-b.rank).map(c=>[
+          `${c.rank}. ${concepts.find(item=>item.id===c.id)?.title || c.id}`,label(c.status),label(c.readiness),c.blockers || 'Not recorded']));
+    }
+    if (details?.conditions) { subhead('Conditions for proceeding'); paragraph(details.conditions); }
     if (details?.next) { subhead('Next action'); paragraph(details.next); }
     subhead('Expert assessment and rationale');
     paragraph(review.assessment);
@@ -261,6 +269,16 @@ export function opportunityPdf(output: ResearchOutput, revision: number, review?
   }
   heading('01   Preliminary AI research / Executive decision',true);
   if (review) paragraph('The following pages reproduce the original research. Use the expert decision above if the two assessments differ.');
+  const brief=committeeBrief(output);
+  if (brief.length) {
+    subhead('Investment committee brief / Preliminary research');
+    paragraph('Decide which checks to commission before committing capital. Ranges are not rankings or funding probabilities.');
+    table(['Concept / decision','Score','Coverage','Confidence','Readiness'],[157,78,65,91,108],
+      brief.map(r=>[`${r.id}: ${r.title} / ${r.decision}`,r.score,r.coverage,r.confidence,r.readiness]));
+    table(['Concept / critical gaps','Primary pathway','Owner / timing','Next check'],[114,105,98,182],
+      brief.map(r=>[`${r.id} / ${r.critical}`,r.route,`${r.next?.owner || 'Unknown'}${r.days?' / Days '+r.days:''}`,
+        r.next ? `${r.next.description} ${r.next.id?'['+r.next.id+']':''} / ${r.next.method}` : 'No check recorded. Verify the source documents.']));
+  }
   subhead('What the evidence supports');
   if (info?.narrative) narrative('executive_decision');
   else {
@@ -314,6 +332,7 @@ export function opportunityPdf(output: ResearchOutput, revision: number, review?
       subhead(p.title);
       reference(`[${p.id}] ${p.issuer} / ${p.section} / ${p.status} / ${p.effective_from} - ${p.effective_to}\n"${p.excerpt}"\n${p.url}`);
       if (p.submission_registry) reference(`UNFCCC submission: ${p.submitted_at}\n${p.submission_registry}`);
+      if (p.publication_index) reference(`Government publication and programme period:\n${p.publication_index}`);
       for (const quote of [p.status_quote, p.period_quote, p.territory_quote]) if (quote) reference(`Policy evidence: ${quote}`);
       for (const [field,value] of Object.entries(p.context ?? {})) if (value) paragraph(`${label(field)}: ${value}`);
     }
@@ -451,7 +470,7 @@ export function opportunityPdf(output: ResearchOutput, revision: number, review?
             rect(x, top - 14, 230, 28, NAVY);
             text(x + 10, top - 3, part.component, 10, 'F2', '1 1 1');
           }
-          text(290, top - 4, structure.kind === 'blended' ? '+' : '->', 13, 'F2', NAVY);
+          text(290, top - 4, structure.kind === 'preparation' ? '->' : '+', 13, 'F2', NAVY);
           setCursor(top - 32);
         }
         for (const part of structure.components) paragraph(`${part.component}: ${part.instrument} / ${part.pathway_id}\n${part.rationale} [${part.evidence_ids.join(', ')}]`);

@@ -35,6 +35,7 @@
           <dl>
             <div><dt>Country evidence</dt><dd>{{ policy.territory_quote }}</dd></div>
             <div><dt>Adoption or formal submission</dt><dd>{{ policy.status_quote }}
+              @if (policy.publication_index) { <a [href]="policy.publication_index" target="_blank" rel="noopener noreferrer">Government publication</a> }
               @if (policy.submission_registry) {
                 <a [href]="policy.submission_registry" target="_blank" rel="noopener noreferrer">UNFCCC registry · {{ policy.submitted_at }}</a>
               }

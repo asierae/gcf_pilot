@@ -29,7 +29,7 @@ export const narrativeTitles = {
 export type NarrativeSection = keyof typeof narrativeTitles;
 export type ReportNarrative = Record<NarrativeSection,string>;
 export interface FinancingStructure {
-  kind:'blended'|'preparation';
+  kind:'blended'|'preparation'|'risk_cover'|'debt_equity';
   title:string;
   limitation:string;
   components:{component:string; instrument:string; pathway_id:string; rationale:string; evidence_ids:string[]}[];
