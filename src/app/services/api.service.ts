@@ -1029,6 +1029,92 @@ export class ApiService {
 
   // ── Transport ───────────────────────────────────────────────────────────
 
+  policySearch(country: string, force: boolean) {
+    return this.request<import('../models/opportunity-policy').PolicySearch>(
+      `/api/admin/opportunity-policy-search?country=${encodeURIComponent(country)}`, {method:force ? 'POST' : 'GET'}, true);
+  }
+
+  policySources() {
+    return this.request<import('../models/opportunity-policy').RegistrySource[]>('/api/admin/opportunity-policy-sources', { method: 'GET' }, true);
+  }
+
+  opportunityReviewQueue() {
+    return this.request<{ id: string; assessment_id: string; revision: number; versions: number; status: string; mine: number;
+      institution: string; country: string; concepts: number; pathways: number; confidence:number|null; flags: number | null; tokens: number | null; cost: number | null }[]>(
+      '/api/admin/opportunity-reviews', { method: 'GET' }, true);
+  }
+
+  opportunityEdition(id: string) {
+    return this.request<import('../models/opportunity-review').ResearchEdition>(
+      `/api/admin/opportunity-reviews/${encodeURIComponent(id)}`, { method: 'GET' }, true);
+  }
+
+  publishOpportunityReview(id: string, review: { version: number; assessment: string; rationale: string; decision: string;
+    draftRevision: number;
+    details: import('../models/opportunity-workflow').ExpertDetails;
+    overrides: import('../models/opportunity-review').DimensionOverride[]; pathway_checks: import('../models/opportunity-review').PathwayCheck[] }) {
+    return this.request<{ version: number }>(`/api/admin/opportunity-reviews/${encodeURIComponent(id)}`,
+      { method: 'POST', body: JSON.stringify(review) }, true);
+  }
+
+  savePolicySource(source: import('../models/opportunity-policy').RegistrySource) {
+    return this.request<{ id: string }>('/api/admin/opportunity-policy-sources', { method: 'PUT', body: JSON.stringify(source) }, true);
+  }
+
+  opportunityRequest<T>(path: string, method = "GET", data?: unknown): Promise<T> {
+    return this.request<T>(`/api/opportunity-intelligence/${path}`, { method, body: data instanceof FormData ? data : JSON.stringify(data) }, true);
+  }
+
+  reviewRequest<T>(path: string, data?: object) {
+    return this.request<T>(`/api/admin/opportunity-reviews/${path}`, { method: data ? 'POST' : 'GET', body: JSON.stringify(data) }, true);
+  }
+
+  catalog(data?: { version: number; routes: import('../models/opportunity-workflow').RouteRule[] }) {
+    return this.request<{ version: number; routes?: import('../models/opportunity-workflow').RouteRule[] }>(
+      '/api/admin/opportunity-catalog', { method: data ? 'PUT' : 'GET', body: JSON.stringify(data) }, true);
+  }
+
+  async reportFile(id: string, admin: boolean, version?: number, format = 'pdf', preview = false) {
+    const base = admin ? 'admin/opportunity-reviews' : 'opportunity-intelligence/reports';
+    const query = `format=${format}${version ? '&version='+version : ''}`;
+    await this.savePrivateFile(`/api/${base}/${id}/export?${query}`, `avera-${id}-${version ? 'expert-v'+version : 'research'}.${format}`,preview);
+  }
+
+  async researchPreview(id: string) {
+    const response = await fetch(`${API_BASE_URL}/api/opportunity-intelligence/reports/${encodeURIComponent(id)}/export`,
+      { headers: { Authorization: `Bearer ${this.token}` } });
+    if (!response.ok || response.headers.get('Content-Type') !== 'application/pdf') throw new Error('Report preview unavailable.');
+    return response.blob();
+  }
+
+  async savePrivateFile(path: string, name: string, preview = false) {
+    if (!path.startsWith('/api/')) throw new Error('Invalid attachment path.');
+    const response = await fetch(`${API_BASE_URL}${path}`, { headers: { Authorization: `Bearer ${this.token}` } });
+    if (!response.ok) throw new Error('File unavailable. Refresh the report and try again.');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(await response.blob());
+    if (preview) { link.target = '_blank'; link.rel = 'noopener'; }
+    else link.download = name;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(link.href),60000);
+  }
+
+  uploadOpportunityEvidence<T>(assessment: string, revision: number, file: File) {
+    const body = new FormData();
+    body.set('revision', String(revision));
+    body.set('file', file);
+    return this.request<T>(`/api/opportunity-intelligence/assessments/${assessment}/files`, { method: 'POST', body }, true);
+  }
+
+  async downloadOpportunityEvidence(assessment: string, file: string): Promise<Blob> {
+    const path = `assessments/${assessment}/files/${file}`;
+    const { url } = await this.opportunityRequest<{ url: string }>(`${path}/link`, 'POST');
+    if (!url.startsWith(`/api/opportunity-intelligence/${path}?`)) throw new Error('Invalid download link.');
+    const response = await fetch(`${API_BASE_URL}${url}`, { headers: { Authorization: `Bearer ${this.token}` } });
+    if (!response.ok) throw new Error('File unavailable. Request a new download.');
+    return response.blob();
+  }
+
   private async request<T>(
     path: string,
     init: RequestInit,
@@ -1036,7 +1122,7 @@ export class ApiService {
   ): Promise<T> {
     const headers = new Headers(init.headers);
 
-    if (init.body && !headers.has("Content-Type")) {
+    if (init.body && !(init.body instanceof FormData) && !headers.has("Content-Type")) {
       headers.set("Content-Type", "application/json");
     }
 

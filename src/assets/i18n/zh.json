@@ -156,6 +156,7 @@
     "NAV": {
       "METHODOLOGY": "方法论",
       "EDGE": "Avera 优势",
+      "OPPORTUNITY": "Opportunity Intelligence",
       "REACH": "全球覆盖",
       "PORTAL": "客户门户",
       "READINESS": "Readiness 申请",
@@ -223,8 +224,32 @@
       "STAT_CONTINENTS": "大洲",
       "NOTE": "示意性组合数据。"
     },
+    "OPPORTUNITY": {
+      "KICKER": "04 — Avera Opportunity Intelligence",
+      "TITLE": "先定义项目，再寻找资本。",
+      "LEDE": "一个研究工作区，将贵机构的证据转化为可投资的气候概念，结合现行政策进行检验，并梳理真正匹配的融资路径。",
+      "ITEM1": "基于您所选文件的机构发现，包含引用与局限说明",
+      "ITEM2": "概念假设、准备度差距和 90 天路线图——绝不推断资格",
+      "ITEM3": "按国家检索的现行已通过政策证据，并标注来源日期",
+      "ITEM4": "依据公开标准筛选的融资路径，并提供独立专家评审",
+      "QUOTE": "若先选定出资方，工具就会产出为追逐资金而设计的项目。若先定义项目，工具就会产出可投资的概念，然后再寻找合适的资本。",
+      "QUOTE_SOURCE": "Opportunity Intelligence 的核心原则",
+      "STAGE1_TITLE": "证据",
+      "STAGE1_BODY": "上传您选择的文件——章程、战略、财务资料。每项发现都保留来源和版本。",
+      "STAGE2_TITLE": "研究",
+      "STAGE2_BODY": "发现、现行政策和市场对标将转化为结构化的情报，并明确标注置信度。",
+      "STAGE3_TITLE": "概念",
+      "STAGE3_BODY": "仅在现行政策和有据可查的能力支持时，才会生成项目概念。",
+      "STAGE4_TITLE": "路径",
+      "STAGE4_BODY": "融资路径将依据官方标准筛选，差距与条件保持透明。",
+      "OUTCOME_TITLE": "成果",
+      "OUTCOME_BODY": "可供董事会决策的版本化研究报告和专家评审，可下载为 PDF。",
+      "CTA": "登录 Opportunity Intelligence",
+      "CTA_SECONDARY": "先获取评估",
+      "NOTE": "初步研究，不构成要约、资格决定或融资批准。"
+    },
     "REACH": {
-      "KICKER": "04 — 全球覆盖",
+      "KICKER": "05 — 全球覆盖",
       "TITLE_1": "赢得领导者信赖，",
       "TITLE_2": "以影响力为驱动。",
       "LEDE": "从财政部到区域开发银行，Avera 活跃于政策、资本与气候成果的交汇处。",
@@ -253,7 +278,7 @@
       "QUOTE3_ORG": "主权气候基金 · 代表性合作"
     },
     "PORTAL": {
-      "KICKER": "05 — 客户门户",
+      "KICKER": "06 — 客户门户",
       "TITLE": "开启您的融资之路。",
       "LEDE": "一个安全的工作空间，汇集文件、认证里程碑与直接咨询。所有要求与截止日期一目了然。",
       "ITEM1": "带审计追踪的安全文件库",
@@ -281,7 +306,7 @@
       "MOCK_CHART_LABEL": "示意性准备度进展"
     },
     "READINESS": {
-      "KICKER": "06 — GCF Readiness 申请",
+      "KICKER": "07 — GCF Readiness 申请",
       "TITLE": "构建 GCF 真正可以审查的 Readiness 方案。",
       "LEDE": "为寻求 GCF Readiness 2024–2027 的非认证机构提供七步引导式申请。构建逻辑框架，将每项成本对应到活动，执行 FMCA 受托检查，并导出规范的 JSON 包。",
       "ITEM1": "资格、NDA 联络点与 Readiness 目标一致性",
@@ -309,7 +334,7 @@
       "FOOT3": "JSON 1.0"
     },
     "CONTACT": {
-      "KICKER": "07 — 路径指引",
+      "KICKER": "08 — 路径指引",
       "TITLE": "Readiness 还是认证？先问再做决定。",
       "LEDE": "多数机构并不确定哪条路径适合自身现有能力。Readiness 建立您所欠缺的政策与体系；认证则是随之而来的长期身份。告诉我们您的现状，我们会建议先走哪条路。",
       "ITEM1": "对两条路径资格的保密评估",
@@ -793,8 +818,12 @@
     "CAPITAL_ACCESS": "资本渠道",
     "INVESTMENT_DEVELOPMENT": "项目发展",
     "COLLABORATION": "协作",
-    "AI_PROJECT_IDEA_TOOL": "Avera Project Intelligence",
+    "AI_PROJECT_IDEA_TOOL": "Avera Opportunity Intelligence",
     "MY_OPPORTUNITIES": "我的机会",
+    "ORGANIZATIONS": "组织",
+    "SUBMISSIONS": "已提交的申请",
+    "EXPERT_REVIEWS": "专家评审",
+    "POLICY_SOURCES": "国家政策来源",
     "SHARED_DOCUMENTS": "共享文档",
     "MY_ADVISER": "我的顾问",
     "COMING_SOON": "即将推出",

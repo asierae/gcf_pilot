@@ -42,7 +42,8 @@
 }
 
 .os-control:focus-visible {
-  outline: none;
+  outline: var(--oi-focus, none);
+  outline-offset: 3px;
   border-color: var(--app-accent-line, rgba(232, 192, 106, 0.35));
   box-shadow: 0 0 0 3px rgba(232, 192, 106, 0.12);
 }
@@ -63,7 +64,7 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: var(--option-select-wrap, nowrap);
 }
 
 .os-placeholder {
@@ -85,13 +86,15 @@
   box-shadow: 0 12px 26px rgba(0, 0, 0, 0.35);
 }
 
-/* Inline in forms: pushes following fields down instead of covering them. */
-.os-panel-inline {
-  position: relative;
+/* Forms use a floating panel: the dropdown overlays the fields below instead
+   of growing the card or shifting the form layout. */
+.os-panel-float {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
   width: 100%;
   max-width: 100%;
-  margin-top: 6px;
-  z-index: 1;
+  z-index: 1500;
 }
 
 /* Only table cells use a floating panel (their containers clip overflow). */
@@ -117,7 +120,8 @@
 }
 
 .os-search:focus {
-  outline: none;
+  outline: var(--oi-focus, none);
+  outline-offset: 3px;
   border-color: var(--app-accent-line, rgba(232, 192, 106, 0.35));
 }
 
@@ -155,7 +159,7 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
+  white-space: var(--option-select-wrap, nowrap);
 }
 
 .os-no-results {

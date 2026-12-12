@@ -1,0 +1,396 @@
+<ng-template #structures let-id>
+  @for (structure of result.intelligence?.concept_strategies?.[id]?.structures; track structure.kind) {
+    <article class="oi-structure">
+      <small>{{ structure.kind === 'blended' ? 'Blended finance hypothesis' : 'Preparation sequence' }} · {{ id }}</small>
+      <h3>{{ structure.title }}</h3>
+      <div class="oi-layers oi-flow">
+        @for (part of structure.components; track part.pathway_id; let first = $first) {
+          @if (!first) {
+            <span class="oi-connector" aria-hidden="true">
+              @if (structure.kind === 'blended') { + }
+              @else { <svg viewBox="0 0 24 24"><path d="M3 12h17m-7-7 7 7-7 7"/></svg> }
+            </span>
+          }
+          <div>
+            <small>{{ part.pathway_id }} · {{ part.component }}</small>
+            <h4>{{ part.instrument }}</h4>
+            <p>{{ part.rationale }}</p>
+            <p>Evidence: {{ part.evidence_ids.join(', ') }}</p>
+          </div>
+        }
+      </div>
+      <p><strong>Verify before proceeding:</strong> {{ structure.verification }}</p>
+      <p>{{ structure.limitation }}</p>
+    </article>
+  }
+</ng-template>
+<ng-template #register let-gaps let-concept="concept">
+  @for (g of gaps; track $index) {
+    @if (!concept || g.concept === concept || g.concept === 'All') {
+      <div class="oi-gap">
+        <div class="oi-meta">
+          <strong class="oi-priority" [attr.data-priority]="g.criticality">{{ g.criticality }}</strong>
+          @if (g.id) { <b>{{ g.id }}</b> } {{ g.concept }} · {{ g.owner }}
+        </div>
+        <h4>{{ g.description }}</h4>
+        <p>{{ g.method }}</p>
+        <div class="oi-output"><strong>Unlocks:</strong> {{ g.unlocks }}</div>
+      </div>
+    }
+  }
+</ng-template>
+@if (result.intelligence; as info) {
+  <p>{{ info.institution }} · Methodology {{ info.versions.methodology }} · Taxonomy v{{ info.versions.taxonomy }} · Research r{{ info.versions.report }}</p>
+  <div class="oi-metrics">
+    <div>Opportunities screened<strong>{{ result.portfolio?.statements?.length ?? 'Unknown' }}</strong></div>
+    <div>Concepts assessed<strong>{{ result.portfolio?.concepts?.length ?? 'Unknown' }}</strong></div>
+    <div>Pathways screened<strong>{{ screened }}</strong></div>
+    <div>Priority pathways<strong>{{ priority }}</strong></div>
+    <div>Evidence gaps<strong>{{ info.gaps.length }}</strong></div>
+  </div>
+  @if (info.narrative; as narrative) {
+    <h3>Executive decision</h3>
+    @for (paragraph of narrative.executive_decision.split('\n\n'); track $index) { <p>{{ paragraph }}</p> }
+    <details><summary>Research summary · {{ info.narrative_mode === 'model_assisted' ? 'AI-edited evidence' : 'Evidence only' }}</summary>
+      @for (section of narrativeSections; track section.key) {
+        @if (section.key !== 'executive_decision') {
+          <h4>{{ section.title }}</h4>
+          @for (paragraph of narrative[section.key].split('\n\n'); track $index) { <p>{{ paragraph }}</p> }
+        }
+      }
+    </details>
+  }
+  @if (result.evidence_checks?.length) {
+    <details><summary>Claim verification · {{ issues }} of {{ result.evidence_checks?.length }} need review</summary>
+      <p>These automated checks compare interpretations with their sources. They do not replace expert review.</p>
+      @for (check of result.evidence_checks; track check.id) {
+        <details>
+          <summary>{{ check.id }} · {{ check.concept_id }} · {{ check.subject.replaceAll('_',' ') }} · {{ check.outcome }}</summary>
+          <p>Interpretation tested: {{ check.claim }}</p>
+          <p>{{ check.reason }}</p>
+          @if (check.passage) { <blockquote>{{ check.passage }}</blockquote> }
+          @if (check.criterion) { <blockquote>Published condition: {{ check.criterion }}</blockquote> }
+          <p>Sources: {{ check.evidence_ids.join(', ') || 'Unavailable' }}</p>
+        </details>
+      }
+    </details>
+  }
+  <details><summary>Evidence register · {{ info.gaps.length }} {{ info.gaps.length === 1 ? 'gap' : 'gaps' }}</summary>
+    <ng-container *ngTemplateOutlet="register; context: { $implicit: info.gaps }"></ng-container>
+  </details>
+  <details><summary>90-day preparation roadmap</summary>
+    <ol class="oi-timeline">
+      @for (step of info.roadmap; track step.days; let i = $index) {
+        <li>
+          <span class="oi-marker" aria-hidden="true">{{ i + 1 }}</span>
+          <div class="oi-phase">
+            <h4 class="oi-meta">
+              <strong>Days {{ step.days }}</strong>
+              <span><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v2"/></svg>{{ step.owner }}</span>
+            </h4>
+            <p>{{ step.action }}</p>
+            <div class="oi-output">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 2h9l5 5v15H5zM14 2v6h5M9 12h6M9 16h4"/></svg>
+              <span><strong>Deliverable:</strong> {{ step.deliverable }}</span>
+            </div>
+            @if (step.gap_ids?.length) {
+              <details class="oi-related">
+                <summary>Evidence register · {{ step.gap_ids?.length }} {{ step.gap_ids?.length === 1 ? 'gap' : 'gaps' }}</summary>
+                <ng-container *ngTemplateOutlet="register; context: { $implicit: phaseGaps[i] }"></ng-container>
+              </details>
+            }
+          </div>
+        </li>
+      }
+    </ol>
+  </details>
+}
+<nav aria-label="Research sections">
+  @for (section of sections; track section.title; let i = $index) {
+    @if (section.count !== undefined) {
+      <button type="button" [attr.aria-pressed]="active === i" (click)="active = i">{{ section.title }} <b>{{ section.count }}</b></button>
+    }
+  }
+</nav>
+@if (active === 0) {
+<h3>Institutional evidence</h3>
+@if (result.scan; as scan) {
+  <p class="oi-note">{{ scan.provider === 'local' ? 'On-device OCR · Applicant supplied' : scan.provider === 'gemini' ? 'Gemini visual review' : 'Google Cloud Vision' }} · {{ scan.transcribed_pages }} of {{ scan.requested_pages }} pages transcribed. Check the original pages before relying on any figures. Transcripts are excluded from automatic conclusions and scores.</p>
+}
+<p>{{ result.documents_processed ?? 'Unknown' }} documents processed · {{ result.findings.length }} cited excerpts</p>
+@if (result.intelligence?.financial_facts; as facts) {
+  <h4>Reported financial figures</h4>
+  @if (facts.length) {
+    <p>Original currencies, shown in full units. These figures do not establish funds available for a project.</p>
+    <div class="oi-layers">
+      @for (fact of facts; track $index) {
+        <div>
+          <small>{{ fact.metric }} · {{ fact.period }}</small>
+          <strong class="oi-figure">{{ fact.currency }} {{ fact.value }}</strong>
+          <p>Sources: {{ fact.evidence_ids.join(', ') }}</p>
+          @for (location of fact.locations; track location) { <p>{{ location }}</p> }
+        </div>
+      }
+    </div>
+  } @else { <p>No unambiguous amounts with a currency and reporting period were identified.</p> }
+}
+@if (result.document_sources?.length) {
+  <details><summary>Document citation key</summary>
+    @for (source of result.document_sources; track source.id) { <p>{{ source.name }} · {{ source.section }} · {{ source.id }}</p> }
+  </details>
+}
+@for (finding of result.findings; track $index) {
+  @if (finding.origin === 'unverified_scan') {
+    <strong>Unverified transcription · Check against the original page</strong>
+  }
+  <blockquote>{{ finding.excerpt }}<br><small>{{ finding.category.replaceAll('_',' ') }} · {{ finding.origin.replaceAll('_',' ') }} · {{ finding.source_id }}</small></blockquote>
+} @empty { <p>Evidence insufficient to identify institutional capabilities.</p> }
+<h4>Questions for verification</h4>
+<ul>@for (question of result.questions; track $index) { <li>{{ question }}</li> }</ul>
+@if (result.limitations?.length) { <h4>Evidence still to review</h4>
+  <ul>@for (item of result.limitations; track $index) { <li>{{ item }}</li> }</ul>
+}
+}
+@if (active === 1 && result.market; as market) {
+  <h3>Market evidence</h3>
+  <p>Public sources checked {{ market.retrieved_at | date:'medium' }}. Comparable projects do not establish an unmet need or funder interest.</p>
+  @if (result.intelligence?.policy_targets; as targets) {
+    <h4>Quantified policy targets</h4>
+    @if (targets.length) {
+      <p>These are policy objectives, not expected project outcomes.</p>
+      <div class="oi-layers">
+        @for (target of targets; track $index) {
+          <div>
+            <small>{{ target.objective }}</small>
+            <strong class="oi-figure">{{ target.basis === 'relative_change' ? 'Change' : 'Level' }}: {{ target.value }} {{ target.unit }} by {{ target.year }}</strong>
+            <p>Baseline: {{ target.baseline }}</p>
+            <p>Sources: {{ target.evidence_ids.join(', ') }}</p>
+          </div>
+        }
+      </div>
+    } @else { <p>No current priority had a target with a verifiable unit, baseline and deadline.</p> }
+  }
+  @for (policy of market.policies; track policy.id) {
+    <details><summary>{{ policy.title }} · {{ policy.status }}</summary>
+      <p>{{ policy.issuer }} · {{ policy.section }} · {{ policy.effective_from }} – {{ policy.effective_to }}</p>
+      <p>{{ policy.origin === 'live_research' ? 'Automatic policy research' : 'Registered source' }}</p>
+      @if (policy.submission_registry) {
+        <p><a [href]="policy.submission_registry" target="_blank" rel="noopener noreferrer">UNFCCC submission registry</a> · {{ policy.submitted_at }}</p>
+      }
+      @if (policy.status_quote) { <blockquote>{{ policy.status_quote }}</blockquote> }
+      @if (policy.period_quote) { <blockquote>{{ policy.period_quote }}</blockquote> }
+      @for (entry of policy.context | keyvalue; track entry.key) {
+        @if (entry.value) { <p>{{ entry.key.replaceAll('_',' ') }}: {{ entry.value }}</p> }
+      }
+      <blockquote>{{ policy.excerpt }}</blockquote><a [href]="policy.url" target="_blank" rel="noopener noreferrer">Policy source · {{ policy.id }}</a>
+    </details>
+  }
+  @for (project of market.projects; track project.id) {
+    <details><summary>{{ project.title }}</summary>
+      <p>{{ project.status }} · {{ project.approval_date }}</p><blockquote>{{ project.excerpt }}</blockquote>
+      <a [href]="project.url" target="_blank" rel="noopener noreferrer">World Bank · {{ project.id }}</a>
+    </details>
+  }
+  @for (gap of market.gaps; track $index) { <p>{{ gap }}</p> }
+}
+@if (active === 2 && result.portfolio; as portfolio) {
+  <h3>Opportunity longlist ({{ portfolio.statements.length }})</h3>
+  @for (s of portfolio.statements; track s.id) {
+    <details><summary>{{ s.id }} · {{ s.problem }}</summary>
+      <p>{{ s.affected_group }} · {{ s.climate_rationale }}</p><p>Barrier hypothesis: {{ s.barrier }}</p>
+      <p>Policy: {{ s.priority_id }}</p>
+      @if (s.institutional_relevance) { <p>Institutional role hypothesis: {{ s.institutional_relevance }}</p> }
+      @for (c of portfolio.capabilities; track c.id) { @if (c.id === s.capability_id) { <blockquote>{{ c.excerpt }}</blockquote> } }
+      <ul>@for (q of s.validation_questions; track $index) { <li>{{ q }}</li> }</ul>
+    </details>
+  }
+  <h3>Project concepts ({{ portfolio.concepts.length }})</h3>
+  @for (c of portfolio.concepts; track c.id) {
+    <details [open]="conceptId ? conceptId === c.id : $first"><summary>{{ c.title }}</summary>
+      @if (disputed.has(c.id)) {
+        <p class="oi-note">On hold: the proposed role or policy link needs expert review. See Claim verification for the source checks.</p>
+      }
+      <nav class="oi-tabs" [attr.aria-label]="c.title">
+        @for (tab of tabs; track tab) {
+          <button type="button" [attr.aria-pressed]="(views[c.id] || 0) === $index" (click)="views[c.id]=$index">{{ tab }}</button>
+        }
+      </nav>
+      @switch (views[c.id] || 0) {
+      @case (0) {
+      <p>AI generated · Proposed role: {{ c.role }}</p>
+      @if (result.intelligence?.roadmap?.[0]; as first) { <p>Next action: {{ first.action }}</p> }
+      <div class="oi-metrics oi-decision">
+        <div>Readiness<strong>{{ (c.readiness || 'Unknown').replaceAll('_',' ') }}</strong></div>
+        <div>Preliminary decision<strong>{{ c.decision.replaceAll('_',' ') }}</strong></div>
+      </div>
+      <div class="oi-metrics oi-indicators">
+        <div>
+          @if (c.score.final_score == null) {
+            Range · No final ranking
+            <strong>{{ c.score.lower_bound }}–{{ c.score.upper_bound }}</strong>
+            <span class="oi-track oi-range" aria-hidden="true"><i [style.margin-left.%]="c.score.lower_bound" [style.width.%]="c.score.upper_bound - c.score.lower_bound"></i></span>
+          } @else {
+            Opportunity score<strong>{{ c.score.final_score }}/100</strong>
+            <span class="oi-track" aria-hidden="true"><i [style.width.%]="c.score.final_score"></i></span>
+          }
+        </div>
+        <div>Score coverage<strong>{{ c.score.coverage }}%</strong>
+          <span class="oi-track oi-coverage" aria-hidden="true"><i [style.width.%]="c.score.coverage"></i></span>
+        </div>
+        <div>Evidence confidence
+          @if (result.intelligence?.confidence?.[c.id]; as confidence) {
+            <strong>{{ confidence.percent }}% · {{ confidence.band }}</strong>
+            <span class="oi-track oi-confidence" aria-hidden="true"><i [style.width.%]="confidence.percent"></i></span>
+          } @else { <strong>Unknown</strong> }
+        </div>
+      </div>
+      @if (result.intelligence?.confidence?.[c.id]; as confidence) {
+        <p>Evidence confidence: {{ confidence.basis }}</p>
+      }
+      <h4>Score breakdown</h4>
+      @for (d of c.score.dimensions; track d.dimension) {
+        <div class="oi-score">
+          <span>{{ d.dimension.replaceAll('_',' ') }} · {{ d.weight }}% weight</span>
+          <strong>{{ d.score ?? 'Unknown' }}
+            @if (d.score != null) {
+              <span class="oi-track" aria-hidden="true"><i [style.width.%]="d.score"></i></span>
+            }
+          </strong>
+          <span>{{ d.rationale }}</span>
+        </div>
+      }
+      @if (result.intelligence?.gates; as gates) {
+        <h4>Review checks</h4>
+        <dl class="oi-checks">
+          @for (gate of gates | keyvalue; track gate.key) {
+            <div><dt>{{ gate.key.replaceAll('_',' ') }}</dt><dd [attr.data-state]="gate.value">{{ gate.value.replaceAll('_',' ') }}</dd></div>
+          }
+        </dl>
+      }
+      }
+      @case (1) {
+        <p>Opportunity: {{ c.statement_id }}</p>
+        @if (c.sector) { <p>{{ c.sector }} · {{ c.climate_focus }} · {{ c.geography }}</p> }
+        @for (s of portfolio.statements; track s.id) {
+          @if (s.id === c.statement_id) { <p>{{ s.problem }} · {{ s.climate_rationale }}</p><p>{{ s.barrier }}</p> }
+        }
+        <p>Proposed role: {{ c.role }}. Beneficiaries: {{ c.beneficiaries }}</p>
+        <p>Activities: {{ c.activities.join('; ') }}</p><p>Partner hypotheses: {{ c.partner_hypotheses.join('; ') }}</p>
+        @if (c.risks && c.risks.length) { <h4>Risks and mitigation</h4> }
+        @if (matrices.get(c.id); as matrix) {
+          <table class="oi-matrix">
+            <caption>Documented impact and probability · {{ matrix.count }} of {{ c.risks.length }} risks</caption>
+            <thead>
+              <tr><th rowspan="2" scope="col">Impact</th><th colspan="3" scope="colgroup">Probability</th></tr>
+              <tr>@for (level of matrix.levels; track level) { <th scope="col">{{ level }}</th> }</tr>
+            </thead>
+            <tbody>
+              @for (row of matrix.rows; track row.impact) {
+                <tr><th scope="row">{{ row.impact }}</th>
+                  @for (ids of row.cells; track $index) { <td [class.oi-rated]="ids">{{ ids || '–' }}</td> }
+                </tr>
+              }
+            </tbody>
+          </table>
+        }
+        @for (risk of c.risks; track $index) {
+          <div class="oi-gap">
+            @if (matrices.get(c.id); as matrix) {
+              <div class="oi-meta">R{{ $index + 1 }}
+                @if (matrix.ratings[$index]; as rating) {
+                  · Impact: {{ rating.impact }} · Probability: {{ rating.probability }} · Source: {{ rating.source }}
+                } @else { · Insufficient evidence to plot }
+              </div>
+            }
+            @if (c.risk_responses?.[$index]; as response) {
+              <span class="oi-priority" [class.oi-critical]="response.severity === 'high'">{{ response.severity }} severity</span>
+              <h4>{{ risk }}</h4>
+              <div class="oi-output"><strong>Mitigation:</strong> {{ response.mitigation }}</div>
+            } @else {
+              <span class="oi-meta">Severity unknown</span>
+              <h4>{{ risk }}</h4>
+            }
+          </div>
+        }
+        @if (c.indicators?.length) { <p>Proposed indicators: {{ c.indicators?.join('; ') }}</p> }
+      }
+      @case (2) {
+        @for (hypothesis of c.finance_hypotheses; track $index) { <p>Hypothesis · {{ hypothesis.instrument }}: {{ hypothesis.rationale }}</p> }
+        @if (result.intelligence?.concept_strategies?.[c.id]; as strategy) {
+          <p>{{ strategy.summary }}</p>
+          <ng-container [ngTemplateOutlet]="structures" [ngTemplateOutletContext]="{$implicit:c.id}" />
+          @for (check of strategy.checks; track check.route) {
+            <details><summary>{{ check.route }} · {{ check.owner.replaceAll('_',' ') }}</summary>
+              <p>{{ check.next }}</p>
+              <ul>@for (item of check.missing; track $index) { <li>{{ item }}</li> }</ul>
+              <p>Evidence: {{ check.evidence_ids.join(', ') || 'Unknown' }}</p>
+            </details>
+          }
+        } @else { <p>{{ result.intelligence?.strategy || 'No verified strategy recorded.' }}</p> }
+        @for (row of result.funding?.matrix; track $index) {
+          @if (row.concept_id === c.id && (row.exclusion || !result.intelligence?.concept_strategies)) { <h4>{{ row.route }} · {{ row.fit }}</h4><p>{{ row.exclusion?.reason || row.questions.join(' ') }}</p> }
+        }
+      }
+      @case (3) {
+        <p>Missing evidence: {{ c.missing_evidence.join('; ') }}</p>
+        <ng-container *ngTemplateOutlet="register; context: { $implicit: result.intelligence?.gaps, concept: c.id }"></ng-container>
+      }
+      @case (4) {
+        @for (s of portfolio.statements; track s.id) {
+          @if (s.id === c.statement_id) {
+            @for (p of result.market?.policies; track p.id) { @if (p.id === s.priority_id) { <blockquote>{{ p.excerpt }} <a [href]="p.url">{{ p.title }}</a></blockquote> } }
+            @for (cap of portfolio.capabilities; track cap.id) { @if (cap.id === s.capability_id) { <blockquote>{{ cap.excerpt }} · {{ cap.source_id }}</blockquote> } }
+          }
+        }
+        @for (flag of result.intelligence?.flags; track $index) { <p>{{ flag }}</p> }
+      }
+      }
+    </details>
+  }
+  @for (gap of portfolio.gaps; track $index) { <p>{{ gap }}</p> }
+  @if (portfolio.exclusions.length) {
+    <h4>Excluded opportunities</h4>
+    @for (entry of portfolio.exclusions; track entry.statement_id) { <p>{{ entry.statement_id }} · @if (entry.category) { {{ entry.category }} · } {{ entry.reason }}</p> }
+  }
+}
+@if (active === 3 && result.funding; as funding) {
+  <h3>Preliminary financing pathway screening</h3>
+  @if (result.intelligence; as info) {
+    <p>Shortlisted for assessment: {{ info.shortlisted?.join(', ') || 'None' }}</p>
+    <p>{{ info.strategy }}</p>
+    @for (concept of result.portfolio?.concepts; track concept.id) {
+      <ng-container [ngTemplateOutlet]="structures" [ngTemplateOutletContext]="{$implicit:concept.id}" />
+    }
+    <details><summary>Funding landscape · {{ info.landscape.length }} routes</summary>
+      @for (row of info.landscape; track row.route) {
+        <details><summary>{{ row.route }} · {{ row.fit.replaceAll('_',' ') }}</summary>
+          <p>{{ row.category }} · {{ row.reason }} {{ row.action }}</p>
+          @for (f of row.filters | keyvalue; track f.key) { <p>{{ f.key }}: {{ f.value }}</p> }
+          @if (row.source) { <a [href]="row.source" target="_blank" rel="noopener noreferrer">Source</a> }
+        </details>
+      }
+    </details>
+  }
+  <details><summary>Published criteria ({{ funding.criteria.length }})</summary>
+  @for (criterion of funding.criteria; track $index) {
+    <blockquote>@if (criterion.id) { [{{ criterion.id }}] } {{ criterion.quote }}<br><a [href]="criterion.source ?? funding.source" target="_blank" rel="noopener noreferrer">{{ criterion.route }} · {{ funding.checked_at | date:'mediumDate' }}</a></blockquote>
+  }
+  </details>
+  @for (row of funding.matrix; track $index) {
+    <details><summary>{{ row.route }} · {{ row.concept_id }} <small>Fit: {{ row.fit }}</small></summary>
+      <p>{{ row.title }}</p>
+      @if (row.purpose) { <p>{{ row.purpose }} @if (row.complementary_only) { · Complementary only }</p> }
+      @if (!row.complete_terms) { <p>Published checks incomplete. Verify the missing terms before assessing fit.</p> }
+      @if (row.detail; as detail) {
+        <p>{{ detail.rationale }} · {{ detail.change }}</p>
+        <blockquote>{{ detail.excerpt }} · {{ detail.capability }} / {{ detail.criterion }}</blockquote>
+        <p>{{ detail.owner }} → {{ detail.next }}</p>
+      }
+      @if (row.exclusion; as exclusion) {
+        <p>{{ exclusion.reason }} @if (exclusion.source) { <a [href]="exclusion.source" target="_blank" rel="noopener noreferrer">{{ exclusion.quote }}</a> }</p>
+      }
+      <ul>@for (question of row.questions; track question) { <li>{{ question }}</li> }</ul>
+    </details>
+  }
+  @for (gap of funding.gaps; track $index) { <p>{{ gap }}</p> }
+}

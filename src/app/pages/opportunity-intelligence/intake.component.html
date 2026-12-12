@@ -1,0 +1,302 @@
+<header id="oi-top">
+  <div>
+    <small>Project development</small>
+    <h1>Opportunity Intelligence</h1>
+    @if (draft; as d) {
+      <p>{{ d.fields['name'] || 'New assessment' }} · {{ d.fields['target'] || 'Market not selected' }} · Revision {{ d.revision }}</p>
+    } @else {
+      <p>Assess institutional capabilities, explore climate projects and compare financing pathways.</p>
+    }
+  </div>
+  @if (draft) {
+    <button [disabled]="busy" (click)="backToList()">← Your assessments</button>
+  } @else if (prefill) {
+    <button class="primary" [disabled]="busy" (click)="open()">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>New assessment
+    </button>
+  }
+</header>
+<div role="status" aria-live="polite">@if (busy || message) { <p class="oi-note">{{ busy ? 'Working…' : message }}</p> }</div>
+@if (!prefill && !busy) {
+  <button (click)="load()">Try again</button> <a routerLink="/login">Sign in</a>
+}
+@if (prefill && !draft) {
+  @if (prefill.inbox.length) {
+    <details [open]="prefill.inbox[0].status === 'information_required'">
+      <summary>Review updates · {{ prefill.inbox.length }}</summary>
+      @for (notice of prefill.inbox; track notice.id) {
+        <div class="oi-actions"><button [disabled]="busy" (click)="openNotice(notice.assessment_id,notice.id)">
+          {{ statuses[notice.status === 'validated' ? 'validated' : 'information_required'] }} · Revision {{ notice.revision }} · {{ notice.updated_at | date:'medium' }}
+        </button>
+        @if (notice.expert_version; as version) {
+          <button (click)="downloadEdition(notice.id)">Research PDF · r{{ notice.revision }}</button>
+          <button class="primary" (click)="downloadEdition(notice.id,version)">Expert PDF · v{{ version }}</button>
+        }
+        </div>
+      }
+    </details>
+  }
+  <section class="oi-list">
+    <div class="oi-tools">
+      <h2>Your assessments <small>{{ prefill.drafts.length }}</small></h2>
+      @if (prefill.drafts.length) {
+        <label class="oi-search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+          <input type="search" aria-label="Search assessments" placeholder="Search assessments…" [(ngModel)]="query">
+        </label>
+      }
+    </div>
+    <div class="oi-row oi-columns"><span>Target market / Institution</span><span>Assessment mode</span><span>Status</span><span>Last updated</span></div>
+    @for (item of assessments; track item.id) {
+      <button class="oi-row" [disabled]="busy" (click)="open(item.id)">
+        <span class="oi-market">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg>
+          <span><strong>{{ item.target || 'Untitled assessment' }}</strong>{{ item.institution || 'Institution not specified' }}</span>
+        </span>
+        <span>{{ item.mode || 'Not selected' }}</span>
+        <span class="oi-status" [attr.data-state]="item.status">{{ statuses[item.status] }}</span>
+        <span>{{ item.updated_at | date:'d MMM y' }}<br>{{ item.updated_at | date:'HH:mm' }}</span>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
+    } @empty {
+      <div class="oi-empty">
+        @if (query) { <h3>No matching assessments</h3><button (click)="query = ''">Clear search</button> }
+        @else { <h3>Start your first assessment</h3><p>Prepare your institution details, target market and supporting documents. You can save a draft at any step.</p> }
+      </div>
+    }
+  </section>
+}
+@if (draft; as d) {
+  @if (step < 3 || !d.consent_at) {
+  <nav class="oi-steps" aria-label="Assessment progress">
+    @for (title of steps; track title; let i = $index) {
+      <button [disabled]="busy || i >= step" (click)="goTo(i)" [class.oi-done]="i < step" [attr.aria-current]="i === step ? 'step' : null">
+        <b>{{ i < step ? '✓' : i + 1 }}</b>{{ title }}
+      </button>
+    }
+  </nav>
+  } @else {
+    <nav class="oi-steps" aria-label="Research and validation">
+      @for (title of outputs; track title; let i = $index) {
+        <button [disabled]="busy || (i > 0 && !research?.result)" (click)="showOutput(i)"
+          [class.oi-done]="i === 0 && !!research?.result" [attr.aria-current]="i === outputStep ? 'step' : null">
+          <b>{{ i + 5 }}</b>{{ title }}
+        </button>
+      }
+    </nav>
+  }
+  <div [class.oi-layout]="step < 3"><section>
+    <div class="oi-tools">
+      <h2>{{ step === 3 && d.consent_at ? outputs[outputStep] : steps[step] }}</h2>
+      @if (step === 3 && research?.result; as result) {
+        <div class="oi-actions">
+          <button type="button" class="primary" (click)="exportPdf()">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/></svg>Download PDF
+          </button>
+          <button type="button" (click)="exportResearch()">Export JSON</button>
+        </div>
+      }
+    </div>
+    <fieldset [disabled]="busy">
+    @if (step === 0) {
+      <p>{{ prefill?.assigned ? 'We pre-filled this assessment from your organisation profile. Confirm or update each field before continuing.' : 'Enter your institution details below. An organisation profile will speed up future assessments.' }}</p>
+    }
+    @if (step < 3) {
+      <div class="oi-grid">
+      @for (f of fields[step]; track f.key) {
+        @if (applies(f, d.fields)) {
+          <div class="oi-field" [class.oi-wide]="f.kind && f.kind !== 'url'" [class.oi-invalid]="invalidKey === f.key">
+            <label [attr.for]="'oi-'+f.key">{{ f.label }} {{ f.required || (f.key === 'idea' && d.fields['mode'] === 'Focused Opportunity Assessment') ? '*' : '' }}
+              @if (d.origins[f.key] === 'organisation_profile') { <small>From profile</small> }
+              @if (f.key === 'target') {
+                <button class="oi-link" type="button" (click)="$event.preventDefault(); region = !region; edit('target','')">{{ region ? 'Select country' : 'Enter region' }}</button>
+              }
+            </label>
+            @if (f.kind === 'multi' || f.kind === 'radio') {
+              <div class="oi-options" [attr.role]="f.kind === 'radio' ? 'radiogroup' : 'group'" [id]="'oi-'+f.key" tabindex="-1" [attr.aria-label]="f.label"
+                [attr.aria-invalid]="invalidKey === f.key || null" [attr.aria-describedby]="invalidKey === f.key ? 'oi-error' : null">
+              @for (option of f.options; track option) {
+                <label class="oi-choice">
+                  @if (f.kind === 'multi') {
+                    <input type="checkbox" [checked]="d.fields[f.key]?.includes(option)" (change)="toggle(f, option, $any($event.target).checked)">
+                  } @else {
+                    <input type="radio" [name]="f.key" [checked]="d.fields[f.key] === option" (change)="edit(f.key, option)">
+                  } {{ option }}
+                </label>
+              }</div>
+            } @else if (f.key === 'country' || (f.key === 'target' && !region)) {
+              <app-country-select [inputId]="'oi-'+f.key" [ariaLabel]="f.label" [disabled]="busy"
+                [errorId]="invalidKey === f.key ? 'oi-error' : null"
+                [ngModel]="d.fields[f.key]" (ngModelChange)="edit(f.key,$event)" />
+            } @else if (f.options) {
+              <app-option-select [inputId]="'oi-'+f.key" [ariaLabel]="f.label" [disabled]="busy"
+                [errorId]="invalidKey === f.key ? 'oi-error' : null"
+                [options]="options[f.key]" placeholder="Select an option" [ngModel]="d.fields[f.key]" (ngModelChange)="edit(f.key,$event)" />
+            } @else if (f.kind === 'long') {
+              <textarea [id]="'oi-'+f.key" maxlength="8000" [ngModel]="d.fields[f.key]" (ngModelChange)="edit(f.key,$event)"
+                [attr.aria-invalid]="invalidKey === f.key || null" [attr.aria-describedby]="invalidKey === f.key ? 'oi-error' : null"></textarea>
+            } @else {
+              <input [id]="'oi-'+f.key" [type]="f.kind || 'text'" [placeholder]="f.kind === 'url' ? 'https://' : ''" maxlength="8000" [ngModel]="d.fields[f.key]" (ngModelChange)="edit(f.key,$event)"
+                [attr.aria-invalid]="invalidKey === f.key || null" [attr.aria-describedby]="invalidKey === f.key ? 'oi-error' : null">
+            }
+            @if (invalidKey === f.key) {
+              <small id="oi-error" class="oi-error">{{ f.kind === 'url' ? 'Enter a complete URL starting with https:// or http://.' : f.options ? 'Select a valid option.' : 'Enter a value for this field.' }}</small>
+            }
+          </div>
+        }
+      }
+      </div>
+      @if (step === 0) {
+        <h3>Supporting evidence <small>{{ d.selected.length }} selected</small></h3>
+        <label class="oi-upload">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5"/></svg>
+          <strong>Upload authorised documents</strong>PDF, DOCX, XLSX or CSV · 25 MB per file
+          <input #evidenceInput type="file" multiple accept=".pdf,.docx,.xlsx,.csv" (change)="upload(evidenceInput)">
+        </label>
+        <p>Select the files AVERA may use for this assessment.</p>
+        @for (doc of d.documents; track doc.id) {
+          <label class="oi-choice"><input type="checkbox" [checked]="d.selected.includes(doc.id)"
+            (change)="d.selected = selection(d.selected, doc.id, $any($event.target).checked); confirmed = false; dirty = true">
+            {{ doc.name }} · {{ doc.section }} · {{ doc.uploaded | date }} · {{ doc.size }} bytes</label>
+          @if (doc.assessmentUpload) {
+            <button (click)="download(doc)">Download {{ doc.name }}</button>
+            <button (click)="remove(doc)">Remove {{ doc.name }}</button>
+          }
+        } @empty { <p>No supporting documents available from your profile.</p> }
+      }
+    } @else {
+      @if (research; as state) {
+        <div class="oi-meta">
+          <span class="oi-status" [attr.data-state]="state.status" aria-live="polite">{{ statuses[state.status] }}
+            @if (state.status === 'queued' || state.status === 'running') { · {{ state.phase }} }
+          </span>
+          @if (state.result) { AI Research Report status: preliminary and not expert validated. }
+        </div>
+      }
+      <details [open]="!d.consent_at"><summary>Assessment inputs · {{ d.selected.length }} authorised {{ d.selected.length === 1 ? 'document' : 'documents' }}
+        @if (d.consent_at) { · Consent recorded {{ d.consent_at | date:'medium' }} }
+      </summary>
+        @for (group of fields; track $index) {
+          <h3>{{ steps[$index] }}</h3>
+          <dl>@for (f of group; track f.key) {
+            @if (applies(f,d.fields)) { <div><dt>{{ f.label }}</dt><dd>{{ d.fields[f.key]?.toString() || 'Not specified' }}</dd>
+              <small>{{ !d.fields[f.key]?.length ? 'Unknown' : d.origins[f.key] === 'organisation_profile' ? 'Organisation profile' : 'User input' }}</small></div> }
+          }</dl>
+        }
+        @for (doc of d.documents; track doc.id) { @if (d.selected.includes(doc.id)) { <p>{{ doc.name }}</p> } }
+        @if (d.consent_at) {
+          <h3>Research scope and document limits</h3>
+          @if (d.scanConsent) { <p>Optional Google Cloud Vision transcription authorised for this selection.</p> }
+          @if (d.localScan) { <p>On-device transcriptions included for manual review.</p> }
+          @if (d.visualConsent) { <p>Optional Gemini document review authorised for this selection.</p> }
+          <p>Research samples up to four selected documents from your profile or uploads: the start of a CSV, the first four PDF pages, the first sixteen non-empty Word paragraphs, or the first two visible Excel worksheets. PDF and Office extraction is limited to 8 MiB per file. A separate public search uses only the target country to find official policies.</p>
+        }
+      </details>
+      @if (!d.consent_at) {
+      @if (localPdfs.length) {
+        <details>
+          <summary>Read scanned pages on this device · Free OCR</summary>
+          <p>For uploaded PDFs up to 8 MiB. Reads up to four pages with little embedded text. No external OCR service receives your files. Confirming evidence saves the transcripts below with your assessment for manual review.</p>
+          <app-option-select ariaLabel="Document language" [options]="scanLanguages" [(ngModel)]="scanLanguage" />
+          <button type="button" (click)="localScan()">Read scans on this device</button>
+          <p role="status" aria-live="polite">{{ scanStatus }}</p>
+          @for (reading of localReadings; track reading) {
+            @for (doc of localPdfs; track doc.id) {
+              @if (doc.id === reading.id) { <strong>{{ doc.name }} · Page {{ reading.page }}</strong> }
+            }
+            <blockquote dir="auto">{{ reading.excerpt }}</blockquote>
+            <button type="button" (click)="localReadings.splice($index,1); confirmed=false">Remove transcript</button>
+          }
+        </details>
+      }
+      @if (d.scanAvailable && !localReadings.length && !d.visualConsent) {
+        <label class="oi-choice"><input type="checkbox" [(ngModel)]="d.scanConsent">
+          Optional: allow AVERA to send selected PDF files (up to 6 MiB each) to Google Cloud Vision when a sampled page has little or no readable text. The whole file is transferred, but only up to four pages in total are requested for transcription. Transcripts require manual verification and do not affect automatic scores.</label>
+      }
+      @if (d.visualAvailable && !localReadings.length && !d.scanConsent) {
+        <label class="oi-choice"><input type="checkbox" [(ngModel)]="d.visualConsent">
+          Optional: if Groq reaches its limit, allow AVERA to send one selected PDF with a complex financial table to Google Gemini for visual review. Only complete files of up to four pages and 6 MiB qualify. Extracted figures require manual verification.</label>
+      }
+      <label class="oi-choice"><input type="checkbox" [(ngModel)]="confirmed" [disabled]="!!d.consent_at">
+        I confirm that AVERA may use these inputs and the selected organisation documents to prepare a preliminary AI Research Report. No funder will be contacted and no application will be submitted automatically.</label>
+      } @else {
+        @if (!research) {
+          <button class="primary" (click)="startResearch()">Start opportunity research</button>
+        } @else {
+          @if (research.error) { <p role="alert">{{ research.error }}</p> }
+          @if (outputStep === 0 && research.progress; as p) {
+            <details open><summary aria-live="polite" aria-atomic="true">Research progress · {{ p.completed }}/10</summary>
+              <progress aria-label="Research stages completed" max="10" [value]="p.completed"></progress>
+              <ol>@for (name of stages; track name) { <li>{{ name }} · {{ $index < p.completed ? 'Complete' : $index === p.completed ? statuses[research.status] : 'Pending' }}</li> }</ol>
+              <dl>@for (entry of p.counters | keyvalue; track entry.key) { <div><dt>{{ entry.key }}</dt><dd>{{ entry.value ?? 'Unknown' }}</dd></div> }</dl>
+            </details>
+          }
+          @if (research.retry_at) { <p>Next retry window: {{ research.retry_at | date:'medium' }}</p> }
+          @if (research.result; as result) {
+            @switch (outputStep) {
+              @case (1) {
+                <app-research-report [result]="result" />
+                <div class="oi-actions"><button (click)="showOutput(2)">Preview and export</button>
+                  <button class="primary" (click)="showOutput(3)">Expert validation</button></div>
+              }
+              @case (2) {
+                @if (preview) { <iframe title="Printable AI research report" [src]="preview"></iframe> }
+                <button class="primary" (click)="showOutput(3)">Expert validation</button>
+              }
+              @case (3) {
+                <app-validation [id]="research.id" [output]="result" />
+              }
+            }
+          }
+        }
+        @if (!research?.result) { <button (click)="refreshResearch()">Refresh research status</button> }
+      }
+    }
+    <footer>
+      <button type="button" (click)="loadReports()">Report and expert review history</button>
+      @if (step > 0) { <button (click)="goTo(step - 1)">{{ d.consent_at && step === 3 ? 'Edit assessment' : 'Back' }}</button> }
+      @if (step < 3) {
+        <button (click)="save()">Save draft</button><button class="primary" (click)="save(true)">Save and continue</button>
+      } @else if (!d.consent_at) {
+        <button class="primary" [disabled]="!confirmed" (click)="consent()">Confirm evidence</button>
+      }
+    </footer>
+    @for (edition of editions; track edition.id) {
+      <details [open]="$first"><summary [id]="'oi-history-'+edition.id">Research revision {{ edition.revision }} · {{ edition.reviews.length }} expert versions</summary>
+      <div class="oi-actions">
+        <button type="button" class="primary" (click)="downloadPdf(edition.output, edition.id, edition.revision)">Download preliminary report (PDF)</button>
+        <button type="button" (click)="downloadPdf(edition.output,edition.id,edition.revision,undefined,'json')">Download preliminary report (JSON)</button>
+      </div>
+      @for (review of edition.reviews; track review.version) {
+        <details [open]="$first"><summary>Expert version {{ review.version }} · {{ review.decision }}</summary>
+          <p>{{ review.reviewer }} · {{ review.published_at }}</p><p>{{ review.assessment }}</p>
+          <p>Decision or change reason: {{ review.rationale }}</p>
+          @if (review.scoring.details; as details) {
+            <p>Scope: {{ details.scope }}</p><p>Conditions: {{ details.conditions }}</p>
+            <p>Risks: {{ details.risks }}</p><p>Next engagement: {{ details.next }}</p>
+          }
+          <app-pathway-findings [funding]="review.scoring.funding" [details]="review.scoring.details" />
+          @for (c of review.scoring.concepts; track c.id) {
+            <p>{{ c.title }} · Coverage {{ c.score.coverage }}% · Range {{ c.score.lower_bound }}–{{ c.score.upper_bound }} · {{ c.decision.replaceAll('_',' ') }}</p>
+          }
+          @for (edit of review.scoring.overrides; track $index) {
+            <p>{{ edit.concept_id }} · {{ edit.dimension.replaceAll('_',' ') }}: {{ edit.score ?? 'Unknown' }} · {{ edit.reason }} · {{ edit.evidence_id }}</p>
+          }
+          <button type="button" class="primary" (click)="downloadPdf(edition.output, edition.id, edition.revision, review)">Download expert assessment (PDF)</button>
+          <button type="button" (click)="downloadPdf(edition.output,edition.id,edition.revision,review,'json')">Download expert assessment (JSON)</button>
+        </details>
+      } @empty { <p>No expert version published.</p> }
+      @if (edition.id !== research?.id) { <app-validation [id]="edition.id" [output]="edition.output" /> }
+      </details>
+    }
+    </fieldset>
+  </section>@if (step < 3) { <aside><small>EVIDENCE FIRST</small>
+    @switch (step) {
+      @case (0) { <h3>Separate capability from ambition</h3><p>Describe completed projects, instruments and countries. Total assets do not establish deployable capital.</p> }
+      @case (1) { <h3>Your role in the market</h3><p>Existing relationships are context. They do not establish government endorsement.</p> }
+      @case (2) { <h3>Scope follows the evidence</h3><p>The assessment may return fewer than three concepts, or none, if evidence is insufficient.</p> }
+    }
+    <hr>
+    <p>Mandate and experience remain user assertions until matched to evidence. Legal permissions and available capital require separate verification.</p>
+  </aside> }</div>
+}

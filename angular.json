@@ -21,6 +21,9 @@
             ],
             "tsConfig": "tsconfig.app.json",
             "assets": [
+              { "glob": "worker.min.js", "input": "node_modules/tesseract.js/dist", "output": "/ocr" },
+              { "glob": "tesseract-core*-lstm.wasm.js", "input": "node_modules/tesseract.js-core", "output": "/ocr" },
+              { "glob": "*/4.0.0_best_int/*.traineddata.gz", "input": "node_modules/@tesseract.js-data", "output": "/ocr/lang" },
               {
                 "glob": "**/*",
                 "input": "public"

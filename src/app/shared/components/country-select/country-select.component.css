@@ -42,7 +42,8 @@
 }
 
 .cs-control:focus-visible {
-  outline: none;
+  outline: var(--oi-focus, none);
+  outline-offset: 3px;
   border-color: var(--app-accent-line, rgba(232, 192, 106, 0.35));
   box-shadow: 0 0 0 3px rgba(232, 192, 106, 0.12);
 }
@@ -120,15 +121,16 @@
   box-shadow: 0 12px 26px rgba(0, 0, 0, 0.35);
 }
 
-/* Inline in forms: pushes following fields down instead of covering them.
-   Stay strictly inside the control's column so the neighbouring field is
-   never overlapped horizontally by the panel or its shadow. */
-.cs-panel-inline {
-  position: relative;
+/* Forms use a floating panel: the dropdown overlays the fields below instead
+   of growing the card or shifting the form layout. The panel stays inside the
+   control's column so the neighbouring field is never overlapped horizontally. */
+.cs-panel-float {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
   width: 100%;
   max-width: 100%;
-  margin-top: 6px;
-  z-index: 1;
+  z-index: 1500;
 }
 
 /* Only table cells use a floating panel (their containers clip overflow). */
@@ -154,7 +156,8 @@
 }
 
 .cs-search:focus {
-  outline: none;
+  outline: var(--oi-focus, none);
+  outline-offset: 3px;
   border-color: var(--app-accent-line, rgba(232, 192, 106, 0.35));
 }
 

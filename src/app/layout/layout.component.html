@@ -141,265 +141,31 @@
     @if (authService.isLoggedIn) {
       <nav
         class="sidebar"
+        [class.sidebar-admin]="authService.isAdmin"
         [class.sidebar-collapsed]="sidebarCollapsed"
         aria-label="App navigation"
       >
         @if (authService.isAdmin) {
-        <div class="nav-caption" aria-hidden="true">{{ "NAV.WORKSPACE" | translate }}</div>
-        <ul class="nav-menu">
-          @if (authService.currentUserValue?.role === "applicant") {
-            <li>
-              <a
-                routerLink="/dashboard/applicant"
-                routerLinkActive="active"
-                class="nav-link"
-                [title]="sidebarCollapsed ? ('NAV.DASHBOARD' | translate) : ''"
-              >
-                <span class="nav-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
-                  </svg>
-                </span>
-                <span class="nav-label">{{ "NAV.DASHBOARD" | translate }}</span>
-              </a>
-            </li>
+          @for (group of adminNavigation; track group.caption) {
+            <div class="nav-section">
+              <div class="nav-caption" aria-hidden="true">{{ ('NAV.' + group.caption) | translate }}</div>
+              <ul class="nav-menu">
+                @for (item of group.links; track item.path) {
+                  <li>
+                    <a class="nav-link" [routerLink]="item.path" routerLinkActive="active" ariaCurrentWhenActive="page"
+                      [title]="sidebarCollapsed ? (('NAV.' + item.label) | translate) : ''">
+                      <span class="nav-icon" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                          <path [attr.d]="item.icon" />
+                        </svg>
+                      </span>
+                      <span class="nav-label">{{ ('NAV.' + item.label) | translate }}</span>
+                    </a>
+                  </li>
+                }
+              </ul>
+            </div>
           }
-          @if (authService.isAdmin) {
-            <li>
-              <a
-                routerLink="/dashboard/overview"
-                routerLinkActive="active"
-                class="nav-link"
-                [title]="sidebarCollapsed ? ('NAV.DASHBOARD' | translate) : ''"
-              >
-                <span class="nav-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />
-                  </svg>
-                </span>
-                <span class="nav-label">{{ "NAV.DASHBOARD" | translate }}</span>
-              </a>
-            </li>
-          }
-          @if (authService.isAdmin) {
-            <li>
-              <a
-                routerLink="/pricing"
-                routerLinkActive="active"
-                class="nav-link"
-                [title]="sidebarCollapsed ? ('NAV.PRICING' | translate) : ''"
-              >
-                <span class="nav-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M12 3 3 9l9 12 9-12-9-6Z" />
-                    <path d="M3 9h18" />
-                  </svg>
-                </span>
-                <span class="nav-label">{{ "NAV.PRICING" | translate }}</span>
-              </a>
-            </li>
-          }
-          <li>
-            <a
-              routerLink="/stage1"
-              routerLinkActive="active"
-              class="nav-link"
-              [title]="
-                sidebarCollapsed
-                  ? ('NAV.PRESCREENING' | translate) + ' · ' + localizedPreScreeningStatus
-                  : ('NAV.PRESCREENING' | translate)
-              "
-            >
-              <span class="nav-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M9 4H7a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2" />
-                  <rect x="9" y="2.5" width="6" height="3.5" rx="1" />
-                  <path d="m9 13 2.2 2.2L15.5 11" />
-                </svg>
-              </span>
-              <span class="nav-label">{{ "NAV.PRESCREENING" | translate }}</span>
-              @if (authService.currentUserValue?.role === "applicant") {
-                <span
-                  class="nav-status"
-                  [class]="'nav-status status-' + preScreeningStatus.toLowerCase()"
-                  [title]="'NAV.PRESCREENING_STATUS' | translate: { status: localizedPreScreeningStatus }"
-                >{{ localizedPreScreeningStatus }}</span>
-              }
-            </a>
-          </li>
-          <li>
-            @if (accreditationUnlocked) {
-              <a
-                routerLink="/stage2"
-                routerLinkActive="active"
-                class="nav-link"
-                [title]="sidebarCollapsed ? ('NAV.ACCREDITATION' | translate) : ''"
-              >
-                <span class="nav-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8l-5-5Z" />
-                    <path d="M14 3v5h5M9 13h6M9 17h6" />
-                  </svg>
-                </span>
-                <span class="nav-label">{{ "NAV.ACCREDITATION" | translate }}</span>
-              </a>
-            } @else {
-              <span
-                class="nav-link nav-link-locked"
-                aria-disabled="true"
-                [title]="'NAV.UNLOCK_ACCREDITATION' | translate: { status: localizedPreScreeningStatus }"
-              >
-                <span class="nav-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="5" y="10" width="14" height="11" rx="2" />
-                    <path d="M8 10V7a4 4 0 0 1 8 0v3" />
-                  </svg>
-                </span>
-                <span class="nav-label">{{ "NAV.ACCREDITATION" | translate }}</span>
-                <span class="nav-lock" aria-hidden="true">🔒</span>
-              </span>
-            }
-          </li>
-          <li>
-            <a
-              routerLink="/readiness"
-              routerLinkActive="active"
-              class="nav-link"
-              [title]="sidebarCollapsed ? ('NAV.READINESS' | translate) : ''"
-            >
-              <span class="nav-icon" aria-hidden="true">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M4 5h16M4 12h10M4 19h7" />
-                  <circle cx="18" cy="12" r="2.2" />
-                  <circle cx="15" cy="19" r="2.2" />
-                </svg>
-              </span>
-              <span class="nav-label">{{ "NAV.READINESS" | translate }}</span>
-            </a>
-          </li>
-          @if (authService.currentUserValue?.role === "applicant") {
-            <li>
-              <a
-                routerLink="/my-forms"
-                routerLinkActive="active"
-                class="nav-link"
-                [title]="sidebarCollapsed ? ('NAV.MY_FORMS' | translate) : ''"
-              >
-                <span class="nav-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M4 4h11l5 5v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V5a1 1 0 0 1 1-1Z" />
-                    <path d="M15 4v5h5M7 13h8M7 17h5" />
-                  </svg>
-                </span>
-                <span class="nav-label">{{ "NAV.MY_FORMS" | translate }}</span>
-              </a>
-            </li>
-            <li>
-              <a
-                routerLink="/my-organization"
-                routerLinkActive="active"
-                class="nav-link"
-                [title]="sidebarCollapsed ? ('NAV.MY_ORGANIZATION' | translate) : ''"
-              >
-                <span class="nav-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M3 21h18M5 21V7l7-4 7 4v14M9 9h1M14 9h1M9 13h1M14 13h1M9 17h1M14 17h1" />
-                  </svg>
-                </span>
-                <span class="nav-label">{{ "NAV.MY_ORGANIZATION" | translate }}</span>
-              </a>
-            </li>
-          }
-          @if (authService.isAdmin) {
-            <li>
-              <a
-                routerLink="/dashboard/prescreening"
-                routerLinkActive="active"
-                [routerLinkActiveOptions]="{ exact: true }"
-                class="nav-link"
-                [title]="sidebarCollapsed ? ('NAV.ACCREDITATION_SUBM' | translate) : ''"
-              >
-                <span class="nav-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="3" y="3" width="7" height="7" rx="1.5" />
-                    <rect x="14" y="3" width="7" height="7" rx="1.5" />
-                    <rect x="3" y="14" width="7" height="7" rx="1.5" />
-                    <rect x="14" y="14" width="7" height="7" rx="1.5" />
-                  </svg>
-                </span>
-                <span class="nav-label">{{ "NAV.ACCREDITATION_SUBM" | translate }}</span>
-              </a>
-            </li>
-            <li>
-              <a
-                routerLink="/dashboard/accreditation"
-                routerLinkActive="active"
-                class="nav-link"
-                [title]="sidebarCollapsed ? ('NAV.ACCREDITATION_SUBMISSIONS' | translate) : ''"
-              >
-                <span class="nav-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9Z" />
-                    <path d="M14 3v6h6" />
-                    <path d="M8 13h8M8 17h5" />
-                  </svg>
-                </span>
-                <span class="nav-label">{{ "NAV.ACCREDITATION_SUBMISSIONS" | translate }}</span>
-              </a>
-            </li>
-            <li>
-              <a
-                routerLink="/dashboard/readiness"
-                routerLinkActive="active"
-                class="nav-link"
-                [title]="sidebarCollapsed ? ('NAV.READINESS_SUBM' | translate) : ''"
-              >
-                <span class="nav-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M4 5h16M4 12h10M4 19h7" />
-                    <circle cx="18" cy="12" r="2.2" />
-                    <circle cx="15" cy="19" r="2.2" />
-                  </svg>
-                </span>
-                <span class="nav-label">{{ "NAV.READINESS_SUBM" | translate }}</span>
-              </a>
-            </li>
-            <li>
-              <a
-                routerLink="/dashboard/leads"
-                routerLinkActive="active"
-                class="nav-link"
-                [title]="sidebarCollapsed ? ('NAV.LEADS' | translate) : ''"
-              >
-                <span class="nav-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M16 20v-1.5a4 4 0 0 0-4-4H7a4 4 0 0 0-4 4V20" />
-                    <circle cx="9.5" cy="7" r="3.5" />
-                    <path d="M17 4.5a3.5 3.5 0 0 1 0 6.9M21 20v-1.5a4 4 0 0 0-3-3.8" />
-                  </svg>
-                </span>
-                <span class="nav-label">{{ "NAV.LEADS" | translate }}</span>
-              </a>
-            </li>
-            <li>
-              <a
-                routerLink="/admin/organizations"
-                routerLinkActive="active"
-                class="nav-link"
-                [title]="sidebarCollapsed ? ('NAV.ORGANIZATIONS' | translate) : ''"
-              >
-                <span class="nav-icon" aria-hidden="true">
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M20 21V15a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v6" />
-                    <path d="M4 15v-4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v4" />
-                    <path d="M16 15v-4a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v4" />
-                  </svg>
-                </span>
-                <span class="nav-label">{{ "NAV.ORGANIZATIONS" | translate }}</span>
-              </a>
-            </li>
-          }
-        </ul>
         } @else {
           <!-- Applicant nav: grouped by workspace area -->
           <div class="nav-section">
@@ -540,18 +306,17 @@
             <div class="nav-caption" aria-hidden="true">{{ "NAV.INVESTMENT_DEVELOPMENT" | translate }}</div>
             <ul class="nav-menu">
               <li>
-                <span class="nav-link is-disabled" aria-disabled="true" [title]="'NAV.COMING_SOON' | translate">
+                <a class="nav-link" routerLink="/opportunity-intelligence" routerLinkActive="active" [title]="'NAV.AI_PROJECT_IDEA_TOOL' | translate">
                   <span class="nav-icon" aria-hidden="true">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                       <path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.5.4.8 1 .9 1.6l.1.6h5.2l.1-.6c.1-.6.4-1.2.9-1.6A6 6 0 0 0 12 3Z" />
                     </svg>
                   </span>
                   <span class="nav-label">{{ "NAV.AI_PROJECT_IDEA_TOOL" | translate }}</span>
-                  <span class="nav-soon">{{ "NAV.COMING_SOON" | translate }}</span>
-                </span>
+                </a>
               </li>
               <li>
-                <span class="nav-link is-disabled" aria-disabled="true" [title]="'NAV.COMING_SOON' | translate">
+                <a class="nav-link" routerLink="/my-opportunities" routerLinkActive="active" ariaCurrentWhenActive="page" [title]="'NAV.MY_OPPORTUNITIES' | translate">
                   <span class="nav-icon" aria-hidden="true">
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                       <circle cx="12" cy="12" r="8" />
@@ -560,8 +325,7 @@
                     </svg>
                   </span>
                   <span class="nav-label">{{ "NAV.MY_OPPORTUNITIES" | translate }}</span>
-                  <span class="nav-soon">{{ "NAV.COMING_SOON" | translate }}</span>
-                </span>
+                </a>
               </li>
             </ul>
           </div>
@@ -620,11 +384,19 @@
 
   <!-- ⚙️ Gear button (admin only) -->
   @if (authService.isAdmin) {
-    <div class="gear-wrap">
+    <div class="gear-wrap" [class.gear-sidebar-open]="!sidebarCollapsed">
       @if (gearMenuOpen) {
         <div class="gear-backdrop" (click)="closeGearMenu()"></div>
         <div class="gear-menu" role="menu">
           <div class="gear-menu-header">{{ "NAV.SETTINGS" | translate }}</div>
+          <button type="button" class="gear-menu-item" role="menuitem" (click)="navigateTo('/settings/opportunity-reviews')">
+            <span class="gear-menu-item-label">{{ "NAV.EXPERT_REVIEWS" | translate }}</span>
+          </button>
+          <button type="button" class="gear-menu-item" role="menuitem" (click)="navigateTo('/settings/opportunity-sources')">
+            <span class="gear-menu-item-text"><span class="gear-menu-item-label">{{ "NAV.POLICY_SOURCES" | translate }}</span>
+              <span class="gear-menu-item-desc">Opportunity Intelligence research</span></span>
+            <span class="gear-menu-item-arrow">→</span>
+          </button>
           <button
             type="button"
             class="gear-menu-item"

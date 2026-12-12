@@ -17,6 +17,33 @@
  */
 
 type JsonObject = Record<string, unknown>;
+import { GROQ_ENDPOINT, GROQ_MODEL } from './groq-config';
+import { exactCountryCode } from '../src/app/shared/data/countries';
+import { collectPolicies, assessPriorities, compareProjects, type marketEvidence } from './opportunity-intelligence/market';
+import { policySnapshot, refreshPolicies, reportPolicies } from './opportunity-intelligence/policy-cache';
+import { assessFunding, shortlist } from './opportunity-intelligence/pathway-analysis';
+import { researchFunding } from './opportunity-intelligence/funding';
+import { assemble, initialCatalog, progress, validCatalog } from './opportunity-intelligence/analysis';
+import { assembleNarrative } from './opportunity-intelligence/narrative';
+import { checkEvidence } from './opportunity-intelligence/evidence-checks';
+import type { ExpertReview, ResearchOutput } from '../src/app/models/opportunity-review';
+import type { RouteRule, ReviewTask } from '../src/app/models/opportunity-workflow';
+import { dispositions } from '../src/app/models/opportunity-workflow';
+import { validateDetails } from './opportunity-intelligence/review-details';
+import type { ExpertDetails } from '../src/app/models/opportunity-workflow';
+import { opportunityPdf } from '../src/app/pages/opportunity-intelligence/opportunity-pdf';
+import { reportFonts } from './opportunity-intelligence/report-fonts';
+import { TemporaryResearchError, type ResearchProviders } from './opportunity-intelligence/structured-research';
+import { reviewPathways } from './opportunity-intelligence/pathway-review';
+import { decodeReview, expertScoring } from './opportunity-intelligence/expert-scoring';
+import { boundedBytes, pdfSections } from './opportunity-intelligence/document-text';
+import { MAX_SCAN_PAGES, scanPdf, visionToken, visualBudget, visualTable, type ScanJob } from './opportunity-intelligence/scan';
+import { officeSections } from './opportunity-intelligence/office-text';
+import type { PolicyExcerpt } from '../src/app/models/opportunity-policy';
+import { identifyOpportunities, developConcepts } from './opportunity-intelligence/concepts';
+import { institutionalSources, researchInstitution, researchText } from './opportunity-intelligence/institution';
+import { PRIVATE_PREFIX, MAX_EVIDENCE_BYTES, evidenceKey, validateEvidence, signDownload, verifyDownload, type PrivateEvidence } from './opportunity-intelligence/files';
+import { applies, intakeError, intakeSteps, type IntakeValues, type IntakeDocument, type LocalReading } from '../src/app/models/opportunity-intake';
 
 import {
   renderEmailHtml,
@@ -43,6 +70,22 @@ interface Env {
   RESEND_API_KEY?: string;
   /** Groq API key used by the admin AI risk analysis (browser search tool). */
   GROQ_API_KEY?: string;
+  /** Optional Gemini key used only when Groq rate-limits an Opportunity Intelligence call. */
+  GEMINI_API_KEY?: string;
+  /** Optional Gemini model override for that fallback (defaults to gemini-3.5-flash-lite). */
+  GEMINI_MODEL?: string;
+  /** Optional Groq model override (defaults to openai/gpt-oss-20b). */
+  GROQ_MODEL?: string;
+  OPPORTUNITY_DAILY_JOB_LIMIT?: string;
+  OPPORTUNITY_VISION_SERVICE_ACCOUNT?: string;
+  OPPORTUNITY_VISION_MONTHLY_PAGES?:string;
+  OPPORTUNITY_VISUAL_USD_LIMIT?:string;
+  OPPORTUNITY_STAGE_TOKEN_LIMIT?: string;
+  OPPORTUNITY_USD_PER_MILLION?: string;
+  OPPORTUNITY_REVIEW_FEE?: string;
+  OPPORTUNITY_REVIEW_ETA?: string;
+  OPPORTUNITY_REVIEWER_ID?: string;
+  OPPORTUNITY_ATTACHMENT_RETENTION_DAYS?: string;
   /** Public contact inbox (defaults to contact@averacapitalaccess.com). */
   CONTACT_EMAIL?: string;
   /** Sender for automatic emails (defaults to noreply@averacapitalaccess.com). */
@@ -70,7 +113,7 @@ interface D1StatementLike {
   run(): Promise<unknown>;
 }
 
-interface D1DatabaseLike {
+export interface D1DatabaseLike {
   prepare(query: string): D1StatementLike;
   batch(statements: D1StatementLike[]): Promise<unknown[]>;
 }
@@ -84,14 +127,13 @@ interface R2CustomMetadata {
   [key: string]: string;
 }
 
-interface R2ObjectBodyLike {
+interface R2ObjectBodyLike extends R2ObjectLike {
   body: ReadableStream;
-  size: number;
-  httpMetadata?: R2HttpMetadata;
 }
 
 interface R2ObjectLike {
   key: string;
+  version?: string;
   size: number;
   uploaded?: string | Date;
   httpMetadata?: R2HttpMetadata;
@@ -110,7 +152,7 @@ interface R2BucketLike {
     value: ArrayBuffer,
     options?: { httpMetadata?: R2HttpMetadata; customMetadata?: R2CustomMetadata },
   ): Promise<unknown>;
-  get(key: string): Promise<(R2ObjectBodyLike & { customMetadata?: R2CustomMetadata; size: number }) | null>;
+  get(key: string): Promise<R2ObjectBodyLike | null>;
   delete(key: string | string[]): Promise<void>;
   list(options?: {
     prefix?: string;
@@ -1261,8 +1303,6 @@ async function deleteRiskSkill(env: Env, id: string): Promise<Response> {
   return json({ ok: true });
 }
 
-const GROQ_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions';
-const GROQ_MODEL = 'openai/gpt-oss-20b';
 
 function buildRiskPrompt(org: OrganizationRecord, skills: RiskSkill[]): string {
   const orgLines = [
@@ -1306,7 +1346,7 @@ function buildRiskPrompt(org: OrganizationRecord, skills: RiskSkill[]): string {
   ].join('\n');
 }
 
-async function callGroq(apiKey: string, prompt: string): Promise<string> {
+async function callGroq(apiKey: string, prompt: string, model = GROQ_MODEL): Promise<string> {
   const response = await fetch(GROQ_ENDPOINT, {
     method: 'POST',
     headers: {
@@ -1314,7 +1354,7 @@ async function callGroq(apiKey: string, prompt: string): Promise<string> {
       Authorization: `Bearer ${apiKey}`,
     },
     body: JSON.stringify({
-      model: GROQ_MODEL,
+      model: model,
       messages: [
         {
           role: 'system',
@@ -1444,7 +1484,7 @@ async function analyzeOrganizationRisk(env: Env, id: string): Promise<Response> 
   let analysis: ParsedRiskAnalysis;
   try {
     analysis = parseRiskAnalysis(
-      await callGroq(env.GROQ_API_KEY, buildRiskPrompt(rowToOrganization(orgRow), skills)),
+      await callGroq(env.GROQ_API_KEY, buildRiskPrompt(rowToOrganization(orgRow), skills), env.GROQ_MODEL),
     ) ?? (() => {
       throw new HttpError(502, 'The AI response could not be parsed. Please try again.');
     })();
@@ -3260,7 +3300,7 @@ async function recordLogin(
     }),
   ];
   let token: string | undefined;
-  if (user.role === 'admin' || user.role === 'superadmin') {
+  if (user.role === 'admin' || user.role === 'superadmin' || user.role === 'applicant') {
     token = randomToken();
     statements.push(env.DB.prepare("DELETE FROM staff_sessions WHERE expires_at <= CURRENT_TIMESTAMP"),
       env.DB.prepare("INSERT INTO staff_sessions VALUES (?, ?, ?, datetime('now','+7 days'))")
@@ -6461,6 +6501,7 @@ async function deleteFile(request: Request, env: Env): Promise<Response> {
 
 async function serveFile(env: Env, key: string, method: string): Promise<Response> {
   const decoded = decodeURIComponent(key);
+  if (decoded.startsWith(PRIVATE_PREFIX)) return json({ error: 'File not found.' }, 404);
   const object = await env.DOCUMENTS.get(decoded);
 
   if (!object) {
@@ -6861,8 +6902,977 @@ async function withAdmin(
   return handler();
 }
 
+async function opportunityProfile(env: Env, organizationId: string | null) {
+  const profile = organizationId ? await env.DB.prepare(
+    'SELECT name, country, website, entity_type AS type FROM organizations WHERE id=?',
+  ).bind(organizationId).first<Record<string, string>>() : null;
+  const fields: IntakeValues = {};
+  for (const [key, value] of Object.entries(profile ?? {})) {
+    const field = intakeSteps[0].find(item => item.key === key);
+    if (!field || !value) continue;
+    const mapped = field.options?.find(option => option.toLowerCase() === value.trim().toLowerCase()) ?? value.trim();
+    if (!intakeError(field, mapped, fields, false)) fields[key] = mapped;
+  }
+  const documents: IntakeDocument[] = [];
+  const references: Record<string,{ key: string; version?: string }> = {};
+  if (profile) {
+    const prefix = `organizations/${organizationId}/`;
+    let cursor: string | undefined;
+    do {
+      const page = await env.DOCUMENTS.list({ prefix, cursor });
+      for (const item of page.objects) {
+        const [section, filename, extra] = item.key.slice(prefix.length).split('/');
+        if (extra || !Object.hasOwn(DOCUMENT_SECTIONS, section) || !/\.(pdf|docx|xlsx|csv)$/i.test(filename) ||
+          item.size > 25 * 1024 * 1024) continue;
+        const id = await sessionDigest(item.key);
+        references[id] = { key: item.key, version: item.version };
+        documents.push({
+          id, name: filename.replace(FILE_NAME_UUID_PREFIX, ''),
+          section: documentSectionMeta(section).label, size: item.size,
+          uploaded: item.uploaded ? new Date(item.uploaded).toISOString() : '',
+        });
+      }
+      cursor = page.truncated ? page.cursor : undefined;
+    } while (cursor);
+  }
+  return { fields, documents, references, assigned: !!profile };
+}
+
+interface ResearchInput {
+  scans?:ScanJob[];
+  localReadings?:(LocalReading & {name:string})[];
+  visualBudget?:number;
+  stageUsage?: Record<string,number>;
+  sources: ReturnType<typeof institutionalSources>;
+  limitations: string[];
+  documents_processed: number;
+  document_sources?: { id: string; name: string; section: string }[];
+  preferences?: IntakeValues;
+  phase?: 'institution' | 'market' | 'rationale' | 'comparators' | 'opportunities' | 'concepts' | 'funding' | 'matrix' | 'analysis' | 'report';
+  collected?: Awaited<ReturnType<typeof collectPolicies>>;
+  priorities?: ReturnType<typeof assessPriorities>;
+  catalog?: Awaited<ReturnType<typeof currentCatalog>>;
+  fundingTokens?: number;
+  institutionName?: string;
+  funding?: ResearchOutput['funding'];
+  report?: ResearchOutput;
+  fallback?: string;
+  retry_after?: number;
+  retries?: number;
+  opportunities?: Awaited<ReturnType<typeof identifyOpportunities>>;
+  portfolio?: Awaited<ReturnType<typeof developConcepts>>;
+  institution?: Awaited<ReturnType<typeof researchInstitution>>;
+  market?: Awaited<ReturnType<typeof marketEvidence>>;
+}
+
+async function expireReviewAttachments(env:Env) {
+  const days = Number(env.OPPORTUNITY_ATTACHMENT_RETENTION_DAYS);
+  if (!Number.isSafeInteger(days) || days<1) return;
+  const expired = await env.DB.prepare(`SELECT research_id,attachments FROM opportunity_tasks WHERE status='validated'
+    AND attachments!='[]' AND updated_at<datetime('now',?) LIMIT 5`).bind(`-${days} days`).all<{research_id:string;attachments:string}>();
+  for (const row of expired.results ?? []) {
+    for (const file of JSON.parse(row.attachments) as PrivateEvidence[]) {
+      await env.DOCUMENTS.delete(evidenceKey(row.research_id,file.document.id));
+    }
+    await env.DB.batch([
+      env.DB.prepare(`UPDATE opportunity_tasks SET attachments='[]' WHERE research_id=? AND attachments=?`).bind(row.research_id,row.attachments),
+      env.DB.prepare(`INSERT INTO opportunity_events(organisation_id,assessment_id,research_id,actor,action)
+        SELECT organisation_id,assessment_id,id,'worker','review_attachments_expired' FROM opportunity_research WHERE id=?`).bind(row.research_id),
+    ]);
+  }
+}
+
+function visionLimit(env:Env) {
+  const limit=Number(env.OPPORTUNITY_VISION_MONTHLY_PAGES ?? 900);
+  return Number.isSafeInteger(limit) && limit>0?limit:0;
+}
+
+async function reviewScans(env:Env,scans:ScanJob[],output:ResearchOutput,consentAt:string,jobId:string,visual?:number) {
+  const usage:NonNullable<ResearchOutput['scan']>={consent_at:consentAt,requested_pages:0,transcribed_pages:0};
+  output.scan=usage;
+  if (visual!==undefined) usage.provider='gemini';
+  const limitations=output.limitations ??= [];
+  let credential:ReturnType<typeof visionToken>|undefined;
+  for (const scan of visual!==undefined?scans.slice(0,1):scans) {
+    const pages=scan.pages.slice(0,MAX_SCAN_PAGES-usage.requested_pages);
+    if (!pages.length) break;
+    try {
+      const object=await env.DOCUMENTS.get(scan.key);
+      if (!object || !scan.version || object.version!==scan.version) {
+        await object?.body.cancel();
+        throw new Error();
+      }
+      const bytes=await boundedBytes(new Response(object.body),6*1024*1024);
+      let readings:Awaited<ReturnType<typeof scanPdf>>;
+      if (visual!==undefined) {
+        const budget=Math.min(visual,visualBudget(env.OPPORTUNITY_VISUAL_USD_LIMIT));
+        if (!env.GEMINI_API_KEY || !budget) throw new Error();
+        const result=await visualTable(env.GEMINI_API_KEY,bytes,pages,budget);
+        if (!result) {
+          limitations.push(`${scan.name}: visual check unavailable or outside the estimated budget. Check the original table.`);
+          continue;
+        }
+        readings=result.readings;
+        usage.estimated_usd=result.cost;
+      } else {
+        if (!env.OPPORTUNITY_VISION_SERVICE_ACCOUNT) throw new Error();
+        const auth=await (credential ??= visionToken(env.OPPORTUNITY_VISION_SERVICE_ACCOUNT));
+        // Atomic reservation across all tenants. Count failures conservatively too.
+        const reserved=await env.DB.prepare(`INSERT INTO opportunity_events(organisation_id,assessment_id,research_id,actor,action,detail)
+          SELECT organisation_id,assessment_id,id,'worker','vision_pages_reserved',? FROM opportunity_research
+          WHERE id=? AND status='running' AND (SELECT COALESCE(SUM(CAST(detail AS INTEGER)),0) FROM opportunity_events
+            WHERE action='vision_pages_reserved' AND created_at>=datetime('now','start of month'))+?<=? RETURNING id`)
+          .bind(String(pages.length),jobId,pages.length,visionLimit(env)).first();
+        if (!reserved) { limitations.push(`${scan.name}: monthly OCR page limit reached. Check the original pages.`); continue; }
+        readings=await scanPdf(auth,bytes,pages);
+      }
+      usage.requested_pages+=pages.length;
+      if (readings.length && !scan.alreadyCounted) output.documents_processed=(output.documents_processed ?? 0)+1;
+      for (const page of pages) {
+        const reading=readings.find(r=>r.page===page);
+        if (!reading) { limitations.push(`${scan.name}, page ${page}: no usable OCR transcription.`); continue; }
+        const method=visual!==undefined?'Visual review':'OCR';
+        const id=`${scan.id}:${visual!==undefined?'visual':'OCR'}-${page}`;
+        usage.transcribed_pages++;
+        (output.document_sources ??= []).push({id,name:scan.name,section:`Page ${page} · ${method}`});
+        output.findings.push({source_id:id,origin:'unverified_scan',category:'ocr_transcription',
+          excerpt:reading.excerpt,ocr_confidence:reading.confidence});
+        limitations.push(`[${id}] Check the transcript against the original page. Excluded from automatic conclusions and scores.`);
+      }
+    } catch {
+      limitations.push(`${scan.name}: document reading unavailable or file changed. Check pages ${pages.join(', ')} manually.`);
+    }
+  }
+}
+
+async function processOpportunityResearch(env: Env) {
+  if (env.OPPORTUNITY_ATTACHMENT_RETENTION_DAYS) await expireReviewAttachments(env);
+  await env.DB.prepare(`UPDATE opportunity_research SET status='failed',input='{}', error='Research was interrupted.'
+    WHERE status='running' AND started_at < datetime('now','-5 minutes')`).run();
+  const job = await env.DB.prepare(`UPDATE opportunity_research SET status='running', started_at=CURRENT_TIMESTAMP
+    WHERE id=(SELECT id FROM opportunity_research WHERE status='queued'
+      AND coalesce(json_extract(input,'$.retry_after'),0)<=unixepoch() ORDER BY created_at,id LIMIT 1)
+    AND status='queued' RETURNING id,input,assessment_id,revision,organisation_id,created_by,model,prompt_version`)
+    .first<{ id: string; input: string; assessment_id: string; revision: number; organisation_id: string; created_by: string; model: string; prompt_version: string }>();
+  if (!job) return;
+  try {
+    const active = await env.DB.prepare(`SELECT id,consent_at,consent_text_version FROM opportunity_assessments WHERE id=? AND revision=?
+      AND organisation_id=? AND created_by=? AND consent_at IS NOT NULL`).bind(job.assessment_id, job.revision,
+        job.organisation_id, job.created_by).first<{id:string;consent_at:string;consent_text_version:string}>();
+    if (!active) throw new Error('Assessment changed. Confirm the revised evidence before starting research.');
+    if (!env.GROQ_API_KEY) throw new Error('AI research is not configured.');
+    const providers: ResearchProviders = {
+      groqModel: job.model,
+      stageLimit: env.OPPORTUNITY_STAGE_TOKEN_LIMIT ? Number(env.OPPORTUNITY_STAGE_TOKEN_LIMIT) : undefined,
+      gemini: env.GEMINI_API_KEY ? { apiKey: env.GEMINI_API_KEY, model: env.GEMINI_MODEL } : undefined,
+    };
+    const input: ResearchInput = JSON.parse(job.input);
+    const stage = input.phase ?? 'institution';
+    if (providers.stageLimit !== undefined && (!Number.isSafeInteger(providers.stageLimit) || providers.stageLimit < 1)) throw new Error('Invalid stage token ceiling.');
+    if (!input.phase || input.phase === 'institution') {
+      input.institution = await researchInstitution(env.GROQ_API_KEY, input.sources, providers);
+      input.phase = 'market';
+    } else if (input.phase === 'market') {
+      const target = input.sources.find(source => source.id === 'target')?.text ?? '';
+      const country = exactCountryCode(target);
+      input.collected = country ? await reportPolicies(env.DB,country,env.GROQ_API_KEY,providers) : await collectPolicies(target,[]);
+      input.phase = 'rationale';
+    } else if (input.phase === 'rationale') {
+      if (!input.collected) throw new Error('Policy checkpoint is incomplete.');
+      input.priorities = assessPriorities(input.collected);
+      delete input.collected;
+      input.phase = 'comparators';
+    } else if (input.phase === 'comparators') {
+      if (!input.priorities) throw new Error('Priority checkpoint is incomplete.');
+      input.market = await compareProjects(input.priorities);
+      delete input.priorities;
+      input.phase = 'opportunities';
+    } else if (input.phase === 'opportunities' || (input.phase === 'concepts' && !input.opportunities)) {
+      if (!input.institution || !input.market) throw new Error('Research checkpoint is incomplete.');
+      input.opportunities = await identifyOpportunities(env.GROQ_API_KEY, input.market, input.institution, input.preferences ?? {}, providers);
+      input.phase = 'concepts';
+    } else if (input.phase === 'concepts') {
+      if (!input.market || !input.opportunities) throw new Error('Project opportunity checkpoint is incomplete.');
+      input.portfolio = await developConcepts(env.GROQ_API_KEY, input.market, input.opportunities, input.preferences ?? {}, providers);
+      delete input.opportunities;
+      input.phase = 'funding';
+    } else if (input.phase === 'funding') {
+      if (!input.portfolio || !input.market) throw new Error('Funding checkpoint is incomplete.');
+      input.funding = await researchFunding(input.portfolio.concepts, input.market.country);
+      input.catalog = await currentCatalog(env);
+      shortlist(input.funding,input.portfolio,input.catalog.routes,input.market.country,input.preferences ?? {});
+      input.phase = 'matrix';
+    } else if (input.phase === 'matrix') {
+      if (!input.portfolio || !input.funding) throw new Error('Pathway checkpoint is incomplete.');
+      input.fundingTokens = await assessFunding(env.GROQ_API_KEY,input.funding,input.portfolio,input.preferences ?? {},providers);
+      input.phase = 'analysis';
+    } else if (input.phase === 'analysis') {
+      const portfolio = input.portfolio;
+      if (!portfolio || !input.market || !input.institution || !input.funding) throw new Error('Analysis checkpoint is incomplete.');
+      const output = { ...input.institution, market: input.market, portfolio, funding: input.funding,
+        documents_processed: input.documents_processed, document_sources: input.document_sources, limitations: input.limitations,
+        report_version: job.revision, generated_at: new Date().toISOString(), validation_status: 'preliminary',
+        tokens: Math.max(input.institution.tokens + (input.market.tokens ?? 0) + portfolio.tokens + (input.fundingTokens ?? 0),
+          Object.values(input.stageUsage ?? {}).reduce((sum,n)=>sum+n,0)) };
+      await checkEvidence(env.GROQ_API_KEY,output,providers);
+      if (input.scans?.length && active.consent_text_version==='2.1-vision') {
+        await reviewScans(env,input.scans,output,active.consent_at,job.id);
+      } else if (input.scans?.length && active.consent_text_version==='2.2-visual' && input.visualBudget) {
+        if (input.fallback || providers.usedFallback) {
+          await reviewScans(env,input.scans,output,active.consent_at,job.id,input.visualBudget);
+        } else input.limitations.push('Visual transcription skipped: the primary research provider did not require a fallback. Check the original table.');
+      } else if (input.localReadings?.length && active.consent_text_version==='2.2-local') {
+        const report:ResearchOutput=output;
+        report.scan={provider:'local',consent_at:active.consent_at,requested_pages:input.localReadings.length,transcribed_pages:input.localReadings.length};
+        for (const reading of input.localReadings) {
+          const id=`${reading.id}:local-${reading.page}`;
+          (report.document_sources ??= []).push({id,name:reading.name,section:`Page ${reading.page} · On-device OCR`});
+          report.findings.push({source_id:id,origin:'unverified_scan',category:'ocr_transcription',excerpt:reading.excerpt});
+          input.limitations.push(`[${id}] Applicant-supplied OCR. Verify the original page before use.`);
+        }
+      }
+      delete input.localReadings;
+      delete input.scans;
+      output.tokens += providers.spent ?? 0;
+      if (providers.usedFallback) input.fallback=env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+      const catalog = input.catalog ?? await currentCatalog(env);
+      const rate = Number(env.OPPORTUNITY_USD_PER_MILLION);
+      const intelligence = assemble(output,{ ...input.preferences, name: input.institutionName }, catalog.routes,
+        { model: [job.model,input.fallback].filter(Boolean).join(' / '), taxonomy: catalog.version, prompt: job.prompt_version, report: job.revision },
+        Number.isFinite(rate) && rate >= 0 ? output.tokens * rate / 1e6 : null);
+      intelligence.usage.stages = {...input.stageUsage,analysis:providers.spent ?? 0};
+      input.report = { ...output, intelligence };
+      input.phase = 'report';
+      input.sources = [];
+      delete input.portfolio;
+      delete input.market;
+      delete input.institution;
+      delete input.funding;
+      delete input.catalog;
+    } else {
+      if (!input.report) throw new Error('Report checkpoint is incomplete.');
+      const report = input.report;
+      const info = report.intelligence;
+      if (info && !info.narrative) {
+        await assembleNarrative(env.GROQ_API_KEY,report,providers);
+        const spent = providers.spent ?? 0;
+        info.usage.stages = {...info.usage.stages,report:spent};
+        info.usage.tokens += spent;
+        report.tokens = info.usage.tokens;
+        const rate = Number(env.OPPORTUNITY_USD_PER_MILLION);
+        if (Number.isFinite(rate) && rate>=0) info.usage.cost_usd = info.usage.tokens*rate/1e6;
+        if (providers.usedFallback && !input.fallback) info.versions.model += ` / ${env.GEMINI_MODEL || 'gemini-3.5-flash-lite'}`;
+      }
+      const written = await env.DB.prepare(`UPDATE opportunity_research SET status='completed',output=?,input='{}' WHERE id=? AND status='running'
+        AND EXISTS(SELECT 1 FROM opportunity_assessments WHERE id=? AND revision=? AND consent_at IS NOT NULL) RETURNING id`)
+        .bind(JSON.stringify(input.report), job.id,job.assessment_id,job.revision).first();
+      if (!written) throw new Error('Assessment changed before report publication.');
+      return;
+    }
+    if (providers.usedFallback) input.fallback = env.GEMINI_MODEL || 'gemini-3.5-flash-lite';
+    if (providers.spent !== undefined) input.stageUsage = {...input.stageUsage,[stage]:providers.spent};
+    delete input.retry_after;
+    delete input.retries;
+    await env.DB.prepare(`UPDATE opportunity_research SET status='queued',started_at=NULL,error=NULL,input=? WHERE id=? AND status='running'`)
+      .bind(JSON.stringify(input), job.id).run();
+  } catch (error) {
+    const checkpoint: ResearchInput = JSON.parse(job.input);
+    if (error instanceof TemporaryResearchError && (checkpoint.retries ?? 0) < 2) {
+      checkpoint.retries = (checkpoint.retries ?? 0) + 1;
+      checkpoint.retry_after = Math.floor(Date.now()/1000) + error.delaySeconds * checkpoint.retries;
+      await env.DB.prepare(`UPDATE opportunity_research SET status='queued',started_at=NULL,input=?,error=? WHERE id=? AND status='running'`)
+        .bind(JSON.stringify(checkpoint),`${error.message} Retry scheduled.`,job.id).run();
+      return;
+    }
+    await env.DB.prepare(`UPDATE opportunity_research SET status='failed',error=?,input=? WHERE id=? AND status='running'`)
+      .bind(error instanceof Error && !/fetch|https?:|json/i.test(error.message) ? error.message.slice(0,300) : 'Research could not be completed.',
+        JSON.stringify({ phase: checkpoint.phase ?? 'institution' }), job.id).run();
+  }
+}
+
+async function currentCatalog(env: Env) {
+  const entry = await env.DB.prepare('SELECT version,routes FROM opportunity_catalog ORDER BY version DESC LIMIT 1')
+    .first<{ version: number; routes: string }>();
+  return entry ? { version: entry.version, routes: JSON.parse(entry.routes) as RouteRule[] } : { version: 0, routes: initialCatalog };
+}
+
+async function reviewTask(env: Env, id: string): Promise<ReviewTask | null> {
+  const task = await env.DB.prepare(`SELECT status,scope,consent_at,fee,question,reply,attachments,
+    (SELECT MAX(version) FROM opportunity_reviews WHERE research_id=opportunity_tasks.research_id) AS expert_version
+    FROM opportunity_tasks WHERE research_id=?`).bind(id).first<Omit<ReviewTask,'attachments'|'scope'|'timeline'> & { scope: string; attachments: string }>();
+  if (!task) return null;
+  const events = await env.DB.prepare(`SELECT action,created_at,CASE WHEN action IN ('information_required','in_review') THEN detail END AS detail
+    FROM opportunity_events WHERE research_id=?
+    AND action IN ('requested','assigned','in_review','information_required','validated') ORDER BY id`).bind(id)
+    .all<{ action: string; created_at: string }>();
+  // Reassignment while awaiting a reply also fires the status trigger.
+  const timeline = (events.results ?? []).filter((event,i,list) =>
+    event.action !== 'information_required' || list[i-1]?.action !== event.action);
+  return { ...task, scope: JSON.parse(task.scope), timeline,
+    attachments: (JSON.parse(task.attachments) as PrivateEvidence[]).map(f => ({ id: f.document.id, name: f.document.name })) };
+}
+
+async function validationRequest(env: Env, request: Request, id: string, tenant: string, owner: string) {
+  const job = await env.DB.prepare(`SELECT output FROM opportunity_research WHERE id=? AND organisation_id=? AND created_by=? AND status='completed'`)
+    .bind(id,tenant,owner).first<{ output: string }>();
+  if (!job) return json({ error: 'Research report unavailable.' },404);
+  const fee = env.OPPORTUNITY_REVIEW_FEE?.trim() || null;
+  const state = async () => json({ task: await reviewTask(env,id), fee, eta: env.OPPORTUNITY_REVIEW_ETA || 'To be confirmed by the assigned reviewer' });
+  if (request.method === 'GET') return state();
+  if (request.method === 'PATCH') {
+    const body = await readJson<{ reply: string }>(request);
+    if (typeof body.reply !== 'string' || !body.reply.trim() || body.reply.length > 4000) return json({ error: 'Provide the requested information.' },400);
+    const changed = await env.DB.prepare(`UPDATE opportunity_tasks SET status='in_review',reply=?,updated_at=CURRENT_TIMESTAMP
+      WHERE research_id=? AND status='information_required' AND organisation_id=? AND created_by=? RETURNING research_id`)
+      .bind(body.reply.trim(),id,tenant,owner).first();
+    return changed ? state() : json({ error: 'No outstanding question.' },409);
+  }
+  if (request.method !== 'POST') return methodNotAllowed('GET, POST, PATCH');
+  const form = await request.formData().catch(() => { throw new HttpError(400,'Expected a validation request.'); });
+  const concepts = form.getAll('concepts');
+  const questions = form.get('questions');
+  const files = form.getAll('files');
+  const output: ResearchOutput = JSON.parse(job.output);
+  if (form.get('confirmed') !== 'true' || (fee && form.get('fee') !== fee) || typeof questions !== 'string' || questions.length > 4000 ||
+      !concepts.length || concepts.length > 3 || new Set(concepts).size !== concepts.length ||
+      concepts.some(value => !output.portfolio?.concepts.some(c => c.id === value)) || files.length > 3) {
+    return json({ error: 'Select 1–3 concepts and confirm the current scope and fee. Up to three attachments are allowed.' },400);
+  }
+  const assigned = env.OPPORTUNITY_REVIEWER_ID ? await env.DB.prepare(`SELECT id FROM users WHERE id=? AND role IN ('admin','superadmin') AND status='active'`)
+    .bind(env.OPPORTUNITY_REVIEWER_ID).first<{ id: string }>() : null;
+  const attachments: PrivateEvidence[] = [];
+  let inserted = false;
+  try {
+    for (const file of files) {
+      if (!(file instanceof File) || file.size > MAX_EVIDENCE_BYTES) throw new HttpError(400,'Invalid attachment.');
+      const buffer = await file.arrayBuffer();
+      if (!validateEvidence(file.name,new Uint8Array(buffer))) throw new HttpError(400,'Choose a valid PDF, DOCX, XLSX or CSV attachment.');
+      const document = { id: crypto.randomUUID(), name: file.name, size: file.size, section: 'Expert review', uploaded: new Date().toISOString() };
+      await env.DOCUMENTS.put(evidenceKey(id,document.id),buffer);
+      attachments.push({ document, signingKey: randomToken() });
+    }
+    inserted = !!await env.DB.prepare(`INSERT OR IGNORE INTO opportunity_tasks
+      (research_id,organisation_id,created_by,reviewer_id,status,scope,attachments,fee) VALUES(?,?,?,?,?,?,?,?) RETURNING research_id`)
+      .bind(id,tenant,owner,assigned?.id ?? null,assigned ? 'assigned' : 'requested',
+        JSON.stringify({ concepts, questions: questions.trim() }),JSON.stringify(attachments),fee).first();
+    return inserted ? state() : json({ error: 'This report already has a validation request. Refresh its status.' },409);
+  } finally {
+    if (!inserted) await Promise.all(attachments.map(f => env.DOCUMENTS.delete(evidenceKey(id,f.document.id))));
+  }
+}
+
+async function reportExport(request: Request, env: Env, id: string, tenant: string | null, actor: string) {
+  if (request.method !== 'GET') return methodNotAllowed('GET');
+  const job = await env.DB.prepare(`SELECT r.output,r.revision,r.organisation_id,r.assessment_id FROM opportunity_research r
+    LEFT JOIN opportunity_tasks t ON r.id=t.research_id WHERE r.id=? AND r.status='completed'
+    AND ((r.organisation_id=? AND r.created_by=?) OR (? IS NULL AND t.reviewer_id=?))`)
+    .bind(id,tenant,actor,tenant,actor).first<{ output: string; revision: number; organisation_id: string; assessment_id: string }>();
+  if (!job) return json({ error: 'Report unavailable.' },404);
+  const params = new URL(request.url).searchParams;
+  const version = params.get('version');
+  let review: ExpertReview | undefined;
+  if (version !== null) {
+    const row = await env.DB.prepare('SELECT * FROM opportunity_reviews WHERE research_id=? AND version=?')
+      .bind(id,version).first<Omit<ExpertReview,'scoring'> & { scoring: string | null }>();
+    if (!row) return json({ error: 'Expert version unavailable.' },404);
+    review = decodeReview(row);
+  }
+  const output: ResearchOutput = JSON.parse(job.output);
+  const raw = params.get('format') === 'json';
+  const fonts=raw?undefined:await reportFonts(job.output+JSON.stringify(review ?? ''),async pack=>{
+    const asset=await env.ASSETS.fetch(new Request(new URL(`/report-fonts/${pack}.bin`,request.url)));
+    if (!asset.ok) throw new Error('Report font unavailable.');
+    return new Uint8Array(await asset.arrayBuffer());
+  });
+  const bytes = raw ? JSON.stringify(review ? { research: output, expert: review } : output,null,2) : opportunityPdf(output,job.revision,review,fonts);
+  await env.DB.prepare(`INSERT INTO opportunity_events(organisation_id,assessment_id,research_id,actor,action,detail) VALUES(?,?,?,?,?,?)`)
+    .bind(job.organisation_id,job.assessment_id,id,actor,raw ? 'json_export' : 'pdf_export',version ?? 'research').run();
+  return new Response(bytes,{ headers: { 'Content-Type': raw ? 'application/json' : 'application/pdf', 'Cache-Control': 'private, no-store',
+    'Content-Disposition': `attachment; filename="avera-${id}-r${job.revision}-${review ? 'expert-v'+review.version : 'research'}.${raw ? 'json' : 'pdf'}"` } });
+}
+
+async function opportunityIntake(request: Request, env: Env, path: string): Promise<Response> {
+  const token = bearerToken(request);
+  const actor = token && await env.DB.prepare(`SELECT u.id, u.organization_id FROM staff_sessions s
+    JOIN users u ON u.id=s.user_id WHERE s.digest=? AND s.legacy_name IS NULL
+    AND s.expires_at>CURRENT_TIMESTAMP AND u.status='active' AND u.role='applicant'`)
+    .bind(await sessionDigest(token)).first<{ id: string; organization_id: string | null }>();
+  if (!actor) return json({ error: 'Sign in with an active applicant account.' }, 401);
+  // Use separate namespaces so an unassigned account can never share another tenant's drafts.
+  const tenant = actor.organization_id ? `organization:${actor.organization_id}` : `account:${actor.id}`;
+  const jobPath = /^jobs\/([\w-]+)$/.exec(path);
+  if (jobPath && request.method === 'GET') {
+    const job = await env.DB.prepare('SELECT input,status,error,output FROM opportunity_research WHERE id=? AND organisation_id=? AND created_by=?')
+      .bind(jobPath[1],tenant,actor.id).first<{input:string;status:string;error:string|null;output:string|null}>();
+    if (!job) return json({error:'Research unavailable.'},404);
+    const {completed,counters} = jobProgress(job);
+    return json({job_id:jobPath[1],status:job.status,current_stage:job.output ? 'completed' : JSON.parse(job.input).phase ?? 'institution',
+      stage_index:Math.min(10,completed+1),stage_count:10,progress:completed*10,
+      metrics:Object.fromEntries(Object.entries(counters).map(([k,v])=>[k.toLowerCase().replaceAll(' ','_'),v])),errors:job.error ? [job.error] : []});
+  }
+  const resource = /^assessments\/([\w-]+)\/(ai-report|expert-report|pathways|research-log|concepts\/([\w-]+)|request-expert-validation|export)$/.exec(path);
+  if (resource) {
+    const [,assessment,action,concept] = resource;
+    const post = action==='request-expert-validation' || action==='export';
+    if (request.method !== (post ? 'POST' : 'GET')) return methodNotAllowed(post ? 'POST' : 'GET');
+    const revision = new URL(request.url).searchParams.get('revision');
+    const job = await env.DB.prepare(`SELECT id,output,revision FROM opportunity_research WHERE assessment_id=? AND organisation_id=?
+      AND created_by=? AND status='completed' AND (? IS NULL OR revision=?) ORDER BY revision DESC LIMIT 1`)
+      .bind(assessment,tenant,actor.id,revision,revision).first<{id:string;output:string;revision:number}>();
+    if (!job) return json({error:'No completed research for this edition.'},404);
+    if (action==='request-expert-validation') return validationRequest(env,request,job.id,tenant,actor.id);
+    if (action==='export') return reportExport(new Request(request.url),env,job.id,tenant,actor.id);
+    const output: ResearchOutput = JSON.parse(job.output);
+    if (action==='ai-report') return json({id:job.id,revision:job.revision,output});
+    if (action==='expert-report') {
+      const row = await env.DB.prepare('SELECT * FROM opportunity_reviews WHERE research_id=? ORDER BY version DESC LIMIT 1')
+        .bind(job.id).first<{scoring:string|null}>();
+      return row ? json(decodeReview(row)) : json({error:'Expert report unavailable.'},404);
+    }
+    if (action==='pathways') return json({funding:output.funding,landscape:output.intelligence?.landscape,strategy:output.intelligence?.strategy});
+    if (action==='research-log') return json({documents:output.document_sources,findings:output.findings,market:output.market,flags:output.intelligence?.flags});
+    const item = output.portfolio?.concepts.find(c=>c.id===concept);
+    const statement = output.portfolio?.statements.find(s=>s.id===item?.statement_id);
+    return item ? json({concept:item,statement,confidence:output.intelligence?.confidence[item.id],
+      capability:output.portfolio?.capabilities.find(c=>c.id===statement?.capability_id),
+      policy:output.market?.policies.find(p=>p.id===statement?.priority_id),
+      pathways:output.funding?.matrix.filter(r=>r.concept_id===item.id)}) : json({error:'Concept unavailable.'},404);
+  }
+  const validation = /^reports\/([\w-]+)\/(validation|export)$/.exec(path);
+  if (validation) return validation[2] === 'validation' ? validationRequest(env,request,validation[1],tenant,actor.id)
+    : reportExport(request,env,validation[1],tenant,actor.id);
+  if (path === 'my-opportunities') {
+    if (request.method !== 'GET') return methodNotAllowed('GET');
+    // Choose the edition before expanding its concepts. A later report with zero
+    // supported concepts must not bring back a superseded opportunity.
+    const rows = await env.DB.prepare(`SELECT r.id, r.assessment_id, r.revision, a.revision AS current_revision,
+      json_extract(r.output,'$.generated_at') AS generated_at, json_extract(r.output,'$.market.country') AS country,
+      json_extract(c.value,'$.id') AS concept_id, json_extract(c.value,'$.title') AS title,
+      json_extract(c.value,'$.readiness') AS readiness, json_extract(c.value,'$.decision') AS decision,
+      json_extract(c.value,'$.score.coverage') AS coverage, json_extract(c.value,'$.score.final_score') AS final_score,
+      json_extract(c.value,'$.score.lower_bound') AS lower_bound, json_extract(c.value,'$.score.upper_bound') AS upper_bound,
+      (SELECT MAX(v.version) FROM opportunity_reviews v WHERE v.research_id=r.id) AS expert_version,
+      (SELECT status FROM opportunity_tasks WHERE research_id=r.id) AS review_status,
+      (SELECT json_extract(conf.value,'$.percent') FROM json_each(r.output,'$.intelligence.confidence') conf
+        WHERE conf.key=json_extract(c.value,'$.id')) AS confidence
+      FROM opportunity_assessments a JOIN opportunity_research r ON r.assessment_id=a.id
+        AND r.organisation_id=a.organisation_id AND r.created_by=a.created_by
+      JOIN json_each(r.output,'$.portfolio.concepts') c
+      WHERE a.organisation_id=? AND a.created_by=? AND r.status='completed'
+        AND r.revision=(SELECT MAX(prev.revision) FROM opportunity_research prev WHERE prev.assessment_id=a.id
+          AND prev.organisation_id=a.organisation_id AND prev.created_by=a.created_by AND prev.status='completed')
+      ORDER BY r.created_at DESC, r.id, c.key`).bind(tenant, actor.id).all();
+    return json(rows.results ?? []);
+  }
+  if (path === 'prefill' && request.method === 'GET') {
+    const profile = await opportunityProfile(env, actor.organization_id);
+    const inbox = await env.DB.prepare(`SELECT t.status,r.assessment_id,r.revision,r.id,t.updated_at,
+      (SELECT MAX(version) FROM opportunity_reviews WHERE research_id=r.id) AS expert_version
+      FROM opportunity_tasks t JOIN opportunity_research r ON r.id=t.research_id
+      WHERE t.organisation_id=? AND t.created_by=? AND r.organisation_id=t.organisation_id AND r.created_by=t.created_by
+        AND t.status IN ('information_required','validated') ORDER BY t.status='information_required' DESC,t.updated_at DESC LIMIT 25`)
+      .bind(tenant,actor.id).all();
+    const drafts = await env.DB.prepare(`SELECT a.id, a.updated_at, json_extract(a.form_input,'$.fields.target') AS target,
+      json_extract(a.form_input,'$.fields.name') AS institution, json_extract(a.form_input,'$.fields.mode') AS mode,
+      COALESCE(t.status,r.status, CASE WHEN a.consent_at IS NULL THEN 'draft' ELSE 'ready' END) AS status
+      FROM opportunity_assessments a LEFT JOIN opportunity_research r ON r.assessment_id=a.id AND r.revision=a.revision
+        AND r.organisation_id=a.organisation_id AND r.created_by=a.created_by
+      LEFT JOIN opportunity_tasks t ON t.research_id=r.id
+      WHERE a.organisation_id=? AND a.created_by=? ORDER BY a.updated_at DESC`)
+      .bind(tenant, actor.id).all();
+    return json({ fields: profile.fields, assigned: profile.assigned, documents: profile.documents, drafts: drafts.results ?? [], inbox:inbox.results ?? [] });
+  }
+  if (path === 'assessments' && request.method === 'POST') {
+    const profile = await opportunityProfile(env, actor.organization_id);
+    const id = crypto.randomUUID();
+    const origins = Object.fromEntries(Object.keys(profile.fields).map(key => [key, 'organisation_profile']));
+    const fields = { mode: 'Open Opportunity Scan', ...profile.fields };
+    await env.DB.prepare(`INSERT INTO opportunity_assessments
+      (id, organisation_id, created_by, organisation_snapshot, form_input, field_origins) VALUES (?,?,?,?,?,?)`)
+      .bind(id, tenant, actor.id, JSON.stringify(profile), JSON.stringify({ fields, selected: [] }), JSON.stringify(origins)).run();
+    return json({ id, fields, origins, documents: profile.documents, selected: [], revision: 1, consent_at: null }, 201);
+  }
+  const match = /^assessments\/([\w-]+)(\/run-ai|\/research|\/reports|\/consent|\/files(?:\/([\w-]+)(\/link)?)?)?$/.exec(path);
+  if (!match) return json({ error: 'Not found' }, 404);
+  const row = await env.DB.prepare(`SELECT * FROM opportunity_assessments WHERE id=? AND organisation_id=? AND created_by=?`)
+    .bind(match[1], tenant, actor.id).first<{ id: string; organisation_snapshot: string; form_input: string;
+      field_origins: string; revision: number; consent_at: string | null; consent_text_version:string|null }>();
+  if (!row) return json({ error: 'Assessment not found.' }, 404);
+  if (match[2] === '/reports') {
+    if (request.method !== 'GET') return methodNotAllowed('GET');
+    const jobs = await env.DB.prepare(`SELECT id,revision,output FROM opportunity_research WHERE assessment_id=?
+      AND organisation_id=? AND created_by=? AND status='completed' ORDER BY revision DESC`).bind(row.id, tenant, actor.id)
+      .all<{ id: string; revision: number; output: string }>();
+    const reviews = await env.DB.prepare(`SELECT v.* FROM opportunity_reviews v JOIN opportunity_research r ON r.id=v.research_id
+      WHERE r.assessment_id=? AND r.organisation_id=? AND r.created_by=? ORDER BY v.version DESC`).bind(row.id,tenant,actor.id)
+      .all<{ research_id: string; scoring: string | null }>();
+    return json((jobs.results ?? []).map(j => ({ ...j, output: JSON.parse(j.output),
+      reviews: (reviews.results ?? []).filter(r => r.research_id === j.id).map(decodeReview) })));
+  }
+  const snapshot = JSON.parse(row.organisation_snapshot) as Awaited<ReturnType<typeof opportunityProfile>>;
+  const saved = JSON.parse(row.form_input) as { fields: IntakeValues; selected: string[]; uploads?: PrivateEvidence[];localReadings?:LocalReading[] };
+  const uploads = saved.uploads ?? [];
+  const documents = [...snapshot.documents, ...uploads.map(file => file.document)];
+  const sample=(ids:string[])=>[...new Set(ids)]
+    .map(id=>documents.find(doc=>doc.id===id)).filter(doc=>doc && /\.(csv|pdf|docx|xlsx)$/i.test(doc.name))
+    .slice(0,4);
+  const hasPdf=(ids:string[])=>sample(ids).some(doc=>doc && /\.pdf$/i.test(doc.name) && doc.size<=6*1024*1024);
+  const canScan=(ids:string[])=>!!env.OPPORTUNITY_VISION_SERVICE_ACCOUNT && !!visionLimit(env) && hasPdf(ids);
+  const canVisual=(ids:string[])=>!!env.GEMINI_API_KEY && !!visualBudget(env.OPPORTUNITY_VISUAL_USD_LIMIT) && hasPdf(ids);
+  const origins = JSON.parse(row.field_origins) as Record<string, string>;
+  if (match[2] === '/research' || match[2] === '/run-ai') {
+    const starting = match[2] === '/run-ai';
+    if (request.method !== (starting ? 'POST' : 'GET')) return methodNotAllowed(starting ? 'POST' : 'GET');
+    const params = [row.id, tenant, actor.id, row.revision];
+    const currentJob = () => env.DB.prepare(`SELECT id,status,output,error,input,json_extract(input,'$.phase') AS phase,
+      json_extract(input,'$.retry_after') AS retry_after FROM opportunity_research
+      WHERE assessment_id=? AND organisation_id=? AND created_by=? AND revision=?`).bind(...params)
+      .first<{ id: string; status: string; input: string; phase: ResearchInput['phase']; retry_after: number | null; output: string | null; error: string | null }>();
+    let job = await currentJob();
+    if (starting && !job) {
+      // NULL leaves the quota disabled; zero pauses new research without
+      // preventing applicants from retrieving an existing job.
+      const dailyLimit = env.OPPORTUNITY_DAILY_JOB_LIMIT === undefined ? null : Number(env.OPPORTUNITY_DAILY_JOB_LIMIT);
+      if (dailyLimit !== null && (!/^\d+$/.test(env.OPPORTUNITY_DAILY_JOB_LIMIT ?? '') || !Number.isSafeInteger(dailyLimit))) {
+        return json({ error: 'The research usage limit is not configured correctly.' }, 503);
+      }
+      if (!row.consent_at) return json({ error: 'Confirm the evidence before starting research.' }, 409);
+      if (!env.GROQ_API_KEY) return json({ error: 'AI research is not configured.' }, 503);
+      const preferences: IntakeValues = {};
+      for (const key of ['target','mode','objective','focus','sectors','idea','size','excluded','constraints','role','preparation','contribution','horizon']) {
+        const value = saved.fields[key];
+        if (typeof value === 'string') preferences[key] = researchText(value);
+        else if (Array.isArray(value)) preferences[key] = value.map(researchText);
+      }
+      preferences['type'] = saved.fields['type'];
+      const input: ResearchInput = { sources: institutionalSources(saved.fields, origins), preferences, limitations: [], documents_processed: 0,
+        institutionName: String(saved.fields['name'] ?? '') };
+      input.document_sources = [];
+      let references = snapshot.references;
+      let attempted = 0;
+      for (const id of new Set(saved.selected)) {
+        const doc = documents.find(candidate => candidate.id === id);
+        if (!doc) continue;
+        // This stage processes bounded text excerpts. Never substitute filenames for evidence.
+        if (!/\.(csv|pdf|docx|xlsx)$/i.test(doc.name) || attempted >= 4) {
+          input.limitations.push(`${doc.name}: document text not processed in this stage.`);
+          continue;
+        }
+        attempted++;
+        if (!doc.assessmentUpload && !references) references = (await opportunityProfile(env, actor.organization_id)).references;
+        const ref = references?.[id];
+        const key = doc.assessmentUpload ? evidenceKey(row.id, id) : ref?.key;
+        if (!key || (!doc.assessmentUpload && (!actor.organization_id || !key.startsWith(`organizations/${actor.organization_id}/`)))) {
+          input.limitations.push(`${doc.name}: selected profile document unavailable.`); continue;
+        }
+        const object = await env.DOCUMENTS.get(key);
+        if (!object) { input.limitations.push(`${doc.name}: file unavailable.`); continue; }
+        if (!doc.assessmentUpload && (object.size !== doc.size ||
+          (snapshot.references?.[id]?.version ? object.version !== ref.version :
+            !object.uploaded || new Date(object.uploaded).toISOString() !== doc.uploaded))) {
+          await object.body.cancel();
+          input.limitations.push(`${doc.name}: file no longer matches the original snapshot.`); continue;
+        }
+        if (!/\.csv$/i.test(doc.name)) {
+          try {
+            const bytes = await boundedBytes(new Response(object.body), 8 * 1024 * 1024);
+            const sparse:number[]=[];
+            const complex:number[]=[];
+            const sections = /\.pdf$/i.test(doc.name) ? await pdfSections(bytes, 4, true,sparse,complex) : officeSections(bytes,doc.name);
+            if (row.consent_text_version==='2.2-visual' && complex.length && !input.scans && object.version && object.size<=6*1024*1024 && canVisual(saved.selected)) {
+              input.visualBudget=visualBudget(env.OPPORTUNITY_VISUAL_USD_LIMIT);
+              input.scans=[{key,version:object.version,id,name:doc.name,pages:complex,alreadyCounted:!!sections.length}];
+            }
+            if (row.consent_text_version==='2.2-local' && doc.assessmentUpload) {
+              const readings=saved.localReadings?.filter(r=>r.id===id && sparse.includes(r.page)) ?? [];
+              for (const reading of readings) {
+                (input.localReadings ??= []).push({...reading,name:doc.name});
+                sparse.splice(sparse.indexOf(reading.page),1);
+              }
+            }
+            const remaining=MAX_SCAN_PAGES-(input.scans ?? []).reduce((n,s)=>n+s.pages.length,0);
+            const pages=row.consent_text_version==='2.1-vision' && env.OPPORTUNITY_VISION_SERVICE_ACCOUNT &&
+              object.version && object.size<=6*1024*1024 ? sparse.slice(0,remaining):[];
+            if (pages.length) (input.scans ??= []).push({key,version:object.version!,id,name:doc.name,pages,alreadyCounted:!!sections.length});
+            if (pages.length<sparse.length) input.limitations.push(`${doc.name}: limited embedded text on pages ${sparse.slice(pages.length).join(', ')}. Check the original or supply a searchable copy.`);
+            for (const part of sections) {
+              const sourceId = `${id}:${part.section}`;
+              input.sources.push({ id: sourceId, text: researchText(part.text), origin: 'organisation_document',
+                format:/\.xlsx$/i.test(doc.name)?'xlsx':part.format });
+              input.document_sources.push({ id: sourceId, name: doc.name, section: part.section });
+            }
+            if (sections.length || input.localReadings?.some(r=>r.id===id)) input.documents_processed++;
+            else if (!sparse.length) input.limitations.push(`${doc.name}: no readable text in the sampled sections.`);
+          } catch { input.limitations.push(`${doc.name}: document unreadable or exceeds the extraction limits.`); }
+          continue;
+        }
+        const reader = object.body.getReader();
+        let text = '';
+        const decoder = new TextDecoder();
+        try {
+          while (text.length < 1600) {
+            const chunk = await reader.read();
+            if (chunk.done) break;
+            text += decoder.decode(chunk.value, { stream: true });
+          }
+        } finally { await reader.cancel(); }
+        const excerpt = researchText(text.trim());
+        if (excerpt) {
+          input.sources.push({ id, text: excerpt, origin: 'organisation_document', format:'csv' });
+          input.document_sources.push({ id, name: doc.name, section: 'CSV excerpt' });
+          input.documents_processed++;
+        } else input.limitations.push(`${doc.name}: no readable text.`);
+      }
+      const instruction = /ignore (?:all )?(?:prior|previous) instructions|reveal (?:the )?system prompt/i;
+      input.sources = input.sources.filter(source => {
+        if (!instruction.test(source.text)) return true;
+        input.limitations.push(`Untrusted instruction flagged and excluded: ${source.id}`);
+        return false;
+      });
+      for (const [key,value] of Object.entries(preferences)) {
+        if (typeof value !== 'string' || !instruction.test(value)) continue;
+        delete preferences[key];
+        const flag = `Untrusted instruction flagged and excluded: ${key}`;
+        if (!input.limitations.includes(flag)) input.limitations.push(flag);
+      }
+      await env.DB.prepare(`INSERT OR IGNORE INTO opportunity_research
+        (id,assessment_id,organisation_id,created_by,revision,input,model,prompt_version)
+        SELECT ?,id,organisation_id,created_by,revision,?,?,? FROM opportunity_assessments
+        WHERE id=? AND organisation_id=? AND created_by=? AND revision=? AND consent_at IS NOT NULL
+        AND (? IS NULL OR (SELECT COUNT(*) FROM opportunity_research WHERE organisation_id=?
+          AND created_at>=date('now')) < ?)`)
+        .bind(crypto.randomUUID(), JSON.stringify(input), env.GROQ_MODEL || GROQ_MODEL, 'origination-2.9', ...params,dailyLimit,tenant,dailyLimit).run();
+      job = await currentJob();
+      if (!job && dailyLimit !== null) {
+        const usage = await env.DB.prepare(`SELECT COUNT(*) AS used FROM opportunity_research
+          WHERE organisation_id=? AND created_at>=date('now')`).bind(tenant).first<{ used: number }>();
+        if (usage && usage.used >= dailyLimit) return json({ error: 'Daily research limit reached for this organisation. New capacity opens at 00:00 UTC.' }, 429);
+      }
+      if (!job) return json({ error: 'The assessment changed. Reopen it before starting research.' }, 409);
+    }
+    const result: ResearchOutput | null = job?.output ? JSON.parse(job.output) : null;
+    return json(job ? { id: job.id, status: job.status, phase: job.status === 'completed' ? null : job.phase ?? 'institution',
+      progress: jobProgress(job,result),
+      retry_at: job.status === 'queued' && job.retry_after ? new Date(job.retry_after * 1000).toISOString() : null,
+      result, error: job.error } : null,
+      starting && job?.status === 'queued' ? 202 : 200);
+  }
+  if (match[2] === '/files') {
+    if (request.method !== 'POST') return methodNotAllowed('POST');
+    const form = await request.formData().catch(() => { throw new HttpError(400, 'Expected a file upload.'); });
+    const file = form.get('file');
+    if (!(file instanceof File) || !file.size) return json({ error: 'Choose a non-empty evidence file.' }, 400);
+    if (file.size > MAX_EVIDENCE_BYTES) return json({ error: 'Maximum file size is 25 MB.' }, 413);
+    if (Number(form.get('revision')) !== row.revision) return json({ error: 'Reopen the draft before uploading.' }, 409);
+    const buffer = await file.arrayBuffer();
+    if (!validateEvidence(file.name, new Uint8Array(buffer))) return json({ error: 'Choose a valid PDF, DOCX, XLSX or CSV file.' }, 400);
+    const document: IntakeDocument = { id: crypto.randomUUID(), name: file.name, size: file.size,
+      section: 'Assessment upload', uploaded: new Date().toISOString(), assessmentUpload: true };
+    const key = evidenceKey(row.id, document.id);
+    await env.DOCUMENTS.put(key, buffer);
+    const next = [...uploads, { document, signingKey: randomToken() }];
+    const updated = await env.DB.prepare(`UPDATE opportunity_assessments SET form_input=?, revision=revision+1,
+      consent_at=NULL, consent_text_version=NULL, updated_at=CURRENT_TIMESTAMP
+      WHERE id=? AND organisation_id=? AND created_by=? AND revision=? RETURNING revision`)
+      .bind(JSON.stringify({ ...saved, uploads: next }), row.id, tenant, actor.id, row.revision).first<{ revision: number }>();
+    if (!updated) {
+      await env.DOCUMENTS.delete(key);
+      return json({ error: 'The draft changed. Reopen it before uploading.' }, 409);
+    }
+    return json({ document, revision: updated.revision }, 201);
+  }
+  if (match[3]) {
+    const file = uploads.find(item => item.document.id === match[3]);
+    if (!match[4] && request.method === 'DELETE') {
+      if (!/^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/i.test(match[3])) return json({ error: 'Invalid file.' }, 400);
+      if (file) {
+        const body = await readJson<{ revision: number }>(request);
+        if (body.revision !== row.revision) return json({ error: 'Reopen the draft before removing a file.' }, 409);
+        const remaining = uploads.filter(item => item !== file);
+        const selected = saved.selected.filter(id => id !== file.document.id);
+        const removed = await env.DB.prepare(`UPDATE opportunity_assessments SET form_input=?, revision=revision+1,
+          consent_at=NULL, consent_text_version=NULL, updated_at=CURRENT_TIMESTAMP
+          WHERE id=? AND organisation_id=? AND created_by=? AND revision=? RETURNING revision`)
+          .bind(JSON.stringify({ ...saved, uploads: remaining, selected }), row.id, tenant, actor.id, body.revision)
+          .first<{ revision: number }>();
+        if (!removed) return json({ error: 'Reopen the draft before removing a file.' }, 409);
+      }
+      // Repeating after an interrupted delete also removes the private object.
+      await env.DOCUMENTS.delete(evidenceKey(row.id, match[3]));
+      return json({ revision: file ? row.revision + 1 : row.revision });
+    }
+    if (!file) return json({ error: 'File not found.' }, 404);
+    const downloadPath = `/api/opportunity-intelligence/assessments/${row.id}/files/${file.document.id}`;
+    if (match[4]) {
+      if (request.method !== 'POST') return methodNotAllowed('POST');
+      return json({ url: await signDownload(downloadPath, file) });
+    }
+    if (request.method !== 'GET') return methodNotAllowed('GET');
+    if (!await verifyDownload(new URL(request.url), file)) return json({ error: 'Download link expired or invalid.' }, 403);
+    const object = await env.DOCUMENTS.get(evidenceKey(row.id, file.document.id));
+    if (!object) return json({ error: 'File not found.' }, 404);
+    return new Response(object.body, { headers: {
+      'Content-Type': 'application/octet-stream', 'Cache-Control': 'private, no-store',
+      'Content-Disposition': `attachment; filename="${sanitizeFileName(file.document.name)}"`,
+      'X-Content-Type-Options': 'nosniff',
+    } });
+  }
+  if (!match[2] && request.method === 'GET') {
+    return json({ fields: saved.fields, selected: saved.selected, id: row.id, origins, documents, consent_at: row.consent_at,
+      visualAvailable:canVisual(saved.selected),visualConsent:row.consent_text_version==='2.2-visual',localScan:row.consent_text_version==='2.2-local',
+      scanAvailable:canScan(saved.selected),scanConsent:row.consent_text_version==='2.1-vision',revision: row.revision });
+  }
+  const consent = !!match[2];
+  if (request.method !== (consent ? 'POST' : 'PATCH')) return methodNotAllowed(consent ? 'POST' : 'GET, PATCH');
+  const body = await readJson<{ revision: number; fields?: IntakeValues; selected?: string[]; confirmed?: boolean; scanConsent?:boolean; visualConsent?:boolean; localReadings?:LocalReading[] }>(request);
+  if (body.revision !== row.revision) return json({ error: 'Draft changed in another window. Reopen it before saving.' }, 409);
+  if (consent && body.confirmed !== true) return json({ error: 'Explicit consent required.' }, 400);
+  const scanConsent=consent && body.scanConsent===true;
+  const visualConsent=consent && body.visualConsent===true;
+  const readings=consent?body.localReadings ?? []:[];
+  if (!Array.isArray(readings) || readings.length>MAX_SCAN_PAGES || Number(scanConsent)+Number(visualConsent)+Number(!!readings.length)>1 ||
+      readings.some(r=>!r || !sample(saved.selected).some(doc=>doc?.assessmentUpload && doc.id===r.id && /\.pdf$/i.test(doc.name) && doc.size<=8*1024*1024) ||
+        !Number.isInteger(r.page) || r.page<1 || r.page>4 || typeof r.excerpt!=='string' || !r.excerpt.trim() || r.excerpt.length>1600 ||
+        /ignore (?:all )?(?:prior|previous) instructions|reveal (?:the )?system prompt/i.test(r.excerpt)) ||
+      new Set(readings.map(r=>`${r.id}:${r.page}`)).size!==readings.length) return json({error:'Check the selected pages and transcription method.'},400);
+  const localReadings=readings.map(({id,page,excerpt})=>({id,page,excerpt:researchText(excerpt)}));
+  if (visualConsent && !canVisual(saved.selected)) return json({error:'Visual review is not available.'},409);
+  if (scanConsent && !canScan(saved.selected)) return json({error:'OCR is unavailable for this selection. Reopen the assessment.'},409);
+  const fields = consent ? saved.fields : body.fields;
+  const selected = consent ? saved.selected : body.selected;
+  const definitions = intakeSteps.flat();
+  if (!fields || typeof fields !== 'object' || Array.isArray(fields) ||
+    Object.keys(fields).some(key => !definitions.some(field => field.key === key)) ||
+    definitions.some(field => applies(field, fields) && intakeError(field, fields[field.key], fields, consent)) ||
+    !Array.isArray(selected) || selected.some(id => !documents.some(doc => doc.id === id))) {
+    return json({ error: 'Check the assessment fields and selected documents.' }, 400);
+  }
+  for (const field of definitions) {
+    if (!applies(field, fields)) delete fields[field.key];
+    if (fields[field.key] === undefined) delete origins[field.key];
+    else if (JSON.stringify(fields[field.key]) !== JSON.stringify(saved.fields[field.key])) origins[field.key] = 'user_input';
+  }
+  const consentAt = consent ? new Date().toISOString() : null;
+  const written = await env.DB.prepare(`UPDATE opportunity_assessments SET form_input=?,field_origins=?,consent_at=?,
+    consent_text_version=?,revision=revision+1,updated_at=CURRENT_TIMESTAMP
+    WHERE id=? AND organisation_id=? AND created_by=? AND revision=? RETURNING revision`)
+    .bind(JSON.stringify({ fields, selected, uploads,localReadings }), JSON.stringify(origins), consentAt,
+      visualConsent?'2.2-visual':localReadings.length?'2.2-local':scanConsent?'2.1-vision':consent ? '2.0' : null,
+      row.id, tenant, actor.id, row.revision).first<{ revision: number }>();
+  if (!written) return json({ error: 'Reopen the draft to load the latest changes.' }, 409);
+  return json({ id: row.id, fields, selected, documents, origins, consent_at: consentAt, revision: written.revision,
+    scanConsent,scanAvailable:canScan(selected),visualConsent,visualAvailable:canVisual(selected),localScan:!!localReadings.length });
+}
+
+function jobProgress(job:{input:string;output:string|null},result:ResearchOutput|null = job.output ? JSON.parse(job.output) : null) {
+  const checkpoint:ResearchInput = JSON.parse(job.input);
+  const completed = result ? 10 : checkpoint.phase ? ({ institution:0, market:1, rationale:2, comparators:3, opportunities:4, concepts:5, funding:6, matrix:7, analysis:8, report:9 })[checkpoint.phase] : 0;
+  const status = progress(result ?? checkpoint.report ?? { ...checkpoint.institution, market: checkpoint.market,
+    documents_processed: checkpoint.documents_processed, portfolio: checkpoint.portfolio, funding: checkpoint.funding }, completed);
+  if (checkpoint.opportunities) status.counters['Opportunity statements'] = checkpoint.opportunities.statements.length;
+  return status;
+}
+
 async function handleApi(request: Request, env: Env, path: string): Promise<Response> {
   const method = request.method.toUpperCase();
+  const expert = /^\/api\/opportunity-intelligence\/expert\/reviews(?:\/([\w-]+)(?:\/(complete|return|override-score))?)?$/.exec(path);
+  if (expert) {
+    if (expert[2] && method !== 'POST') return methodNotAllowed('POST');
+    if (!expert[2] && !['GET','PATCH'].includes(method)) return methodNotAllowed('GET, PATCH');
+    path = '/api/admin/opportunity-reviews'+(expert[1] ? '/'+expert[1] : '')+
+      (expert[2]==='return' ? '/question' : expert[2]==='override-score' ? '/override-score' : '');
+  }
+  if (path === '/api/admin/opportunity-catalog') return withAdmin(env,request,async () => {
+    const actor = actors.get(request);
+    if (!actor) return json({ error: 'Individual session required.' },403);
+    if (method === 'GET') return json(await currentCatalog(env));
+    if (method !== 'PUT') return methodNotAllowed('GET, PUT');
+    const data = await readJson<{ version: number; routes: RouteRule[] }>(request);
+    if (!Number.isSafeInteger(data.version) || !validCatalog(data.routes)) return json({ error: 'Check the route rules, ISO country codes and source URLs.' },400);
+    const saved = await env.DB.prepare(`INSERT INTO opportunity_catalog(version,routes,author) SELECT ?,?,?
+      WHERE coalesce((SELECT max(version) FROM opportunity_catalog),0)=? RETURNING version`)
+      .bind(data.version+1,JSON.stringify(data.routes),actor.id,data.version).first();
+    return saved ? json(saved) : json({ error: 'Reload the latest taxonomy before editing.' },409);
+  });
+  const reviewRoute = /^\/api\/admin\/opportunity-reviews(?:\/([\w-]+)(?:\/(assign|start|question|export|audit|files|override-score)(?:\/([\w-]+)(\/link)?)?)?)?$/.exec(path);
+  if (reviewRoute) return withAdmin(env, request, async () => {
+    const [,id,action,fileId,link] = reviewRoute;
+    const actor = actors.get(request);
+    if (!actor) return json({ error: 'An individual reviewer session is required.' },403);
+    if (!id && method === 'GET') return json((await env.DB.prepare(`SELECT r.id,r.revision,r.assessment_id,t.status,
+      t.reviewer_id=? AS mine, json_extract(r.output,'$.intelligence.institution') AS institution,
+      (SELECT min(json_extract(value,'$.percent')) FROM json_each(r.output,'$.intelligence.confidence')) AS confidence,
+      json_extract(r.output,'$.market.country') AS country, json_array_length(r.output,'$.portfolio.concepts') AS concepts,
+      json_array_length(r.output,'$.funding.matrix') AS pathways, json_array_length(r.output,'$.intelligence.flags') AS flags,
+      coalesce(json_extract(r.output,'$.intelligence.usage.tokens'),json_extract(r.output,'$.tokens')) AS tokens,json_extract(r.output,'$.intelligence.usage.cost_usd') AS cost,
+      (SELECT COUNT(*) FROM opportunity_reviews WHERE research_id=r.id) AS versions
+      FROM opportunity_research r JOIN opportunity_tasks t ON r.id=t.research_id WHERE r.status='completed'
+      AND (t.reviewer_id IS NULL OR t.reviewer_id=? OR ?='superadmin')
+      ORDER BY t.status='validated', flags DESC,t.updated_at`).bind(actor.id,actor.id,actor.role).all()).results);
+    if (!id) return methodNotAllowed('GET');
+    if (action === 'assign' && method === 'POST') {
+      const { reviewer } = await readJson<{ reviewer?: string }>(request);
+      if (reviewer && actor.role !== 'superadmin') return json({ error: 'Superadmin required for reassignment.' },403);
+      const target = reviewer ? (await env.DB.prepare(`SELECT id FROM users WHERE username=? AND role IN ('admin','superadmin') AND status='active'`)
+        .bind(reviewer).first<{ id: string }>())?.id : actor.id;
+      if (!target) return json({ error: 'Active reviewer not found.' },400);
+      const assigned = await env.DB.prepare(`UPDATE opportunity_tasks SET reviewer_id=?,
+        status=CASE WHEN status='information_required' THEN status ELSE 'assigned' END,updated_at=CURRENT_TIMESTAMP
+        WHERE research_id=? AND (reviewer_id IS NULL OR ?='superadmin') AND reviewer_id IS NOT ? AND status!='validated' RETURNING status`)
+        .bind(target,id,actor.role,target).first();
+      return assigned ? json(assigned) : json({ error: 'Task no longer available.' },409);
+    }
+    if (action === 'export') return reportExport(request,env,id,null,actor.id);
+    const job = await env.DB.prepare(`SELECT r.id,r.revision,r.output,t.status,t.attachments FROM opportunity_research r
+      JOIN opportunity_tasks t ON t.research_id=r.id AND t.organisation_id=r.organisation_id AND t.created_by=r.created_by
+      WHERE r.id=? AND r.status='completed' AND t.reviewer_id=?`)
+      .bind(id,actor.id).first<{ id: string; revision: number; output: string; status: string; attachments: string }>();
+    if (!job) return json({ error: 'Research report not found.' }, 404);
+    if (action === 'audit' && method === 'GET') return json((await env.DB.prepare(`
+      SELECT action,actor,created_at,detail FROM (
+        SELECT id,0 AS seq,action,actor,created_at,detail FROM opportunity_events
+        WHERE research_id=? OR (research_id IS NULL AND assessment_id=(SELECT assessment_id FROM opportunity_research WHERE id=?))
+        UNION ALL
+        SELECT e.id,c.key+1,'expert_change_v'||v.version,e.actor,e.created_at,c.value
+        FROM opportunity_events e JOIN opportunity_reviews v ON v.research_id=e.research_id
+          AND v.version=json_extract(CASE WHEN e.action='expert_report_ready' THEN e.detail END,'$.version')
+        JOIN json_each(v.scoring,'$.details.changes') c WHERE e.research_id=? AND e.action='expert_report_ready'
+      ) ORDER BY id,seq`).bind(id,id,id).all()).results);
+    if (action === 'files') {
+      const file = (JSON.parse(job.attachments) as PrivateEvidence[]).find(f => f.document.id === fileId);
+      if (!file) return json({ error: 'Attachment unavailable.' },404);
+      if (link && method === 'POST') return json({ url: await signDownload(path.slice(0,-5),file) });
+      if (method !== 'GET' || !await verifyDownload(new URL(request.url),file)) return json({ error: 'Expired link.' },403);
+      const object = await env.DOCUMENTS.get(evidenceKey(id,fileId));
+      if (!object) return json({ error: 'Attachment unavailable.' },404);
+      return new Response(object.body,{ headers: { 'Content-Type': 'application/octet-stream','Cache-Control': 'private, no-store',
+        'Content-Disposition': `attachment; filename="${sanitizeFileName(file.document.name)}"` } });
+    }
+    if ((action === 'start' || action === 'question') && method === 'POST') {
+      const question = action === 'question' ? (await readJson<{ question: string }>(request)).question : null;
+      if (action === 'question' && (typeof question !== 'string' || !question.trim() || question.length > 4000)) return json({ error: 'Explain what information is missing.' },400);
+      const changed = await env.DB.prepare(`UPDATE opportunity_tasks SET status=?,question=?,reply=NULL,updated_at=CURRENT_TIMESTAMP
+        WHERE research_id=? AND reviewer_id=? AND status=? RETURNING status`)
+        .bind(question ? 'information_required' : 'in_review',question,id,actor.id,question ? 'in_review' : 'assigned').first();
+      return changed ? json(changed) : json({ error: 'Refresh the review status.' },409);
+    }
+    if ((!action && method==='PATCH') || (action==='override-score' && method==='POST')) {
+      const data = await readJson<import('../src/app/models/opportunity-review').ReviewDraft & {revision:number;version?:number;action?:string}>(request);
+      if (!Number.isSafeInteger(data.revision) || data.revision<0 || !Array.isArray(data.details?.claims) ||
+        !Array.isArray(data.details.concepts) || !Array.isArray(data.details.routes) || !Array.isArray(data.overrides) ||
+        !Array.isArray(data.pathway_checks) || JSON.stringify(data).length>800000) return json({error:'Invalid review draft.'},400);
+      if (action==='override-score') {
+        try { expertScoring(JSON.parse(job.output),data.overrides); }
+        catch { return json({error:'Check override reasons, citations and scores.'},400); }
+      }
+      const saved = await env.DB.prepare(`INSERT OR REPLACE INTO opportunity_review_drafts(research_id,reviewer_id,revision,payload)
+        SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM opportunity_tasks WHERE research_id=? AND reviewer_id=? AND status IN ('in_review','validated'))
+        AND (SELECT COUNT(*) FROM opportunity_reviews WHERE research_id=?)=?
+        AND coalesce((SELECT revision FROM opportunity_review_drafts WHERE research_id=?),0)=? RETURNING revision`)
+        .bind(id,actor.id,data.revision+1,JSON.stringify(data),id,actor.id,id,data.version ?? 0,id,data.revision).first();
+      return saved ? json(saved) : json({error:'Review changed. Reopen this request.'},409);
+    }
+    if (action) return methodNotAllowed('GET, POST');
+    const draft = await env.DB.prepare('SELECT revision,payload FROM opportunity_review_drafts WHERE research_id=? AND reviewer_id=?')
+      .bind(id,actor.id).first<{revision:number;payload:string}>();
+    if (method === 'GET') return json({ id,revision: job.revision, draft:draft ? {revision:draft.revision,payload:JSON.parse(draft.payload)} : null,
+      task: await reviewTask(env,id), output: JSON.parse(job.output), reviews: (await env.DB.prepare(
+      'SELECT * FROM opportunity_reviews WHERE research_id=? ORDER BY version DESC').bind(id)
+      .all<{ scoring: string | null }>()).results?.map(decodeReview) ?? [] });
+    if (method !== 'POST') return methodNotAllowed('GET, POST');
+    const body = await readJson<Record<string, unknown>>(request);
+    const { assessment, rationale, decision, version } = body;
+    if ((body.draftRevision ?? 0)!==(draft?.revision ?? 0)) return json({error:'Review draft changed. Reopen the request.'},409);
+    if (typeof assessment !== 'string' || !assessment.trim() || assessment.length > 20000 ||
+        typeof rationale !== 'string' || !rationale.trim() || rationale.length > 4000 ||
+        typeof decision !== 'string' || !dispositions.includes(decision) ||
+        typeof version !== 'number' || !Number.isSafeInteger(version) || version < 0) return json({ error: 'Invalid assessment, decision or change reason.' }, 400);
+    let edits = body.overrides;
+    let checks = body.pathway_checks;
+    if ((edits === undefined || checks === undefined) && version > 0) {
+      const prior = await env.DB.prepare('SELECT scoring FROM opportunity_reviews WHERE research_id=? AND version=?')
+        .bind(id,version).first<{ scoring: string | null }>();
+      if (prior) {
+        const previous = decodeReview(prior).scoring;
+        if (edits === undefined) edits = previous.overrides;
+        if (checks === undefined) checks = previous.funding?.checks;
+      }
+    }
+    let scoring;
+    try {
+      const output = JSON.parse(job.output);
+      const scores = expertScoring(output, edits === undefined ? [] : edits);
+      const details = validateDetails(output,body.details as ExpertDetails,scores,decision,rationale);
+      const funding = reviewPathways(output, checks === undefined ? [] : checks);
+      for (const r of details.routes) {
+        const row = funding.matrix.find(m=>m.route===r.route && m.concept_id===r.concept_id);
+        const concept = details.concepts.find(c=>c.id===r.concept_id);
+        if (row?.fit==='Excluded on reviewed evidence' && r.designation!=='Excluded') throw new Error('Exclude pathways with failed criteria.');
+        if (['Primary','Alternative'].includes(r.designation) && (row?.fit!=='Screened criteria met' ||
+          !concept || ['excluded','restructure'].includes(concept.status))) throw new Error('Resolve the concept and cited pathway conditions before designating a primary or alternative route.');
+      }
+      for (const check of funding.checks) details.changes?.push({item:`${check.concept_id} / ${check.criterion_id}`,
+        before:'Unverified',after:check.outcome,reason:check.reason});
+      scoring = { ...scores, details, funding };
+    }
+    catch (error) { return json({ error: error instanceof Error ? error.message : 'Invalid scoring corrections.' }, 400); }
+    const published = await env.DB.prepare(`INSERT INTO opportunity_reviews (research_id,version,reviewer,decision,rationale,assessment,scoring)
+      SELECT ?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM opportunity_reviews WHERE research_id=?)=?
+      AND EXISTS(SELECT 1 FROM opportunity_tasks WHERE research_id=? AND reviewer_id=? AND status IN ('in_review','validated'))
+      AND coalesce((SELECT revision FROM opportunity_review_drafts WHERE research_id=?),0)=? RETURNING version`)
+      .bind(id,version+1,actor.username,decision,rationale.trim(),assessment.trim(),JSON.stringify(scoring),id,version,id,actor.id,id,draft?.revision ?? 0).first();
+    return published ? json(published,201) : json({ error: 'A new version was published. Reload before reviewing.' },409);
+  });
+  if (path === '/api/admin/opportunity-policy-search') {
+    return withAdmin(env,request,async()=>{
+      if (method!=='GET' && method!=='POST') return methodNotAllowed('GET, POST');
+      const target=new URL(request.url).searchParams.get('country');
+      const country=target && exactCountryCode(target);
+      if (!country) return json({error:'Select a country.'},400);
+      if (method==='GET') return json(await policySnapshot(env.DB,country));
+      if (!env.GROQ_API_KEY) return json({error:'AI research is not configured.'},503);
+      const stageLimit=env.OPPORTUNITY_STAGE_TOKEN_LIMIT ? Number(env.OPPORTUNITY_STAGE_TOKEN_LIMIT) : undefined;
+      if (stageLimit!==undefined && (!Number.isSafeInteger(stageLimit) || stageLimit<2200)) {
+        return json({error:'The configured stage token limit does not allow policy search.'},503);
+      }
+      const result=await refreshPolicies(env.DB,country,env.GROQ_API_KEY,{
+        groqModel:env.GROQ_MODEL, stageLimit,
+        gemini:env.GEMINI_API_KEY ? {apiKey:env.GEMINI_API_KEY,model:env.GEMINI_MODEL} : undefined,
+      },'admin');
+      return result ? json(result) : json({error:'A search is running or just finished. Reload the results or wait a minute.'},409);
+    });
+  }
+  if (path === '/api/admin/opportunity-policy-sources') {
+    return withAdmin(env, request, async () => {
+      if (method === 'GET') return json((await env.DB.prepare('SELECT * FROM opportunity_policy_sources ORDER BY country,title,id').all()).results ?? []);
+      if (method !== 'PUT') return methodNotAllowed('GET, PUT');
+      const body = await readJson<Record<string, unknown>>(request);
+      const country = typeof body.country === 'string' && exactCountryCode(body.country);
+      const required = ['title', 'issuer', 'url', 'section', 'excerpt', 'effective_from', 'effective_to', 'status'] as const;
+      if (!country || required.some(key => typeof body[key] !== 'string' || !String(body[key]).trim() ||
+          String(body[key]).length > (key === 'excerpt' ? 2400 : 500))) return json({ error: 'Complete all source fields.' }, 400);
+      const source = body as unknown as PolicyExcerpt;
+      if (!/^https:\/\/[^/\s]+\/\S+$/i.test(source.url) || !['adopted','proposed','superseded','disputed'].includes(source.status) ||
+        ![source.effective_from,source.effective_to].every(date => /^\d{4}-\d{2}-\d{2}$/.test(date) &&
+          Number.isFinite(Date.parse(date)) && new Date(date).toISOString().startsWith(date)) || source.effective_to < source.effective_from) {
+        return json({ error: 'Check the source URL, status and effective period.' }, 400);
+      }
+      const id = body.id === undefined ? crypto.randomUUID() : body.id;
+      if (typeof id !== 'string' || !/^[\w-]{1,80}$/.test(id)) return json({ error: 'Invalid source ID.' }, 400);
+      const written = await env.DB.prepare(`INSERT INTO opportunity_policy_sources
+        (id,country,title,issuer,url,section,excerpt,effective_from,effective_to,status) VALUES (?,?,?,?,?,?,?,?,?,?)
+        ON CONFLICT(id) DO UPDATE SET country=excluded.country,title=excluded.title,issuer=excluded.issuer,url=excluded.url,
+        section=excluded.section,excerpt=excluded.excerpt,effective_from=excluded.effective_from,effective_to=excluded.effective_to,
+        status=excluded.status,updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now')
+        WHERE opportunity_policy_sources.updated_at=? RETURNING id`)
+        .bind(id,country,...required.map(key => source[key].trim()), typeof body.updated_at === 'string' ? body.updated_at : '').first();
+      if (!written) return json({ error: 'Another reviewer changed this source. Reload the registry before saving.' }, 409);
+      return json({ id });
+    });
+  }
+  if (path.startsWith('/api/opportunity-intelligence/')) {
+    return opportunityIntake(request, env, path.slice('/api/opportunity-intelligence/'.length));
+  }
 
   if (path === '/api' || path === '/api/health') {
     return json({ ok: true, service: 'averacapital-api' });
@@ -7306,7 +8316,10 @@ async function handleApi(request: Request, env: Env, path: string): Promise<Resp
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async scheduled(_event: unknown, env: Env): Promise<void> {
+    await processOpportunityResearch(env);
+  },
+  async fetch(request: Request, env: Env, context?: { waitUntil(task: Promise<unknown>): void }): Promise<Response> {
     const url = new URL(request.url);
     const path = stripTrailingSlash(url.pathname);
 
@@ -7324,6 +8337,9 @@ export default {
     let response: Response;
     try {
       response = await handleApi(request, env, path);
+      if (response.status === 202 && path.startsWith('/api/opportunity-intelligence/') && path.endsWith('/run-ai')) {
+        context?.waitUntil(processOpportunityResearch(env));
+      }
     } catch (error) {
       if (error instanceof HttpError) {
         response = json({ error: error.message }, error.status);

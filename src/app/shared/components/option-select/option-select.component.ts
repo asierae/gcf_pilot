@@ -35,10 +35,13 @@ export class OptionSelectComponent implements ControlValueAccessor {
   @Input() options: OptionItem[] = [];
   @Input() placeholder = "Select...";
   @Input() compact = false;
-  /** Table cells need a floating panel; forms use an inline one. */
+  /** Table cells need a fixed panel; forms use an absolutely positioned panel. */
   @Input() overlay = false;
   @Input() searchPlaceholder = "Search...";
   @Input() ariaLabel = "";
+  @Input() errorId: string | null = null;
+  private static nextId = 0;
+  readonly listId = `os-list-${OptionSelectComponent.nextId++}`;
   @Input() inputId = "";
   @Input() name = "";
 
@@ -146,6 +149,7 @@ export class OptionSelectComponent implements ControlValueAccessor {
     this.value = option.value;
     this.onChange(option.value);
     this.close();
+    this.control?.nativeElement.focus();
   }
 
   onControlKeydown(event: KeyboardEvent): void {
@@ -171,6 +175,12 @@ export class OptionSelectComponent implements ControlValueAccessor {
     } else if (event.key === "Escape") {
       event.preventDefault();
       this.close();
+      this.control?.nativeElement.focus();
+    } else if (event.key === "Tab") {
+      this.close();
+    }
+    if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+      document.getElementById(`${this.listId}-${this.activeIndex}`)?.scrollIntoView({ block: "nearest" });
     }
   }
 

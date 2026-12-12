@@ -30,6 +30,7 @@
     <nav class="avera-nav-links" [attr.aria-label]="'LANDING.NAV.METHODOLOGY' | translate">
       <a href="#methodology" (click)="closeMenu()">{{ 'LANDING.NAV.METHODOLOGY' | translate }}</a>
       <a href="#edge" (click)="closeMenu()">{{ 'LANDING.NAV.EDGE' | translate }}</a>
+      <a href="#opportunity" (click)="closeMenu()">{{ 'LANDING.NAV.OPPORTUNITY' | translate }}</a>
       <a href="#reach" (click)="closeMenu()">{{ 'LANDING.NAV.REACH' | translate }}</a>
       <a href="#portal" (click)="closeMenu()">{{ 'LANDING.NAV.PORTAL' | translate }}</a>
       <a href="#readiness" (click)="closeMenu()">{{ 'LANDING.NAV.READINESS' | translate }}</a>
@@ -353,6 +354,75 @@
           </div>
           <p class="avera-stat-note">{{ 'LANDING.EDGE.NOTE' | translate }}</p>
         </div>
+      </div>
+    </section>
+
+    <!-- ══ AVERA OPPORTUNITY INTELLIGENCE ══ -->
+    <section class="avera-section avera-oi" id="opportunity">
+      <div class="avera-container avera-oi-grid">
+        <div class="avera-oi-copy">
+          <p class="avera-kicker" data-reveal>{{ 'LANDING.OPPORTUNITY.KICKER' | translate }}</p>
+          <h2 data-reveal>{{ 'LANDING.OPPORTUNITY.TITLE' | translate }}</h2>
+          <p class="avera-lede" data-reveal>{{ 'LANDING.OPPORTUNITY.LEDE' | translate }}</p>
+
+          <ul class="avera-check-list" data-reveal>
+            <li>{{ 'LANDING.OPPORTUNITY.ITEM1' | translate }}</li>
+            <li>{{ 'LANDING.OPPORTUNITY.ITEM2' | translate }}</li>
+            <li>{{ 'LANDING.OPPORTUNITY.ITEM3' | translate }}</li>
+            <li>{{ 'LANDING.OPPORTUNITY.ITEM4' | translate }}</li>
+          </ul>
+
+          <blockquote class="avera-oi-quote" data-reveal>
+            <p>“{{ 'LANDING.OPPORTUNITY.QUOTE' | translate }}”</p>
+            <cite>{{ 'LANDING.OPPORTUNITY.QUOTE_SOURCE' | translate }}</cite>
+          </blockquote>
+
+          <div class="avera-oi-actions" data-reveal>
+            <a routerLink="/login" class="avera-btn avera-btn-primary">
+              {{ 'LANDING.OPPORTUNITY.CTA' | translate }} <span aria-hidden="true">→</span>
+            </a>
+            <a routerLink="/get-assessed" class="avera-btn avera-btn-ghost">
+              {{ 'LANDING.OPPORTUNITY.CTA_SECONDARY' | translate }}
+            </a>
+          </div>
+
+          <p class="avera-oi-note" data-reveal>{{ 'LANDING.OPPORTUNITY.NOTE' | translate }}</p>
+        </div>
+
+        <ol class="avera-oi-flow" data-reveal [attr.aria-label]="'LANDING.OPPORTUNITY.KICKER' | translate">
+          <li>
+            <span class="oi-step">01</span>
+            <div>
+              <h3>{{ 'LANDING.OPPORTUNITY.STAGE1_TITLE' | translate }}</h3>
+              <p>{{ 'LANDING.OPPORTUNITY.STAGE1_BODY' | translate }}</p>
+            </div>
+          </li>
+          <li>
+            <span class="oi-step">02</span>
+            <div>
+              <h3>{{ 'LANDING.OPPORTUNITY.STAGE2_TITLE' | translate }}</h3>
+              <p>{{ 'LANDING.OPPORTUNITY.STAGE2_BODY' | translate }}</p>
+            </div>
+          </li>
+          <li>
+            <span class="oi-step">03</span>
+            <div>
+              <h3>{{ 'LANDING.OPPORTUNITY.STAGE3_TITLE' | translate }}</h3>
+              <p>{{ 'LANDING.OPPORTUNITY.STAGE3_BODY' | translate }}</p>
+            </div>
+          </li>
+          <li>
+            <span class="oi-step">04</span>
+            <div>
+              <h3>{{ 'LANDING.OPPORTUNITY.STAGE4_TITLE' | translate }}</h3>
+              <p>{{ 'LANDING.OPPORTUNITY.STAGE4_BODY' | translate }}</p>
+            </div>
+          </li>
+          <li class="oi-outcome">
+            <strong>{{ 'LANDING.OPPORTUNITY.OUTCOME_TITLE' | translate }}</strong>
+            <p>{{ 'LANDING.OPPORTUNITY.OUTCOME_BODY' | translate }}</p>
+          </li>
+        </ol>
       </div>
     </section>
 

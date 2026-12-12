@@ -8,8 +8,12 @@
     #control
     class="cs-control"
     role="combobox"
-    tabindex="0"
+    [attr.tabindex]="disabled ? -1 : 0"
+    [attr.aria-controls]="open ? listId : null"
+    [attr.aria-invalid]="errorId ? true : null"
+    [attr.aria-describedby]="errorId"
     [attr.id]="inputId || null"
+    [attr.aria-label]="ariaLabel || null"
     [attr.aria-expanded]="open"
     [attr.aria-disabled]="disabled"
     aria-haspopup="listbox"
@@ -56,13 +60,15 @@
       #panel
       class="cs-panel"
       [class.cs-panel-overlay]="overlay"
-      [class.cs-panel-inline]="!overlay"
+      [class.cs-panel-float]="!overlay"
       [style]="overlay ? panelStyle : null"
-      role="listbox"
     >
       <div class="cs-search-row">
         <input
           #searchInput
+          role="combobox" aria-expanded="true" aria-autocomplete="list"
+          [attr.aria-controls]="listId"
+          [attr.aria-activedescendant]="filteredCountries.length ? listId + '-' + activeIndex : null"
           type="text"
           class="cs-search"
           [value]="query"
@@ -73,10 +79,11 @@
           autocomplete="off"
         />
       </div>
-      <ul class="cs-options">
+      <ul class="cs-options" role="listbox" [id]="listId" [attr.aria-label]="ariaLabel || placeholder" [attr.aria-multiselectable]="multiple">
         @for (country of filteredCountries; track country; let i = $index) {
-          <li>
+          <li role="presentation">
             <button
+              role="option" tabindex="-1" [id]="listId + '-' + i"
               type="button"
               class="cs-option"
               [class.cs-active]="i === activeIndex"
@@ -90,7 +97,7 @@
             </button>
           </li>
         } @empty {
-          <li class="cs-no-results">No countries found</li>
+          <li class="cs-no-results" role="option" aria-disabled="true">No countries found</li>
         }
       </ul>
     </div>

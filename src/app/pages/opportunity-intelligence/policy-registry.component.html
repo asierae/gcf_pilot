@@ -1,0 +1,71 @@
+<header><div><small>Opportunity Intelligence</small><h1>Country policy sources</h1>
+  <p>Reports check official publications by country. Only adopted policies within their effective period can support a new project concept.</p>
+</div></header>
+<section>
+  <h2>Automatic policy research</h2>
+  <p>Reports reuse current findings for up to seven days. If no priority is verified, the next report can retry after six hours. Refresh now to search independently of the manual registry. Previous reports stay unchanged.</p>
+  <div class="oi-grid">
+    <div class="oi-field">Target country
+      <app-country-select ariaLabel="Target country" [disabled]="searching" [ngModel]="country" (ngModelChange)="checkCountry($event)" />
+    </div>
+    <div class="oi-tools">
+      <button class="primary" [disabled]="!country || searching || search?.running" (click)="checkCountry(country,true)">Refresh policies</button>
+      <button [disabled]="!country || searching" (click)="checkCountry(country)">View saved results</button>
+    </div>
+  </div>
+  <p role="status" aria-live="polite">{{ searching ? 'Checking country policies…' : searchMessage }}</p>
+  @if (search; as result) {
+    @if (result.running) { <p>A search is underway. View saved results again shortly.</p> }
+    @if (result.checked_at) {
+      <h3>{{ country }} · {{ result.policies.length }} {{ result.policies.length === 1 ? 'priority' : 'priorities' }} at last check</h3>
+      <p>{{ result.checked_at | date:'medium' }} · {{ result.trigger === 'admin' ? 'Administrator refresh' : 'Report research' }} · {{ result.tokens }} tokens
+        <br>Next automatic check on demand from {{ result.retry_at * 1000 | date:'medium' }}</p>
+      @for (gap of result.gaps; track $index) { <p class="oi-note">{{ gap }}</p> }
+      @for (policy of result.policies; track policy.id) {
+        <details>
+          <summary>{{ policy.title }} · {{ policy.section }}</summary>
+          <p>{{ policy.issuer }} · {{ policy.effective_from }} – {{ policy.effective_to }}</p>
+          <blockquote>{{ policy.excerpt }}</blockquote>
+          <dl>
+            <div><dt>Country evidence</dt><dd>{{ policy.territory_quote }}</dd></div>
+            <div><dt>Adoption or formal submission</dt><dd>{{ policy.status_quote }}
+              @if (policy.submission_registry) {
+                <a [href]="policy.submission_registry" target="_blank" rel="noopener noreferrer">UNFCCC registry · {{ policy.submitted_at }}</a>
+              }
+            </dd></div>
+            <div><dt>Implementation period</dt><dd>{{ policy.period_quote }}</dd></div>
+          </dl>
+          <p><a [href]="policy.url" target="_blank" rel="noopener noreferrer">Open official publication ↗</a></p>
+        </details>
+      }
+    } @else if (!result.running) { <p>No search recorded for {{ country }} yet.</p> }
+  }
+</section>
+<h3>Manual registry · Optional</h3>
+<p>Reviewed excerpts take precedence over automatic findings from the same publication.</p>
+<p aria-live="polite">{{ busy ? 'Working…' : message }}</p>
+<div class="oi-layout"><section>
+  <form #editor="ngForm" (ngSubmit)="refresh(true)"><fieldset [disabled]="busy">
+    <legend>{{ source.id ? 'Edit policy excerpt' : 'New policy excerpt' }}</legend>
+    <div class="oi-grid">
+    <div class="oi-field">Country<app-country-select required ariaLabel="Country" [disabled]="busy" name="country" [(ngModel)]="source.country" /></div>
+    <div class="oi-field">Policy status<app-option-select ariaLabel="Policy status" [disabled]="busy" name="status" [(ngModel)]="source.status" [options]="statuses" /></div>
+    </div>
+    <label class="oi-field">Document title<input required maxlength="500" name="title" [(ngModel)]="source.title"></label>
+    <label class="oi-field">Issuing authority<input required maxlength="500" name="issuer" [(ngModel)]="source.issuer"></label>
+    <label class="oi-field">Official document URL<input required type="url" name="url" [(ngModel)]="source.url"></label>
+    <label class="oi-field">Page or section<input required name="section" [(ngModel)]="source.section"></label>
+    <label class="oi-field">Exact public excerpt<textarea required maxlength="2400" name="excerpt" [(ngModel)]="source.excerpt"></textarea></label>
+    <div class="oi-grid">
+    <label class="oi-field">Effective from<input required type="date" name="from" [(ngModel)]="source.effective_from"></label>
+    <label class="oi-field">Effective to<input required type="date" name="to" [(ngModel)]="source.effective_to"></label>
+    </div>
+    <button class="primary" type="submit" [disabled]="editor.invalid">Save source</button>
+  </fieldset></form>
+</section><aside><h2>Registered excerpts</h2>
+  <button [disabled]="busy" (click)="edit()">New excerpt</button>
+  <button [disabled]="busy" (click)="refresh()">Reload</button>
+  @for (item of sources; track item.id) {
+    <p><button [disabled]="busy" (click)="edit(item)">{{ item.country }} · {{ item.title }} · {{ item.section }}</button></p>
+  } @empty { <p>No public excerpts registered.</p> }
+</aside></div>

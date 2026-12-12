@@ -39,6 +39,16 @@ export const routes: Routes = [
     path: "",
     component: LayoutComponent,
     children: [
+      {
+        path: "my-opportunities",
+        canActivate: [authGuard],
+        loadComponent: () => import("./pages/opportunity-intelligence/my-opportunities.component").then(m => m.MyOpportunitiesComponent),
+      },
+      {
+        path: "opportunity-intelligence",
+        canActivate: [authGuard],
+        loadComponent: () => import("./pages/opportunity-intelligence/intake.component").then(m => m.IntakeComponent),
+      },
       { path: "stage1", component: Stage1Component },
       {
         path: "stage2",
@@ -100,6 +110,16 @@ export const routes: Routes = [
         path: "settings/send-email",
         component: SendEmailComponent,
         canActivate: [adminGuard],
+      },
+      {
+        path: "settings/opportunity-reviews",
+        canActivate: [adminGuard],
+        loadComponent: () => import("./pages/opportunity-intelligence/expert-review.component").then(m => m.ExpertReviewComponent),
+      },
+      {
+        path: "settings/opportunity-sources",
+        canActivate: [adminGuard],
+        loadComponent: () => import("./pages/opportunity-intelligence/policy-registry.component").then(m => m.PolicyRegistryComponent),
       },
       {
         path: "settings/shared-files",

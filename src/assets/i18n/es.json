@@ -156,6 +156,7 @@
     "NAV": {
       "METHODOLOGY": "Metodología",
       "EDGE": "La ventaja Avera",
+      "OPPORTUNITY": "Opportunity Intelligence",
       "REACH": "Alcance global",
       "PORTAL": "Portal de clientes",
       "READINESS": "Admisión Readiness",
@@ -223,8 +224,32 @@
       "STAT_CONTINENTS": "Continentes",
       "NOTE": "Cifras ilustrativas de cartera."
     },
+    "OPPORTUNITY": {
+      "KICKER": "04 — Avera Opportunity Intelligence",
+      "TITLE": "Primero se define el proyecto. Después se busca el capital.",
+      "LEDE": "Un espacio de investigación que convierte la evidencia de su institución en conceptos climáticos invertibles, los contrasta con la política vigente y traza las vías de financiación que realmente encajan.",
+      "ITEM1": "Hallazgos institucionales extraídos de los documentos que usted selecciona, con citas y limitaciones",
+      "ITEM2": "Hipótesis de concepto, brechas de preparación y una hoja de ruta a 90 días; nunca elegibilidad inferida",
+      "ITEM3": "Evidencia de política adoptada vigente, investigada por país y con fechas de fuente",
+      "ITEM4": "Vías de financiación contrastadas con criterios publicados y revisión experta independiente",
+      "QUOTE": "Si se elige primero al financiador, la herramienta produce proyectos diseñados para perseguir dinero. Si se define primero el proyecto, la herramienta produce conceptos invertibles y después encuentra el capital adecuado.",
+      "QUOTE_SOURCE": "El principio detrás de Opportunity Intelligence",
+      "STAGE1_TITLE": "Evidencia",
+      "STAGE1_BODY": "Suba los documentos que elija: estatutos, estrategias, estados financieros. Cada hallazgo conserva su fuente y versión.",
+      "STAGE2_TITLE": "Investigación",
+      "STAGE2_BODY": "Los hallazgos, la política vigente y los comparadores de mercado se convierten en inteligencia estructurada con confianza explícita.",
+      "STAGE3_TITLE": "Conceptos",
+      "STAGE3_BODY": "Los conceptos de proyecto solo se generan cuando la política vigente y la capacidad documentada los respaldan.",
+      "STAGE4_TITLE": "Vías",
+      "STAGE4_BODY": "Las vías de financiación se contrastan con criterios oficiales, dejando visibles brechas y condiciones.",
+      "OUTCOME_TITLE": "Resultado",
+      "OUTCOME_BODY": "Un informe de investigación versionado y una revisión experta sobre los que su consejo puede decidir, descargables en PDF.",
+      "CTA": "Acceder a Opportunity Intelligence",
+      "CTA_SECONDARY": "Solicitar evaluación previa",
+      "NOTE": "Investigación preliminar; no es una oferta, una decisión de elegibilidad ni una aprobación de financiación."
+    },
     "REACH": {
-      "KICKER": "04 — Alcance global",
+      "KICKER": "05 — Alcance global",
       "TITLE_1": "La confianza de los líderes,",
       "TITLE_2": "impulsados por el impacto.",
       "LEDE": "Desde ministerios de hacienda hasta bancos regionales de desarrollo, Avera trabaja donde la política, el capital y los resultados climáticos se cruzan.",
@@ -253,7 +278,7 @@
       "QUOTE3_ORG": "Fondo Soberano de Clima · Encargo representativo"
     },
     "PORTAL": {
-      "KICKER": "05 — Portal de clientes",
+      "KICKER": "06 — Portal de clientes",
       "TITLE": "Acceda a su RUTA hacia la financiación.",
       "LEDE": "Un espacio seguro para documentos, hitos de acreditación y asesoría directa. Cada requisito y cada plazo, a la vista.",
       "ITEM1": "Bóveda segura de documentos con registro de auditoría",
@@ -281,7 +306,7 @@
       "MOCK_CHART_LABEL": "Progreso de preparación ilustrativo"
     },
     "READINESS": {
-      "KICKER": "06 — Admisión Readiness del GCF",
+      "KICKER": "07 — Admisión Readiness del GCF",
       "TITLE": "Estructura una propuesta Readiness que el GCF pueda revisar de verdad.",
       "LEDE": "Una admisión guiada en siete pasos para organizaciones no acreditadas que buscan Readiness del GCF 2024–2027. Construye el marco lógico, vincula cada coste a una actividad, ejecuta la comprobación fiduciaria FMCA y exporta un paquete JSON limpio.",
       "ITEM1": "Elegibilidad, punto focal de la NDA y alineación con el objetivo de Readiness",
@@ -309,7 +334,7 @@
       "FOOT3": "JSON 1.0"
     },
     "CONTACT": {
-      "KICKER": "07 — Orientación de ruta",
+      "KICKER": "08 — Orientación de ruta",
       "TITLE": "¿Readiness o acreditación? Pregunta antes de comprometerte.",
       "LEDE": "La mayoría de las instituciones no sabe qué ruta encaja con su capacidad actual. Readiness construye las políticas y sistemas que te faltan; la acreditación es el estatus a largo plazo que llega después. Cuéntanos dónde estás y te diremos cuál abordar primero.",
       "ITEM1": "Una lectura confidencial de tu elegibilidad para cualquiera de las rutas",
@@ -793,8 +818,12 @@
     "CAPITAL_ACCESS": "Acceso a capital",
     "INVESTMENT_DEVELOPMENT": "Desarrollo de proyectos",
     "COLLABORATION": "Colaboración",
-    "AI_PROJECT_IDEA_TOOL": "Avera Project Intelligence",
+    "AI_PROJECT_IDEA_TOOL": "Avera Opportunity Intelligence",
     "MY_OPPORTUNITIES": "Mis oportunidades",
+    "ORGANIZATIONS": "Organizaciones",
+    "SUBMISSIONS": "Solicitudes",
+    "EXPERT_REVIEWS": "Revisiones expertas",
+    "POLICY_SOURCES": "Fuentes de políticas nacionales",
     "SHARED_DOCUMENTS": "Documentos compartidos",
     "MY_ADVISER": "Mi asesor",
     "COMING_SOON": "Próximamente",

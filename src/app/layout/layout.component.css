@@ -275,10 +275,14 @@
   opacity: 0;
 }
 
-/* Grouped navigation (applicant): one caption per workspace area. */
+/* Grouped navigation: one caption per workspace area. */
 .nav-section + .nav-section {
   margin-top: 1.15rem;
 }
+.sidebar-admin .nav-link { padding-block: .52rem; }
+.sidebar-admin .nav-caption { padding-bottom: .45rem; }
+.sidebar-admin .nav-section + .nav-section { margin-top: .85rem; }
+.sidebar:not(.sidebar-collapsed) a.nav-link .nav-label { white-space: normal; line-height: 1.3; }
 
 .nav-link.is-disabled {
   color: #64748b;
@@ -585,10 +589,16 @@
 }
 
 /* ── Gear wrap + menu ── */
+@media (min-width: 769px) {
+  /* The expanded admin sidebar already contains all five shortcuts. */
+  .gear-sidebar-open { display: none; }
+  .sidebar-admin { position: sticky; top: 65px; align-self: flex-start; max-height: calc(100dvh - 65px); overflow-y: auto; }
+  .sidebar-admin.sidebar-collapsed { max-height: calc(100dvh - 150px); }
+}
 .gear-wrap {
   position: fixed;
   bottom: 1.5rem;
-  left: 1.5rem;
+  left: .5rem;
   z-index: 190;
 }
 

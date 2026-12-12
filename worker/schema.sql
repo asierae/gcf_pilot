@@ -272,6 +272,45 @@ WHERE a.stage1 IS NOT NULL
 CREATE TABLE IF NOT EXISTS staff_sessions (
   digest TEXT PRIMARY KEY, user_id TEXT NOT NULL, legacy_name TEXT, expires_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS opportunity_assessments (
+  id TEXT PRIMARY KEY,
+  organisation_id TEXT NOT NULL,
+  created_by TEXT NOT NULL,
+  organisation_snapshot TEXT NOT NULL,
+  form_input TEXT NOT NULL,
+  field_origins TEXT NOT NULL,
+  revision INTEGER NOT NULL DEFAULT 1,
+  consent_at TEXT,
+  consent_text_version TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS opportunity_owner ON opportunity_assessments(organisation_id, created_by, updated_at);
+CREATE TABLE IF NOT EXISTS opportunity_research (
+  id TEXT PRIMARY KEY, assessment_id TEXT NOT NULL, organisation_id TEXT NOT NULL, created_by TEXT NOT NULL,
+  revision INTEGER NOT NULL, status TEXT NOT NULL DEFAULT 'queued', input TEXT NOT NULL,
+  output TEXT, error TEXT, created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP, started_at TEXT,
+  model TEXT NOT NULL, prompt_version TEXT NOT NULL, UNIQUE(assessment_id, revision)
+);
+CREATE INDEX IF NOT EXISTS opportunity_research_queue ON opportunity_research(status, created_at);
+CREATE TABLE IF NOT EXISTS opportunity_reviews (
+  research_id TEXT NOT NULL REFERENCES opportunity_research(id), version INTEGER NOT NULL,
+  reviewer TEXT NOT NULL, published_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  decision TEXT NOT NULL, rationale TEXT NOT NULL, assessment TEXT NOT NULL, scoring TEXT,
+  PRIMARY KEY (research_id, version)
+);
+CREATE TABLE IF NOT EXISTS opportunity_policy_sources (
+  id TEXT PRIMARY KEY, country TEXT NOT NULL, title TEXT NOT NULL, issuer TEXT NOT NULL,
+  url TEXT NOT NULL, section TEXT NOT NULL, excerpt TEXT NOT NULL, effective_from TEXT NOT NULL,
+  effective_to TEXT NOT NULL, status TEXT NOT NULL, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS opportunity_policy_country ON opportunity_policy_sources(country, updated_at);
+CREATE TABLE IF NOT EXISTS opportunity_policy_search (
+  country TEXT PRIMARY KEY,
+  lease TEXT, lease_until INTEGER NOT NULL DEFAULT 0,
+  checked_at TEXT, retry_at INTEGER NOT NULL DEFAULT 0,
+  result TEXT
+);
 CREATE TABLE IF NOT EXISTS user_activity (
   user_id TEXT NOT NULL, username TEXT NOT NULL, kind TEXT NOT NULL,
   lead_id TEXT, ip TEXT, detail TEXT, entity TEXT,
@@ -284,4 +323,87 @@ WHEN OLD.role IS NOT NEW.role OR OLD.status IS NOT NEW.status OR OLD.email IS NO
 BEGIN
   DELETE FROM staff_sessions WHERE user_id = NEW.id;
   DELETE FROM user_tokens WHERE user_id = NEW.id AND (OLD.role IS NOT NEW.role OR OLD.email IS NOT NEW.email);
+END;
+
+CREATE TABLE IF NOT EXISTS opportunity_tasks (
+  research_id TEXT PRIMARY KEY REFERENCES opportunity_research(id),
+  organisation_id TEXT NOT NULL, created_by TEXT NOT NULL, reviewer_id TEXT,
+  status TEXT NOT NULL CHECK(status IN ('requested','assigned','in_review','information_required','validated')),
+  scope TEXT NOT NULL, attachments TEXT NOT NULL DEFAULT '[]', fee TEXT,
+  consent_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  question TEXT, reply TEXT, updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS opportunity_assignee ON opportunity_tasks(reviewer_id,status);
+CREATE TABLE IF NOT EXISTS opportunity_events (
+  id INTEGER PRIMARY KEY, organisation_id TEXT NOT NULL, assessment_id TEXT NOT NULL,
+  research_id TEXT, actor TEXT NOT NULL, action TEXT NOT NULL, detail TEXT,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS opportunity_timeline ON opportunity_events(research_id,id);
+CREATE TABLE IF NOT EXISTS opportunity_catalog (
+  version INTEGER PRIMARY KEY, routes TEXT NOT NULL, author TEXT NOT NULL,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TRIGGER IF NOT EXISTS oi_created AFTER INSERT ON opportunity_assessments BEGIN
+  INSERT INTO opportunity_events(organisation_id,assessment_id,actor,action,detail)
+  VALUES(NEW.organisation_id,NEW.id,NEW.created_by,'created',NEW.field_origins);
+END;
+CREATE TRIGGER IF NOT EXISTS oi_saved AFTER UPDATE OF revision ON opportunity_assessments BEGIN
+  INSERT INTO opportunity_events(organisation_id,assessment_id,actor,action,detail)
+  VALUES(NEW.organisation_id,NEW.id,NEW.created_by,CASE WHEN NEW.consent_at IS NULL THEN 'saved' ELSE 'consent' END,
+    json_object('revision',NEW.revision,'selected',json_extract(NEW.form_input,'$.selected')));
+END;
+CREATE TRIGGER IF NOT EXISTS oi_queued AFTER INSERT ON opportunity_research BEGIN
+  INSERT INTO opportunity_events(organisation_id,assessment_id,research_id,actor,action,detail)
+  VALUES(NEW.organisation_id,NEW.assessment_id,NEW.id,NEW.created_by,'queued',NEW.prompt_version);
+END;
+CREATE TRIGGER IF NOT EXISTS oi_progress AFTER UPDATE OF status ON opportunity_research BEGIN
+  INSERT INTO opportunity_events(organisation_id,assessment_id,research_id,actor,action,detail)
+  VALUES(NEW.organisation_id,NEW.assessment_id,NEW.id,'worker',NEW.status,coalesce(json_extract(OLD.input,'$.phase'),'institution'));
+END;
+CREATE TRIGGER IF NOT EXISTS oi_requested AFTER INSERT ON opportunity_tasks BEGIN
+  INSERT INTO opportunity_events(organisation_id,assessment_id,research_id,actor,action)
+  SELECT NEW.organisation_id,assessment_id,NEW.research_id,NEW.created_by,'requested' FROM opportunity_research WHERE id=NEW.research_id;
+  INSERT INTO opportunity_events(organisation_id,assessment_id,research_id,actor,action)
+  SELECT NEW.organisation_id,assessment_id,NEW.research_id,'dispatcher','assigned' FROM opportunity_research WHERE id=NEW.research_id AND NEW.reviewer_id IS NOT NULL;
+END;
+CREATE TRIGGER IF NOT EXISTS oi_transition AFTER UPDATE OF status ON opportunity_tasks BEGIN
+  INSERT INTO opportunity_events(organisation_id,assessment_id,research_id,actor,action,detail)
+  SELECT NEW.organisation_id,assessment_id,NEW.research_id,
+    CASE WHEN OLD.status='information_required' AND NEW.status='in_review' THEN NEW.created_by ELSE NEW.reviewer_id END,
+    NEW.status,CASE WHEN NEW.status='information_required' THEN NEW.question WHEN OLD.status='information_required' THEN NEW.reply END
+    FROM opportunity_research WHERE id=NEW.research_id;
+END;
+CREATE TRIGGER IF NOT EXISTS oi_published AFTER INSERT ON opportunity_reviews BEGIN
+  UPDATE opportunity_tasks SET status='validated',updated_at=CURRENT_TIMESTAMP WHERE research_id=NEW.research_id;
+  INSERT INTO opportunity_events(organisation_id,assessment_id,research_id,actor,action,detail)
+  SELECT organisation_id,assessment_id,id,NEW.reviewer,'expert_report_ready',json_object('version',NEW.version,'decision',NEW.decision,'reason',NEW.rationale)
+    FROM opportunity_research WHERE id=NEW.research_id;
+END;
+
+CREATE TABLE IF NOT EXISTS opportunity_review_drafts (
+  research_id TEXT PRIMARY KEY REFERENCES opportunity_tasks(research_id),
+  reviewer_id TEXT NOT NULL, revision INTEGER NOT NULL, payload TEXT NOT NULL,
+  updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE TRIGGER IF NOT EXISTS oi_clear_draft AFTER UPDATE OF status ON opportunity_tasks
+WHEN NEW.status='validated' OR NEW.reviewer_id IS NOT OLD.reviewer_id BEGIN
+  DELETE FROM opportunity_review_drafts WHERE research_id=NEW.research_id;
+END;
+CREATE TRIGGER IF NOT EXISTS oi_draft_event AFTER INSERT ON opportunity_review_drafts BEGIN
+  INSERT INTO opportunity_events(organisation_id,assessment_id,research_id,actor,action,detail)
+  SELECT organisation_id,assessment_id,id,NEW.reviewer_id,'review_saved',json_object('revision',NEW.revision,'action',json_extract(NEW.payload,'$.action'))
+  FROM opportunity_research WHERE id=NEW.research_id;
+END;
+CREATE TRIGGER IF NOT EXISTS oi_injection_event AFTER INSERT ON opportunity_research BEGIN
+  INSERT INTO opportunity_events(organisation_id,assessment_id,research_id,actor,action,detail)
+  SELECT NEW.organisation_id,NEW.assessment_id,NEW.id,'worker','instruction_excluded',value
+  FROM json_each(NEW.input,'$.limitations') WHERE value LIKE 'Untrusted instruction flagged and excluded:%';
+END;
+CREATE TRIGGER IF NOT EXISTS oi_consent_snapshot AFTER UPDATE OF consent_at ON opportunity_assessments
+WHEN NEW.consent_at IS NOT NULL BEGIN
+  INSERT INTO opportunity_events(organisation_id,assessment_id,actor,action,detail)
+  VALUES(NEW.organisation_id,NEW.id,NEW.created_by,'consent_snapshot',
+    json_object('version',NEW.consent_text_version,'at',NEW.consent_at,'revision',NEW.revision,
+      'origins',json(NEW.field_origins),'selected',json_extract(NEW.form_input,'$.selected')));
 END;

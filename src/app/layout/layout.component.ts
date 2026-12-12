@@ -1,5 +1,6 @@
 import { Component, OnInit, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
+import { adminNavigation } from "./admin-navigation";
 import {
   Router,
   RouterLink,
@@ -32,6 +33,7 @@ import { LanguageSwitcherComponent } from "../shared/components/language-switche
   styleUrl: "./layout.component.css",
 })
 export class LayoutComponent implements OnInit {
+  readonly adminNavigation = adminNavigation;
   private translate = inject(TranslateService);
 
   sidebarCollapsed = false;
@@ -90,6 +92,7 @@ export class LayoutComponent implements OnInit {
   }
 
   toggleSidebar(): void {
+    this.gearMenuOpen = false;
     this.sidebarCollapsed = !this.sidebarCollapsed;
   }
 

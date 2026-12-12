@@ -30,6 +30,10 @@ export class CountrySelectComponent implements ControlValueAccessor {
   /** Table cells need a floating panel; forms use an inline one. */
   @Input() overlay = false;
   @Input() inputId = "";
+  @Input() ariaLabel = "";
+  @Input() errorId: string | null = null;
+  private static nextId = 0;
+  readonly listId = `cs-list-${CountrySelectComponent.nextId++}`;
   @Input() name = "";
 
   @HostBinding("attr.name") get hostName(): string | null {
@@ -149,6 +153,7 @@ export class CountrySelectComponent implements ControlValueAccessor {
     } else {
       this.setValue(country === this.value ? "" : country);
       this.close();
+      this.control?.nativeElement.focus();
     }
   }
 
@@ -180,7 +185,7 @@ export class CountrySelectComponent implements ControlValueAccessor {
     const rows = this.filteredCountries;
     if (event.key === "ArrowDown") {
       event.preventDefault();
-      this.activeIndex = Math.min(this.activeIndex + 1, rows.length - 1);
+      this.activeIndex = Math.min(this.activeIndex + 1, Math.max(0, rows.length - 1));
     } else if (event.key === "ArrowUp") {
       event.preventDefault();
       this.activeIndex = Math.max(this.activeIndex - 1, 0);
@@ -191,6 +196,12 @@ export class CountrySelectComponent implements ControlValueAccessor {
     } else if (event.key === "Escape") {
       event.preventDefault();
       this.close();
+      this.control?.nativeElement.focus();
+    } else if (event.key === "Tab") {
+      this.close();
+    }
+    if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+      document.getElementById(`${this.listId}-${this.activeIndex}`)?.scrollIntoView({ block: "nearest" });
     }
   }
 

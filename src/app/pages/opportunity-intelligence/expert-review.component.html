@@ -1,0 +1,213 @@
+<header><div><small>Opportunity Intelligence</small><h1>Expert assessments</h1></div></header>
+<p aria-live="polite">{{ message }}</p>
+<details><summary>Funding taxonomy</summary>
+  <button [disabled]="busy" (click)="editCatalog()">Load current rules</button>
+  @if (catalog; as cat) {
+    <p>Version {{ cat.version }} · Use comma-separated values, ISO alpha-2 countries and exact intake options. Blank means unknown.</p>
+    <button (click)="addRule()">Add pathway</button>
+    @for (rule of cat.routes; track rule) {
+      <details><summary>{{ rule.category }} · {{ rule.route || 'New pathway' }}</summary>
+        <label class="oi-field">Route<input [(ngModel)]="rule.route"></label>
+        <label class="oi-field">Category<input [(ngModel)]="rule.category"></label>
+        <label class="oi-field">Operation<input [(ngModel)]="rule.operation"></label>
+        <label class="oi-field">Instrument or client exclusion category<input [(ngModel)]="rule.instrument"></label>
+        <label class="oi-field">Source URL<input [(ngModel)]="rule.source"></label>
+        <label class="oi-field">Verified criterion excerpt<textarea maxlength="1200" [(ngModel)]="rule.quote"></textarea></label>
+        <label class="oi-field">Verification question<input [(ngModel)]="rule.question"></label>
+        <label class="oi-field">Reverify by<input type="date" [(ngModel)]="rule.validUntil"></label>
+        @for (key of ruleLists; track key) {
+          <label class="oi-field">{{ key }}<input [value]="rule[key].join(', ')" (change)="rule[key]=split($any($event.target).value)"></label>
+        }
+        <button (click)="cat.routes.splice($index,1)">Remove from next version</button>
+      </details>
+    }
+    <button class="primary" [disabled]="busy" (click)="editCatalog(true)">Publish taxonomy revision</button>
+  }
+</details>
+<fieldset [disabled]="busy" class="oi-review">
+  <aside><h2>Validation requests</h2>
+    <button (click)="ngOnInit()">Refresh queue</button>
+    @if (superadmin) { <label class="oi-field">Assign to username<input [(ngModel)]="reviewer"></label> }
+    <div class="oi-queue">
+  @for (item of queue; track item.id) {
+    <button [attr.aria-current]="edition?.id === item.id" [disabled]="!item.mine && item.status !== 'requested'"
+      (click)="item.mine ? open(item.id) : transition(item.id,'assign')">
+      <span>{{ item.institution || item.assessment_id }} · {{ item.country }} · {{ item.status.replaceAll('_',' ') }}
+        <br>{{ item.concepts }} concepts · {{ item.pathways }} checks · {{ item.flags ?? 'Unknown' }} flags
+        <br>Lowest confidence: {{ item.confidence === null ? 'Unknown' : item.confidence+'%' }}
+        <br>{{ item.tokens ?? 'Unknown' }} tokens · USD {{ item.cost ?? 'Unknown' }}
+        @if (item.status === 'requested') { <br>Assign to me → }</span>
+      <span>Revision {{ item.revision }} · {{ item.versions }} expert versions<br><small>{{ item.assessment_id }}</small></span>
+    </button>
+    @if (superadmin && reviewer && item.status !== 'validated') {
+      <button (click)="transition(item.id,'assign',reviewer)">Assign to {{ reviewer }}</button>
+    }
+  } @empty { <p>No requests awaiting review.</p> }
+  </div></aside>
+  <section>
+  @if (edition; as report) {
+    <h2>Assess research revision {{ report.revision }}</h2>
+    @if (report.output.intelligence?.flags?.length) {
+      <details open><summary>Evidence and narrative checks</summary>
+        @for (flag of report.output.intelligence?.flags; track $index) { <p>{{ flag }}</p> }
+      </details>
+    }
+    @if (report.task; as task) {
+      <p>{{ task.status.replaceAll('_',' ') }} · Consent: {{ task.consent_at }} UTC · {{ task.scope.concepts.join(', ') }}</p>
+      <blockquote>{{ task.scope.questions }}</blockquote>
+      @for (file of task.attachments; track file.id) { <button (click)="attachment(report.id,file)">{{ file.name }}</button> }
+      @if (task.question) { <p>{{ task.question }} · {{ task.reply || 'Waiting for client' }}</p> }
+      @if (task.status === 'assigned') { <button class="primary" (click)="transition(report.id,'start')">Start review</button> }
+      @if (task.status === 'in_review') {
+        <label class="oi-field">Information needed from client<textarea maxlength="4000" [(ngModel)]="question"></textarea></label>
+        <button [disabled]="!question.trim()" (click)="transition(report.id,'question')">Request information and pause review</button>
+      }
+    }
+    <details><summary>Audit timeline</summary>
+      @for (event of audit; track $index) { <p>{{ event.created_at }} · {{ event.actor }} · {{ event.action }} · {{ event.detail }}</p> }
+    </details>
+    <button type="button" (click)="downloadPdf(report.output, report.id, report.revision)">Download preliminary report (PDF)</button>
+    <app-research-report [result]="report.output" />
+    @for (review of report.reviews; track review.version) {
+      <details><summary>Expert version {{ review.version }} · {{ review.decision }} · {{ review.reviewer }}</summary>
+        <p>{{ review.published_at }} · {{ review.rationale }}</p><p>{{ review.assessment }}</p>
+        <button type="button" (click)="downloadPdf(report.output, report.id, report.revision, review)">Download expert assessment (PDF)</button>
+        <app-pathway-findings [funding]="review.scoring.funding" [details]="review.scoring.details" />
+        @for (edit of review.scoring.overrides; track $index) {
+          <p>{{ edit.concept_id }} · {{ edit.dimension }}: {{ edit.score ?? 'Unknown' }} · {{ edit.evidence_id }} · {{ edit.reason }}</p>
+        }
+      </details>
+    }
+    @if ((report.task?.status === 'in_review' || report.task?.status === 'validated') && details; as model) {
+    @if (model.evidence_notes; as notes) {
+      @for (check of report.output.evidence_checks; track check.id) {
+        @if (check.outcome !== 'supported') {
+          <details>
+            <summary>{{ check.id }} · {{ check.concept_id }} · {{ check.subject.replaceAll('_',' ') }} · {{ notes[check.id]?.trim() ? 'Note recorded' : 'Review required' }}</summary>
+            <p>{{ check.claim }}</p><p>{{ check.reason }} · {{ check.evidence_ids.join(', ') }}</p>
+            @if (check.passage) { <blockquote>{{ check.passage }}</blockquote> }
+            <label class="oi-field">Explain what the evidence supports or what remains unresolved. Record any score or route correction separately.
+              <textarea maxlength="4000" [(ngModel)]="notes[check.id]"></textarea>
+            </label>
+          </details>
+        }
+      }
+    }
+    <h3>Claim review</h3>
+    <button (click)="acceptUnflagged()">Accept unflagged document claims and save</button>
+    @for (claim of model.claims; track $index; let i = $index) {
+      <details><summary>{{ report.output.findings[i].category }} · {{ report.output.findings[i].source_id }} · {{ claim.action || 'Pending' }}</summary>
+        <blockquote>{{ report.output.findings[i].excerpt }}</blockquote>
+        <p>{{ report.output.findings[i].origin }}</p>
+        @if (report.output.findings[i].origin === 'unverified_scan') {
+          <p>Check amounts, signs, units and years against the original page. A review note is required even if you accept the transcription.</p>
+        }
+        <app-option-select ariaLabel="Claim action" [options]="actions" [(ngModel)]="claim.action" />
+        @if (claim.action === 'Modify') { <label class="oi-field">Revised claim<textarea [(ngModel)]="claim.replacement"></textarea></label> }
+        <label class="oi-field">Review note<textarea [(ngModel)]="claim.note"></textarea></label>
+      </details>
+    }
+    <h3>Concept decisions</h3>
+    @for (item of model.concepts; track item.id) {
+      <details><summary>{{ item.id }} · {{ item.status }}</summary>
+        <label class="oi-field">Rank<input type="number" min="1" [max]="model.concepts.length" [(ngModel)]="item.rank"></label>
+        <div class="oi-field">Status<app-option-select ariaLabel="Status" [options]="statuses" [(ngModel)]="item.status" /></div>
+        <div class="oi-field">Readiness<app-option-select ariaLabel="Readiness" [options]="maturity" [(ngModel)]="item.readiness" /></div>
+        @for (key of fields; track key) { <label class="oi-field">{{ key }}<textarea maxlength="4000" [(ngModel)]="item[key]"></textarea></label> }
+        @for (gate of gates; track gate.key) {
+          <div class="oi-field">{{ gate.key.replaceAll('_',' ') }}<app-option-select [ariaLabel]="gate.key" [options]="gate.options" [(ngModel)]="item.gates[gate.key]" /></div>
+        }
+      </details>
+    }
+    @if (report.output.funding?.matrix?.length) {
+      <h3>Pathway decisions</h3>
+      <p>Review every pathway. Leave all routes conditional or excluded if none is supported as primary or alternative.</p>
+    }
+    @for (row of report.output.funding?.matrix; track $index) {
+        @if (designation(row.concept_id,row.route); as route) {
+          <details><summary>{{ row.concept_id }} · {{ row.route }} · {{ route.fitAction || 'Pending' }} @if (route.fitAction) { · {{ route.designation }} }</summary>
+          <p>Preliminary fit: {{ row.fit.replaceAll('_',' ') }}</p>
+          @if (row.exclusion || row.fit === 'excluded_by_user' || row.fit === 'not_applicable') {
+            <p>Existing exclusion retained. {{ row.exclusion?.reason }}</p>
+          } @else {
+            <div class="oi-field">Fit decision<app-option-select ariaLabel="Fit decision" [options]="fitActions" [ngModel]="route.fitAction" (ngModelChange)="setFit(route,$event)" /></div>
+          }
+          @if (row.complementary_only) {
+            <p>{{ row.purpose }} · Complementary only. This cannot serve as the primary or alternative source of project capital.</p>
+          } @else if (route.fitAction === 'Confirm') {
+            <div class="oi-field">Designation<app-option-select ariaLabel="Pathway designation" [options]="designations" [(ngModel)]="route.designation" /></div>
+          }
+          <label class="oi-field">Conditions and rationale<textarea [(ngModel)]="route.conditions"></textarea></label>
+          <label class="oi-field">Owner<input [(ngModel)]="route.owner"></label>
+          <label class="oi-choice"><input type="checkbox" [(ngModel)]="route.external">External confirmation needed</label>
+          </details>
+        }
+    }
+    <h3>Scope, conditions, risks and next engagement</h3>
+    @for (key of summary; track key) { <label class="oi-field">{{ key }}<textarea maxlength="4000" [(ngModel)]="model[key]"></textarea></label> }
+    <form #editor="ngForm" (ngSubmit)="publish()">
+      <h3>Review financing pathways and scores</h3>
+      @if (report.output.funding; as funding) {
+        @for (row of funding.matrix; track $index; let ri = $index) {
+          <details><summary>{{ row.title }} · {{ row.route }}</summary>
+            @if (row.exclusion; as exclusion) {
+              <p>{{ exclusion.reason }} <a [href]="exclusion.source">{{ exclusion.quote }}</a></p>
+            } @else {
+              @for (term of funding.criteria; track $index; let ti = $index) {
+                @if (row.route === term.route) {
+                  <fieldset><legend>{{ term.question }}</legend><blockquote>{{ term.quote }}</blockquote>
+                  @if (pathwayCheck(row.concept_id,term.id ?? term.quote); as check) {
+                    <div class="oi-field">Finding<app-option-select ariaLabel="Finding" [disabled]="busy" [options]="outcomes"
+                      [name]="'path-outcome'+ri+'-'+ti" [(ngModel)]="check.outcome" /></div>
+                    <div class="oi-field">Cited passage
+                      <app-option-select required [disabled]="busy" ariaLabel="Cited passage" [name]="'passage'+ri+'-'+ti"
+                        placeholder="Select supporting evidence" [options]="passageOptions(report,row.concept_id)"
+                        [ngModel]="passageIndex(check)" (ngModelChange)="selectPassage(check,$event)" />
+                    </div>
+                    <label class="oi-field">How does this evidence establish the finding for this concept?
+                      <textarea required maxlength="2000" [name]="'path-reason'+ri+'-'+ti" [(ngModel)]="check.reason"></textarea></label>
+                    <button type="button" (click)="clearCheck(check)">Return to unknown</button>
+                  } @else { <button type="button" (click)="addCheck(row.concept_id,term.id ?? term.quote)">Record a finding</button> }
+                  </fieldset>
+                }
+              }
+            }
+          </details>
+        }
+      }
+      @for (concept of report.output.portfolio?.concepts; track concept.id) {
+        <details><summary>{{ concept.title }} · Review dimension scores</summary>
+          @for (d of concept.score.dimensions; track d.dimension) {
+            <fieldset><legend>{{ d.dimension.replaceAll('_',' ') }} · Preliminary: {{ d.score ?? 'Unknown' }}</legend>
+              @if (correction(concept.id, d.dimension); as edit) {
+                <div class="oi-field">Expert score
+                  <app-option-select [disabled]="busy" ariaLabel="Expert score" [name]="concept.id+d.dimension+'score'" [options]="scores"
+                    [ngModel]="edit.score === null ? '' : edit.score.toString()" (ngModelChange)="setScore(edit,$event)" />
+                </div>
+                <div class="oi-field">Supporting evidence
+                  <app-option-select [disabled]="busy" ariaLabel="Supporting evidence" [options]="evidenceOptions(concept.statement_id,d.dimension)"
+                    [required]="edit.score !== null" [name]="concept.id+d.dimension+'evidence'" [(ngModel)]="edit.evidence_id" />
+                </div>
+                <label class="oi-field">Reason for correction<textarea required maxlength="2000" [name]="concept.id+d.dimension+'reason'" [(ngModel)]="edit.reason"></textarea></label>
+                <button type="button" (click)="removeCorrection(edit)">Use preliminary finding</button>
+              } @else {
+                <p>{{ d.rationale }}</p><button type="button" (click)="addCorrection(concept.id,d.dimension,d.score)">Correct dimension</button>
+              }
+            </fieldset>
+          }
+        </details>
+      }
+      <h3>Expert assessment</h3>
+      <div class="oi-field">Expert disposition<app-option-select ariaLabel="Expert disposition" required [disabled]="busy" name="decision" [(ngModel)]="decision" [options]="decisions" /></div>
+      <label class="oi-field">Assessment, evidence references, overrides and remaining uncertainties
+        <textarea required maxlength="20000" name="assessment" [(ngModel)]="assessment"></textarea></label>
+      <label class="oi-field">Reason for this decision or change
+        <textarea required maxlength="4000" name="reason" [(ngModel)]="rationale"></textarea></label>
+      <button type="button" (click)="save()">Save review draft</button>
+      <button type="submit" class="primary" [disabled]="editor.invalid">Publish expert version to applicant</button>
+      <p role="status">{{ message }}</p>
+    </form>
+    }
+  } @else { <p>Select a research revision to review its evidence and publish an assessment.</p> }
+  </section>
+</fieldset>

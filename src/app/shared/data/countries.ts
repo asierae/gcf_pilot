@@ -184,6 +184,11 @@ const COUNTRY_CODES: Record<string, string> = (() => {
 })();
 
 /** Resolves a country name (or ISO code) to its ISO 3166-1 alpha-2 code. */
+export function exactCountryCode(name: string): string | null {
+  const key = normalizeCountryKey(name);
+  return Object.prototype.hasOwnProperty.call(COUNTRY_CODES, key) ? COUNTRY_CODES[key] : null;
+}
+
 export function countryCode(name: string): string | null {
   if (!name) return null;
   const key = normalizeCountryKey(name);

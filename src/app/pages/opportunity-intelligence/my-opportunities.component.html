@@ -1,0 +1,83 @@
+<header>
+  <div>
+    <small>{{ 'NAV.INVESTMENT_DEVELOPMENT' | translate }}</small>
+    <h1>{{ 'NAV.MY_OPPORTUNITIES' | translate }}</h1>
+    <p>Project concepts from the latest completed research for each assessment. AI findings are preliminary. Expert decisions are shown separately.</p>
+  </div>
+  <a routerLink="/opportunity-intelligence">{{ 'NAV.AI_PROJECT_IDEA_TOOL' | translate }} →</a>
+</header>
+@if (error) {
+  <p role="alert">{{ error }} <button (click)="load()">Try again</button></p>
+}
+@if (busy) { <p role="status">Loading…</p> }
+@for (item of opportunities; track item.id + ':' + item.concept_id) {
+  <section>
+    <div class="oi-tools">
+      <small>{{ item.country || 'Market unknown' }} · Revision {{ item.revision }}@if (item.generated_at) { · {{ item.generated_at | date:'mediumDate' }} }</small>
+      @if (item.expert_version) { <strong>Expert assessment · v{{ item.expert_version }}</strong> }
+      @else { <span>Preliminary AI research</span> }
+    </div>
+    <h2>{{ item.title }}</h2>
+    @if (item.review_status) {
+      <p class="oi-note" role="status">{{ item.review_status === 'information_required' ? 'Your reviewer needs additional information. Open the opportunity to reply.' : item.review_status.replaceAll('_',' ') }}</p>
+    }
+    @if (item.current_revision !== item.revision) {
+      <p class="oi-note">This assessment has changed since the report was issued. These results refer to revision {{ item.revision }}.</p>
+    }
+    <dl>
+      <div><dt>Readiness</dt><dd>{{ (item.readiness || 'Unknown').replaceAll('_',' ') }}</dd></div>
+      <div><dt>AI decision</dt><dd>{{ (item.decision || 'Unknown').replaceAll('_',' ') }}</dd></div>
+      <div><dt>Score coverage</dt><dd>{{ item.coverage === null ? 'Unknown' : item.coverage + '%' }}</dd></div>
+      <div><dt>Evidence confidence</dt><dd>{{ item.confidence === null ? 'Unknown' : item.confidence+'%' }}</dd></div>
+      <div>
+        @if (item.final_score !== null) { <dt>Opportunity score</dt><dd>{{ item.final_score }}/100</dd> }
+        @else {
+          <dt>Range · No final ranking</dt>
+          <dd>{{ item.lower_bound === null || item.upper_bound === null ? 'Unknown' : item.lower_bound + '–' + item.upper_bound }}</dd>
+        }
+      </div>
+    </dl>
+    @if (selected === item && edition; as report) {
+      <div class="oi-tools">
+        <button (click)="selected = undefined; edition = undefined">Close report</button>
+        <button class="primary" (click)="downloadPdf(report.output, report.id, report.revision)">Download research PDF</button>
+      </div>
+      @for (review of report.reviews; track review.version) {
+        <details [open]="$first">
+          <summary>Expert assessment · v{{ review.version }} · {{ review.decision }}</summary>
+          <p>{{ review.reviewer }} · {{ review.published_at | date:'medium' }}</p>
+          <p>{{ review.assessment }}</p><p>{{ review.rationale }}</p>
+          @if (review.scoring.details; as details) {
+            <p>Scope: {{ details.scope }}</p>
+            <p>Conditions: {{ details.conditions }}</p>
+            <p>Risks: {{ details.risks }}</p>
+            <p>Next engagement: {{ details.next }}</p>
+            @for (c of details.concepts; track c.id) {
+              @if (c.id === item.concept_id) { <p>{{ c.status }} · {{ c.readiness }} · {{ c.reason }}</p> }
+            }
+          }
+          @for (c of review.scoring.concepts; track c.id) {
+            @if (c.id === item.concept_id) {
+              <p>Reviewed concept: {{ c.decision.replaceAll('_',' ') }} · Coverage {{ c.score.coverage }}% · Range {{ c.score.lower_bound }}–{{ c.score.upper_bound }}</p>
+            }
+          }
+          <app-pathway-findings [funding]="review.scoring.funding" [details]="review.scoring.details" />
+          <button (click)="downloadPdf(report.output, report.id, report.revision, review)">Download expert assessment PDF</button>
+        </details>
+      }
+      <h3>AI Research Report status: preliminary and not expert validated.</h3>
+      <app-research-report [result]="report.output" [conceptId]="item.concept_id" />
+      <app-validation [id]="report.id" [output]="report.output" />
+    } @else {
+      <button class="primary" [disabled]="busy" (click)="open(item)">View opportunity and reports →</button>
+    }
+  </section>
+} @empty {
+  @if (!busy && !error) {
+    <section>
+      <h2>No supported concepts yet</h2>
+      <p>Start an assessment or review the evidence gaps in your existing reports. A completed assessment may return no supported concepts.</p>
+      <a routerLink="/opportunity-intelligence">View assessments →</a>
+    </section>
+  }
+}

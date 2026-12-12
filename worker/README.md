@@ -95,6 +95,182 @@ endpoint answers 501:
 npx wrangler secret put GROQ_API_KEY
 ```
 
+Opportunity Intelligence can finish a structured research call through Gemini
+when Groq answers HTTP 429. Only the same prompt, schema and literal-citation
+validation are reused; the public-policy browser search stays Groq-only and a
+rate-limited search is reported as a gap. The optional model defaults to
+`gemini-3.5-flash-lite`, whose free daily quota covers this fallback, and can
+be overridden with the `GEMINI_MODEL` var.
+
+```powershell
+npx wrangler secret put GEMINI_API_KEY
+```
+
+The Groq model defaults to `openai/gpt-oss-20b` and can be overridden per
+deployment with a `GROQ_MODEL` var (for example, to use another model while a
+daily quota is exhausted).
+
+### Opportunity Intelligence: workflow operations
+
+Apply the opportunity migrations in order: intake, research, policy sources,
+reviews, review scoring, workflow and workspace. The last two are idempotent.
+The minute trigger advances one queued job by one checkpoint. Ten checkpoints
+are required per successful run. `GET /api/opportunity-intelligence/jobs/:id`
+reports persisted progress, including unavailable counters as null.
+
+`origination-2.2` stores the seven report sections in `intelligence.narrative`
+on the final checkpoint. The Worker builds cited sentences from the assessment.
+The optional `report_narrative` editor selects sentence indices by section; it
+cannot add free text, prices, decisions or source IDs. It uses the same Groq-first
+policy as other structured calls. `narrative_mode` is `model_assisted` or
+`evidence_only` (no concepts, no editorial choice or unavailable/invalid editor).
+An unsuccessful editorial pass adds a review flag instead of blocking publication.
+This fallback does not bypass missing research or concept evidence. Reports already
+published are read from their original snapshots. The roadmap references the
+edition's gap IDs; pathway checks reference the same edition's criteria and capabilities.
+
+Optional Worker variables:
+
+- `OPPORTUNITY_DAILY_JOB_LIMIT`: new jobs per organisation and UTC day (0 pauses new work).
+- `OPPORTUNITY_STAGE_TOKEN_LIMIT`: positive integer per stage. Structured calls reserve
+  input bytes and cap output. Browser search usage is known only after the tool runs.
+  `OPPORTUNITY_USD_PER_MILLION` is a blended estimate, not the provider invoice;
+  without a configured rate, the cost is unknown. Unreported provider usage and
+  failed attempts may be missing.
+- `OPPORTUNITY_REVIEWER_ID`: active internal admin/superadmin user ID. Otherwise the
+  request enters the unassigned queue. Only the assigned identity can open the
+  report, read attachments or publish. Superadmins can reassign by username.
+  `OPPORTUNITY_REVIEW_ETA` and `OPPORTUNITY_REVIEW_FEE` are displayed before consent.
+- `OPPORTUNITY_ATTACHMENT_RETENTION_DAYS`: optional positive number of days after
+  validation to retain additional review attachments. Expiry removes those R2
+  objects and their signing keys, not institutional documents or report snapshots.
+  No automatic expiry is enabled by default. Applicants can delete their own
+  assessment uploads, invalidating consent for the next run. Published evidence
+  excerpts and audit history are retained independently.
+
+New research uses the taxonomy version selected at funding screening. Custom
+pathways require an HTTPS source, curator-verified excerpt, question and expiry
+date to enter the shortlist. Operator URLs are citations only, never fetch targets.
+The standard funding checks use fixed official sources. Old editions are not
+recomputed on export. Both PDF and JSON exports are authenticated and audited.
+
+`origination-2.3` adds IFC private investment and blending principles, MIGA
+non-commercial risk cover and EBRD private-sector lending. An official check is
+included only when its passage is retrieved; a custom entry cannot replace a
+failed standard source. EBRD loan screening additionally requires an unmarked
+entry on the bank's investment geography page. A missing or restricted listing
+leaves the checks incomplete. Published terms do not establish project eligibility.
+
+`intelligence.concept_strategies[id].structures` records conditional hypotheses,
+not amounts or financing commitments. The private/concessional pairing requires
+both instruments in the concept and support in its cited capability; the
+PPF-to-SAP sequence separates preparation from implementation. Both require
+two detailed assessments for that concept and current adopted policy evidence.
+Complementary-only rows cannot be designated primary or alternative capital.
+
+`origination-2.4` runs `evidence_review` within the analysis token budget before
+confidence, financing structures and narrative assembly. This is a second model
+pass, not independent human verification. Each supported pathway needs literal
+passages from both the institutional source and the published condition.
+Invalid or unavailable model output leaves pending checks `unchecked`. Affected
+scores become unknown and affected pathway details are withheld. Unresolved
+role or policy links also withhold all detailed routes for that concept.
+`evidence_checks` are stored in the research snapshot; publication requires
+`details.evidence_notes` keyed by every non-supported check ID in that edition.
+
+`origination-2.5` derives `intelligence.financial_facts` and `policy_targets`
+from cited passages during analysis. Financial values are decimal strings in
+full original currency units. Supported inputs include explicit English statements
+and self-contained `metric,year,ISO,amount` rows. No FX conversion, aggregation
+or inference from table headers is performed. Current adopted priorities can
+provide a relative percentage change against a named reference year or a
+same-unit baseline and target level. Unresolved figures generate review gaps.
+The quantities do not populate project budgets, impact estimates or scores.
+
+`origination-2.6` also reads explicit multi-year headers from selected CSV and
+XLSX samples, e.g. `Concepto (EUR miles);2024;2025` followed by
+`Beneficio neto;(2,50);0`. The first cell must declare the ISO currency and
+any multiplier. Recognised tables bypass model extraction and become cited
+institutional findings. A limited dictionary covers common metrics in English,
+Spanish, French, Russian, Chinese, Arabic and Vietnamese. Excel references
+retain original column letters; CSV positions are relative to the excerpt.
+Ambiguous amounts, missing values and unsupported headers require review.
+The parser does not evaluate formulas or reconstruct merged headers.
+
+`origination-2.7` also checks the first four pages of selected institutional
+PDFs for up to two text tables per page. The caption and years must be separate,
+horizontally aligned text items. Missing columns stay empty. Scanned pages are
+not OCR'd. Public policy discovery still uses the original plain-text mode.
+
+Opportunity PDF exports use local Type 3 glyphs with Unicode maps for supported
+non-WinAnsi text. `bidi-js` handles bidirectional runs. The Worker reads only
+the required static packs from `ASSETS` under `/report-fonts/`. Ship the
+generated `.bin` files and OFL notices in `public/report-fonts` with the SPA.
+To regenerate, install Python fonttools and run `python scripts/opportunity-fonts.py
+<source-directory>` with the regular Google Fonts variable files from
+`google/fonts` (`ofl/notosans/NotoSans[wdth,wght].ttf` as `oi-ru.ttf`,
+`ofl/notosansarabic/NotoSansArabic[wdth,wght].ttf` as `oi-ar.ttf`,
+`ofl/notosanssc/NotoSansSC[wght].ttf` as `oi-sc.ttf`) and their respective
+`OFL.txt` notices as `oi-ru.txt`, `oi-ar.txt` and `oi-sc.txt`.
+
+`origination-2.8` recognises a standalone unit caption immediately above an
+aligned year band. It adds optional [Cloud Vision PDF OCR](https://cloud.google.com/vision/docs/file-small-batch).
+Disabled unless the Worker secret `OPPORTUNITY_VISION_SERVICE_ACCOUNT` contains
+the JSON credentials of a dedicated service account with permission to consume
+the Vision API in its billing project. Enable the API and set project quotas
+before configuring the secret. `files:annotate` requires OAuth, not a Gemini key.
+
+Opt-in consent version `2.1-vision` permits sending the **entire selected PDF**
+(up to 6 MiB) to Vision. For the first four sampled pages, only pages with
+fewer than 24 letters/digits and no recognised table are requested, at most
+four across all files per research edition. This is a heuristic, not scan
+detection. The analysis stage checks the R2 version before sending, skips
+unavailable files, and does not retry OCR failures. The report records requested
+and transcribed pages separately from language model tokens. Each usable excerpt
+is capped at 1,600 characters, excluded from automatic analysis and bulk claim
+acceptance, and requires an expert note. No OCR text is sent to Groq or Gemini.
+See [Vision pricing](https://cloud.google.com/vision/pricing) for page charges.
+
+`origination-2.9` adds mutually exclusive transcription options:
+
+- `2.2-local`: the applicant can download their selected assessment uploads
+  (PDF up to 8 MiB each) to the browser and run Tesseract.js there. The engine
+  and seven language packs are served from `/ocr/` on demand. Only retained
+  excerpts are saved at confirmation. These are applicant-supplied, unverified
+  transcripts; the Worker checks selection and sparse page numbers again.
+- `2.1-vision`: `OPPORTUNITY_VISION_MONTHLY_PAGES` defaults to 900; zero
+  disables new opt-ins. Atomic reservations in `opportunity_events` count
+  attempted pages across tenants in this database per UTC calendar month,
+  including failures. Other databases and other consumers of the billing
+  account are outside this counter. It does not guarantee a zero invoice.
+- `2.2-visual`: only after Groq rate-limit fallback, with separate consent,
+  `GEMINI_API_KEY` and `OPPORTUNITY_VISUAL_USD_LIMIT` (decimal USD from
+  `0.002` to `0.020`, disabled by default). At most one entire PDF up to
+  four pages and 6 MiB, with financial text outside recognised tables, goes
+  to Gemini 3.5 Flash-Lite for token counting and, if estimated to fit, one
+  generation. The estimate uses $0.30/$2.50 per million input/output tokens;
+  verify pricing and paid-tier data handling before enabling. It is not a
+  provider billing cap. The resulting rows require manual verification.
+
+### Country policy discovery
+
+Apply `worker/migrations/2026-12-12_opportunity_policy_search.sql` to existing D1
+databases. Settings → Country policy sources uses admin-only
+`GET /api/admin/opportunity-policy-search?country=VN` to read the last attempt
+and `POST` to force a new one without an assessment or manual registry input.
+An atomic country lease prevents parallel lookups. Manual attempts have a
+one-minute cooldown. New reports reuse only public country results for at most
+seven days or until the earliest policy expiry, whichever comes first. Empty
+or unavailable results replace the snapshot and retry on demand after six
+hours. A cache hit charges no new model tokens to the report. Reviewed registry
+entries are read separately on every report and override the same publication.
+
+For a single identifiable UNFCCC English original, the Worker checks the party,
+submission date, PDF and explicit period. The model selects statement indices
+from the publication. Ambiguous or unreadable sources can require Groq browser
+search, whose tool usage can be substantial. Registry submission is evidence of
+a national contribution, not endorsement of a project. No past report is rewritten.
+
 The sender and inbox are plain vars in `wrangler.jsonc → vars`:
 
 | Var             | Default                          | Used for                                     |
@@ -125,6 +301,8 @@ ADMIN_ACCOUNTS={"hatyja":"asier"}
 # RESEND_API_KEY=re_xxxxxxxx
 # optional: enables the AI risk analysis in local dev
 # GROQ_API_KEY=gsk_...
+# optional: completes Opportunity Intelligence calls when Groq rate-limits
+# GEMINI_API_KEY=...
 ```
 
 ```powershell
@@ -344,6 +522,31 @@ link invalidates the previous unused one of the same kind. Suspended accounts
 cannot sign in or request a reset. Both messages are branded through
 `worker/email.ts` and sent from `CONTACT_EMAIL` with `reply_to` set to the same
 inbox.
+
+### Production demo account (Opportunity Intelligence)
+
+The production database also holds one deliberately synthetic account for
+end-to-end demonstrations:
+
+- Username `demo`, password `12345678`, role `applicant`, organisation
+  `demo-climate-bank` ("Demo Climate Development Bank", Kenya).
+- Assessment `demo-assessment-2026` has the full intake, dated consent revision
+  `2.0`, three selected CSV documents in
+  `opportunity-evidence/demo-assessment-2026/` and a completed research report
+  with three concepts and six financing pathways.
+- The report was assembled with the Worker's own `assemble`/`assembleNarrative`
+  functions and marked `narrative_mode = 'evidence_only'`. It is not a live
+  provider run and must not be presented as a client result.
+- A `requested` row in `opportunity_tasks`, with no reviewer, places it in the
+  unassigned expert-review queue so an administrator can exercise assignment,
+  questions, publication and PDF download.
+- `node scripts/opportunity-demo-seed.mjs <file.sql>` regenerates the SQL and the
+  three CSV objects from the current code. Apply it only to the intended
+  database, then upload the printed objects with `wrangler r2 object put`.
+
+Remove the user, organisation, assessment, research, task, events and R2 objects
+when the demonstration is no longer needed. Never reuse the demo password for a
+real account.
 
 ## R2 layout
 

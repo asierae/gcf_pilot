@@ -1,0 +1,8 @@
+section { margin-bottom: 1rem; }
+.oi-tools { color: var(--oi-muted); font-size: .8rem; }
+.oi-tools strong { color: #6ee7b7; }
+h2 { margin: .85rem 0; max-width: 80ch; }
+dl { grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 1.1rem 0; }
+dl div { background: #7eb2c610; padding: .8rem; border-radius: 10px; }
+dd { text-transform: capitalize; font-weight: 600; }
+@media (max-width: 900px) { dl { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

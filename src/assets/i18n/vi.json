@@ -156,6 +156,7 @@
     "NAV": {
       "METHODOLOGY": "Phương pháp",
       "EDGE": "Lợi thế Avera",
+      "OPPORTUNITY": "Opportunity Intelligence",
       "REACH": "Phạm vi toàn cầu",
       "PORTAL": "Cổng khách hàng",
       "READINESS": "Đăng ký Readiness",
@@ -223,8 +224,32 @@
       "STAT_CONTINENTS": "Châu lục",
       "NOTE": "Số liệu danh mục minh họa."
     },
+    "OPPORTUNITY": {
+      "KICKER": "04 — Avera Opportunity Intelligence",
+      "TITLE": "Xác định dự án trước. Sau đó tìm nguồn vốn.",
+      "LEDE": "Không gian nghiên cứu biến bằng chứng của tổ chức bạn thành các khái niệm khí hậu có thể đầu tư, đối chiếu với chính sách hiện hành và xác định các lộ trình tài chính thực sự phù hợp.",
+      "ITEM1": "Phát hiện thể chế từ các tài liệu bạn chọn, kèm trích dẫn và giới hạn",
+      "ITEM2": "Giả thuyết khái niệm, khoảng trống sẵn sàng và lộ trình 90 ngày — không suy đoán điều kiện tham gia",
+      "ITEM3": "Bằng chứng chính sách đã được thông qua hiện hành, tra cứu theo quốc gia và có ngày nguồn",
+      "ITEM4": "Lộ trình tài chính được sàng lọc theo tiêu chí công bố, kèm đánh giá chuyên gia độc lập",
+      "QUOTE": "Nếu chọn nhà tài trợ trước, công cụ sẽ tạo ra những dự án chạy theo nguồn tiền. Nếu xác định dự án trước, công cụ sẽ tạo ra các khái niệm có thể đầu tư rồi mới tìm nguồn vốn phù hợp.",
+      "QUOTE_SOURCE": "Nguyên tắc của Opportunity Intelligence",
+      "STAGE1_TITLE": "Bằng chứng",
+      "STAGE1_BODY": "Tải lên các tài liệu bạn chọn — điều lệ, chiến lược, số liệu tài chính. Mỗi phát hiện giữ nguyên nguồn và phiên bản.",
+      "STAGE2_TITLE": "Nghiên cứu",
+      "STAGE2_BODY": "Phát hiện, chính sách hiện hành và so sánh thị trường trở thành thông tin có cấu trúc với độ tin cậy rõ ràng.",
+      "STAGE3_TITLE": "Khái niệm",
+      "STAGE3_BODY": "Khái niệm dự án chỉ được tạo khi chính sách hiện hành và năng lực được ghi nhận hỗ trợ.",
+      "STAGE4_TITLE": "Lộ trình",
+      "STAGE4_BODY": "Các lộ trình tài chính được sàng lọc theo tiêu chí chính thức, giữ rõ khoảng trống và điều kiện.",
+      "OUTCOME_TITLE": "Kết quả",
+      "OUTCOME_BODY": "Báo cáo nghiên cứu có phiên bản và đánh giá chuyên gia để hội đồng ra quyết định, tải xuống dạng PDF.",
+      "CTA": "Đăng nhập Opportunity Intelligence",
+      "CTA_SECONDARY": "Đánh giá trước",
+      "NOTE": "Nghiên cứu sơ bộ, không phải lời đề nghị, quyết định điều kiện tham gia hay phê duyệt tài chính."
+    },
     "REACH": {
-      "KICKER": "04 — Phạm vi toàn cầu",
+      "KICKER": "05 — Phạm vi toàn cầu",
       "TITLE_1": "Được các nhà lãnh đạo tin cậy,",
       "TITLE_2": "vận hành vì tác động.",
       "LEDE": "Từ bộ tài chính đến các ngân hàng phát triển khu vực, Avera hoạt động nơi chính sách, vốn và kết quả khí hậu giao nhau.",
@@ -253,7 +278,7 @@
       "QUOTE3_ORG": "Quỹ Khí hậu Chủ quyền · Hợp tác đại diện"
     },
     "PORTAL": {
-      "KICKER": "05 — Cổng khách hàng",
+      "KICKER": "06 — Cổng khách hàng",
       "TITLE": "Truy cập CON ĐƯỜNG của bạn đến nguồn vốn.",
       "LEDE": "Một không gian an toàn cho tài liệu, các cột mốc chứng nhận và tư vấn trực tiếp. Mọi yêu cầu, mọi thời hạn, đều trong tầm mắt.",
       "ITEM1": "Kho tài liệu an toàn với nhật ký kiểm toán",
@@ -281,7 +306,7 @@
       "MOCK_CHART_LABEL": "Tiến trình sẵn sàng minh họa"
     },
     "READINESS": {
-      "KICKER": "06 — Đăng ký Readiness GCF",
+      "KICKER": "07 — Đăng ký Readiness GCF",
       "TITLE": "Xây dựng đề xuất Readiness mà GCF thực sự có thể thẩm định.",
       "LEDE": "Quy trình bảy bước có hướng dẫn cho các tổ chức chưa được chứng nhận đang theo đuổi Readiness GCF 2024–2027. Xây dựng khung logic, gắn mỗi chi phí với một hoạt động, chạy kiểm tra ủy thác FMCA và xuất gói JSON gọn gàng.",
       "ITEM1": "Điều kiện, đầu mối NDA và sự phù hợp với mục tiêu Readiness",
@@ -309,7 +334,7 @@
       "FOOT3": "JSON 1.0"
     },
     "CONTACT": {
-      "KICKER": "07 — Định hướng lộ trình",
+      "KICKER": "08 — Định hướng lộ trình",
       "TITLE": "Readiness hay chứng nhận? Hãy hỏi trước khi cam kết.",
       "LEDE": "Phần lớn tổ chức không chắc lộ trình nào phù hợp với năng lực hiện tại. Readiness xây dựng các chính sách và hệ thống còn thiếu; chứng nhận là vị thế dài hạn đến sau. Hãy cho chúng tôi biết bạn đang ở đâu và chúng tôi sẽ nói nên bắt đầu từ đâu.",
       "ITEM1": "Đánh giá bảo mật về điều kiện của bạn cho cả hai lộ trình",
@@ -793,8 +818,12 @@
     "CAPITAL_ACCESS": "Tiếp cận vốn",
     "INVESTMENT_DEVELOPMENT": "Phát triển dự án",
     "COLLABORATION": "Cộng tác",
-    "AI_PROJECT_IDEA_TOOL": "Avera Project Intelligence",
+    "AI_PROJECT_IDEA_TOOL": "Avera Opportunity Intelligence",
     "MY_OPPORTUNITIES": "Cơ hội của tôi",
+    "ORGANIZATIONS": "Tổ chức",
+    "SUBMISSIONS": "Hồ sơ đã nộp",
+    "EXPERT_REVIEWS": "Đánh giá của chuyên gia",
+    "POLICY_SOURCES": "Nguồn chính sách quốc gia",
     "SHARED_DOCUMENTS": "Tài liệu chia sẻ",
     "MY_ADVISER": "Cố vấn của tôi",
     "COMING_SOON": "Sắp ra mắt",
