@@ -26,6 +26,19 @@ export class ExpertReviewComponent implements OnInit {
   readonly ruleLists = ['countries','sectors','counterparties','sizes','maturity'] as const;
   details?: ExpertDetails;
   reviewer = '';
+  assigning = '';
+  reviewers: {value:string; label:string}[] = [];
+  chooseReviewer(id:string, current:string|null) {
+    this.reviewer = '';
+    if (this.assigning === id) { this.assigning = ''; return; }
+    this.assigning = '';
+    return this.run(async () => {
+      const users = await this.api.reviewRequest<{username:string}[]>('reviewers');
+      this.reviewers = users.filter(user => user.username !== current)
+        .map(({username}) => ({value: username, label: username}));
+      this.assigning = id;
+    });
+  }
   question = '';
   audit: { actor: string; created_at: string; action: string; detail: string }[] = [];
   catalog?: {version:number;routes:RouteRule[]};
@@ -59,8 +72,9 @@ export class ExpertReviewComponent implements OnInit {
       this.queue = await this.api.opportunityReviewQueue();
       this.edition = undefined;
       this.details = undefined;
-      this.question = this.reviewer = '';
+      this.question = this.reviewer = this.assigning = '';
       if (!reviewer) await this.load(id);
+      else this.message = `Review assigned to ${reviewer}.`;
     });
   }
   save(action='save') {
@@ -125,6 +139,7 @@ export class ExpertReviewComponent implements OnInit {
   back() {
     this.edition = this.details = undefined;
     this.message = this.question = '';
+    void this.refreshQueue();
   }
   edition?: ResearchEdition;
   assessment = '';
@@ -180,7 +195,11 @@ export class ExpertReviewComponent implements OnInit {
     return [{ value: '', label: 'No supporting evidence' }, ...sources.map(s => ({ value: s.id, label: `${s.id} · ${s.excerpt}` }))];
   }
 
-  ngOnInit() { void this.run(async () => { this.queue = await this.api.opportunityReviewQueue(); }); }
+  ngOnInit() { void this.refreshQueue(); }
+  refreshQueue() {
+    this.assigning = this.reviewer = '';
+    return this.run(async () => { this.queue = await this.api.opportunityReviewQueue(); });
+  }
   open(id: string) {
     return this.run(() => this.load(id));
   }

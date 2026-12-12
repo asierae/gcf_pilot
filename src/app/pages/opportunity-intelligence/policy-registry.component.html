@@ -47,12 +47,28 @@
     } @else if (!result.running) { <p>No search recorded for {{ country }} yet.</p> }
   }
 </section>
-<h3>Manual registry · Optional</h3>
+<section class="oi-registry">
+<div class="oi-tools">
+  <h2>Manual registry</h2>
+  <div class="oi-tools">
+    <button [disabled]="busy" (click)="refresh()">Reload</button>
+    <button class="primary" [disabled]="busy" (click)="edit()">+ Add manual source</button>
+  </div>
+</div>
 <p>Reviewed excerpts take precedence over automatic findings from the same publication.</p>
-<p aria-live="polite">{{ busy ? 'Working…' : message }}</p>
-<div class="oi-layout"><section>
+@if (!drawer.open) { <p role="status">{{ busy ? 'Working…' : message }}</p> }
+@for (item of sources; track item.id) {
+  <button class="oi-source" [disabled]="busy" (click)="edit(item)">
+    <span>{{ item.country }} · {{ item.title }} · {{ item.section }}</span><small>Edit</small>
+  </button>
+} @empty { @if (!busy) { <p>No public excerpts registered.</p> } }
+</section>
+<dialog #drawer class="oi-drawer" aria-labelledby="oi-source-title" (cancel)="!busy">
+  <header>
+    <h2 id="oi-source-title">{{ source.id ? 'Edit policy excerpt' : 'Add manual source' }}</h2>
+    <button type="button" aria-label="Close" [disabled]="busy" (click)="drawer.close()">×</button>
+  </header>
   <form #editor="ngForm" (ngSubmit)="refresh(true)"><fieldset [disabled]="busy">
-    <legend>{{ source.id ? 'Edit policy excerpt' : 'New policy excerpt' }}</legend>
     <div class="oi-grid">
     <div class="oi-field">Country<app-country-select [overlay]="true" required ariaLabel="Country" [disabled]="busy" name="country" [(ngModel)]="source.country" /></div>
     <div class="oi-field">Policy status<app-option-select [overlay]="true" ariaLabel="Policy status" [disabled]="busy" name="status" [(ngModel)]="source.status" [options]="statuses" /></div>
@@ -66,12 +82,10 @@
     <label class="oi-field">Effective from<input required type="date" name="from" [(ngModel)]="source.effective_from"></label>
     <label class="oi-field">Effective to<input required type="date" name="to" [(ngModel)]="source.effective_to"></label>
     </div>
-    <button class="primary" type="submit" [disabled]="editor.invalid">Save source</button>
+    @if (message) { <p role="alert">{{ message }}</p> }
+    <footer>
+      <button type="button" (click)="drawer.close()">Cancel</button>
+      <button class="primary" type="submit" [disabled]="editor.invalid">Save source</button>
+    </footer>
   </fieldset></form>
-</section><aside><h2>Registered excerpts</h2>
-  <button [disabled]="busy" (click)="edit()">New excerpt</button>
-  <button [disabled]="busy" (click)="refresh()">Reload</button>
-  @for (item of sources; track item.id) {
-    <p><button [disabled]="busy" (click)="edit(item)">{{ item.country }} · {{ item.title }} · {{ item.section }}</button></p>
-  } @empty { <p>No public excerpts registered.</p> }
-</aside></div>
+</dialog>

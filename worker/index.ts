@@ -7699,14 +7699,47 @@ async function handleApi(request: Request, env: Env, path: string): Promise<Resp
     const [,id,action,fileId,link] = reviewRoute;
     const actor = actors.get(request);
     if (!actor) return json({ error: 'An individual reviewer session is required.' },403);
+    if (id === 'reviewers' && !action && method === 'GET') {
+      if (actor.role !== 'superadmin') return json({error:'Superadmin required for reassignment.'},403);
+      return json((await env.DB.prepare(`SELECT username FROM users
+        WHERE status='active' AND role IN ('admin','superadmin') AND id<>? ORDER BY username`)
+        .bind(actor.id).all()).results);
+    }
     if (!id && method === 'GET') return json((await env.DB.prepare(`SELECT r.id,r.revision,r.assessment_id,t.status,
+      u.username AS reviewer,
+      CASE t.status WHEN 'validated' THEN 7 WHEN 'requested' THEN 0 WHEN 'assigned' THEN 1 ELSE
+        2 + CASE WHEN d.payload IS NULL THEN 0 ELSE
+          (json_array_length(d.payload,'$.details.claims')=json_array_length(r.output,'$.findings')
+            AND NOT EXISTS (SELECT 1 FROM json_each(d.payload,'$.details.claims') c
+              WHERE coalesce(c.value->>'action','') NOT IN ('Accept','Modify','Reject','Insufficient evidence')
+                OR (c.value->>'action'!='Accept' AND trim(coalesce(c.value->>'note',''))='')
+                OR (c.value->>'action'='Modify' AND trim(coalesce(c.value->>'replacement',''))=''))
+            AND NOT EXISTS (SELECT 1 FROM json_each(r.output,'$.evidence_checks') e
+              WHERE e.value->>'outcome'!='supported' AND NOT EXISTS (
+                SELECT 1 FROM json_each(d.payload,'$.details.evidence_notes') n
+                WHERE n.key=e.value->>'id' AND trim(n.value)!='')))
+          + (json_array_length(d.payload,'$.details.concepts')=json_array_length(r.output,'$.portfolio.concepts')
+            AND NOT EXISTS (SELECT 1 FROM json_each(d.payload,'$.details.concepts') c
+              WHERE trim(coalesce(c.value->>'reason',''))=''))
+          + (json_array_length(d.payload,'$.details.routes')=coalesce(json_array_length(r.output,'$.funding.matrix'),0)
+            AND NOT EXISTS (SELECT 1 FROM json_each(d.payload,'$.details.routes') p
+              WHERE trim(coalesce(p.value->>'fitAction',''))='' OR trim(coalesce(p.value->>'owner',''))=''
+                OR trim(coalesce(p.value->>'conditions',''))=''))
+          + (trim(coalesce(d.payload->>'decision',''))!='' AND trim(coalesce(d.payload->>'assessment',''))!=''
+            AND trim(coalesce(d.payload->>'rationale',''))!=''
+            AND trim(coalesce(d.payload->>'$.details.scope',''))!='' AND trim(coalesce(d.payload->>'$.details.conditions',''))!=''
+            AND trim(coalesce(d.payload->>'$.details.risks',''))!='' AND trim(coalesce(d.payload->>'$.details.next',''))!='')
+        END END AS milestones,
       t.reviewer_id=? AS mine, json_extract(r.output,'$.intelligence.institution') AS institution,
       (SELECT min(json_extract(value,'$.percent')) FROM json_each(r.output,'$.intelligence.confidence')) AS confidence,
       json_extract(r.output,'$.market.country') AS country, json_array_length(r.output,'$.portfolio.concepts') AS concepts,
       json_array_length(r.output,'$.funding.matrix') AS pathways, json_array_length(r.output,'$.intelligence.flags') AS flags,
       coalesce(json_extract(r.output,'$.intelligence.usage.tokens'),json_extract(r.output,'$.tokens')) AS tokens,json_extract(r.output,'$.intelligence.usage.cost_usd') AS cost,
       (SELECT COUNT(*) FROM opportunity_reviews WHERE research_id=r.id) AS versions
-      FROM opportunity_research r JOIN opportunity_tasks t ON r.id=t.research_id WHERE r.status='completed'
+      FROM opportunity_research r JOIN opportunity_tasks t ON r.id=t.research_id
+      LEFT JOIN users u ON u.id=t.reviewer_id
+      LEFT JOIN opportunity_review_drafts d ON d.research_id=r.id AND d.reviewer_id=t.reviewer_id
+      WHERE r.status='completed'
       AND (t.reviewer_id IS NULL OR t.reviewer_id=? OR ?='superadmin')
       ORDER BY t.status='validated', flags DESC,t.updated_at`).bind(actor.id,actor.id,actor.role).all()).results);
     if (!id) return methodNotAllowed('GET');

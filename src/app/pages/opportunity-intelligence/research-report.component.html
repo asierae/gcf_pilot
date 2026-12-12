@@ -39,7 +39,7 @@
     }
   }
 </ng-template>
-@if (result.intelligence; as info) {
+@if (!conceptId && result.intelligence; as info) {
   <p>{{ info.institution }} · Methodology {{ info.versions.methodology }} · Taxonomy v{{ info.versions.taxonomy }} · Research r{{ info.versions.report }}</p>
   <div class="oi-metrics">
     <div>Opportunities screened<strong>{{ result.portfolio?.statements?.length ?? 'Unknown' }}</strong></div>
@@ -105,6 +105,7 @@
     </ol>
   </details>
 }
+@if (!conceptId) {
 <nav aria-label="Research sections">
   @for (section of sections; track section.title; let i = $index) {
     @if (section.count !== undefined) {
@@ -112,6 +113,7 @@
     }
   }
 </nav>
+}
 @if (active === 0) {
 <h3>Institutional evidence</h3>
 @if (result.scan; as scan) {
@@ -194,6 +196,7 @@
   @for (gap of market.gaps; track $index) { <p>{{ gap }}</p> }
 }
 @if (active === 2 && result.portfolio; as portfolio) {
+  @if (!conceptId) {
   <h3>Opportunity longlist ({{ portfolio.statements.length }})</h3>
   @for (s of portfolio.statements; track s.id) {
     <details><summary>{{ s.id }} · {{ s.problem }}</summary>
@@ -205,7 +208,9 @@
     </details>
   }
   <h3>Project concepts ({{ portfolio.concepts.length }})</h3>
+  }
   @for (c of portfolio.concepts; track c.id) {
+    @if (!conceptId || conceptId === c.id) {
     <details [open]="conceptId ? conceptId === c.id : $first"><summary>{{ c.title }}</summary>
       @if (disputed.has(c.id)) {
         <p class="oi-note">On hold: the proposed role or policy link needs expert review. See Claim verification for the source checks.</p>
@@ -346,11 +351,14 @@
       }
       }
     </details>
+    }
   }
+  @if (!conceptId) {
   @for (gap of portfolio.gaps; track $index) { <p>{{ gap }}</p> }
   @if (portfolio.exclusions.length) {
     <h4>Excluded opportunities</h4>
     @for (entry of portfolio.exclusions; track entry.statement_id) { <p>{{ entry.statement_id }} · @if (entry.category) { {{ entry.category }} · } {{ entry.reason }}</p> }
+  }
   }
 }
 @if (active === 3 && result.funding; as funding) {

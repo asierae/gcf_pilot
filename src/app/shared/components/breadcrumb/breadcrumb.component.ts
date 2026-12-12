@@ -45,7 +45,7 @@ const ROUTE_MAP: Record<string, CrumbDef[]> = {
     { key: "NAV.SEND_EMAIL" },
   ],
   "/my-forms": [{ key: "NAV.MY_FORMS" }],
-  "/my-opportunities": [{ key: "NAV.MY_OPPORTUNITIES" }],
+  "/my/opportunities": [{ key: "NAV.MY_OPPORTUNITIES" }],
   "/settings/opportunity-reviews": [{ key: "NAV.INVESTMENT_DEVELOPMENT" }, { key: "NAV.EXPERT_REVIEWS" }],
   "/settings/opportunity-sources": [{ key: "NAV.INVESTMENT_DEVELOPMENT" }, { key: "NAV.POLICY_SOURCES" }],
   "/settings/shared-files": [{ key: "NAV.COLLABORATION" }, { key: "NAV.SHARED_DOCUMENTS" }],

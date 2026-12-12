@@ -12,8 +12,16 @@ nav { border-bottom: 1px solid var(--oi-line); padding-bottom: 1rem; scroll-marg
 .oi-status[data-state=requested], .oi-status[data-state=information_required] { color: var(--oi-gold); background: #e8c06a14; }
 .oi-status[data-state=validated] { color: #70d7c3; background: #70d7c315; }
 .oi-actions { flex-direction: column; }
+.oi-assign { grid-column: 1/-1; display: flex; flex-wrap: wrap; gap: .75rem; align-items: center; justify-content: flex-end; }
+.oi-assign app-option-select { flex: 1 1 18rem; min-width: 0; max-width: 26rem; }
+.oi-progress { margin-top: 1rem; color: var(--oi-muted); font-size: .79rem; }
+.oi-progress strong { color: #e2e8f0; }
+.oi-progress progress { display: block; height: 10px; margin-top: .35rem; accent-color: #81b9ff; }
+.oi-complete progress { accent-color: #70d7c3; }
 .oi-field::first-letter { text-transform: uppercase; }
 @media (max-width: 920px) {
   .oi-request { grid-template-columns: minmax(0,1fr); gap: .6rem; }
   .oi-filters button { flex: 1 1 8rem; }
 }
+.oi-parent { background: transparent; padding: 0; border: 0; min-height: 28px; color: var(--oi-gold); }
+.oi-parent:hover:enabled { background: transparent; text-decoration: underline; }

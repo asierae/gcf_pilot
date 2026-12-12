@@ -305,7 +305,12 @@ test('an applicant starts, resumes and consents only to their own assessment', a
     }), env);
     assert.equal((await publish('one', 0)).status,401);
     assert.equal((await publish('reviewer-token',0)).status,404);
+    const queueGet = (suffix='',user='reviewer-token') => worker.fetch(new Request(
+      `https://test.invalid/api/admin/opportunity-reviews${suffix}`, {headers:{Authorization:`Bearer ${user}`}}),env);
+    const progress = async () => (await (await queueGet()).json()).find(row=>row.id===firstJob.id).milestones;
+    assert.equal(await progress(),0);
     assert.equal((await admin('assign',{})).status,200);
+    assert.equal(await progress(),1);
     for (const [id,role] of [['other','admin'],['manager','superadmin']]) {
       db.prepare(`INSERT INTO users(id,username,email,status,role,created_at,updated_at)
         VALUES (?,?,?,'active',?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`).run(id,id,`${id}@example.invalid`,role);
@@ -313,12 +318,18 @@ test('an applicant starts, resumes and consents only to their own assessment', a
         .run(createHash('sha256').update(id).digest('hex'),id);
     }
     const reviewPath = `expert/reviews/${firstJob.id}`;
+    assert.equal((await queueGet('/reviewers','other')).status,403);
+    const choices = await (await queueGet('/reviewers','manager')).json();
+    assert.ok(choices.some(row=>row.username==='other'));
+    assert.ok(!choices.some(row=>row.username==='manager'));
+    assert.ok(choices.every(row=>Object.keys(row).join()==='username'));
     assert.equal((await call(reviewPath,'GET','other')).status,404);
     assert.equal((await call(`${path}/concepts/c1`,'GET','two')).status,404);
     assert.equal((await call(`${path}/concepts/c1`,'GET','one')).status,200);
     assert.equal((await (await call('my-opportunities','GET','two')).json()).length,0);
     assert.equal((await (await call('my-opportunities','GET','one')).json())[0].review_status,'assigned');
     assert.equal((await admin('start',{})).status,200);
+    assert.equal(await progress(),2);
     const attachment = (await (await call(reviewPath,'GET','reviewer-token')).json()).task.attachments[0];
     const linkPath = `files/${attachment.id}/link`;
     assert.equal((await admin(linkPath,{},'other')).status,404);
@@ -326,13 +337,15 @@ test('an applicant starts, resumes and consents only to their own assessment', a
     const fetchReviewFile = user => worker.fetch(new Request(`https://test.invalid${link.url}`,
       {headers:{Authorization:`Bearer ${user}`}}),env);
     assert.equal(await (await fetchReviewFile('reviewer-token')).text(),'role,Sponsor');
-    const privateDraft = {revision:0,version:0,details:{claims:[],concepts:[],routes:[]},overrides:[],pathway_checks:[],assessment:'Private note'};
+    const privateDraft = {revision:0,version:0,details:{claims:[{action:'Accept'},{action:'Accept'}],concepts:[{reason:'Needs evidence'}],routes},overrides:[],pathway_checks:[],assessment:'Private note'};
     assert.equal((await call(reviewPath,'PATCH','reviewer-token',privateDraft)).status,200);
+    assert.equal(await progress(),4);
     assert.equal((await call(reviewPath,'PATCH','reviewer-token',privateDraft)).status,409);
     assert.equal((await admin('question',{question:'Confirm role'})).status,200);
     assert.equal((await publish('reviewer-token',0,1)).status,409);
     assert.equal((await admin('assign',{reviewer:'other'})).status,403);
     assert.equal((await admin('assign',{reviewer:'other'},'manager')).status,200);
+    assert.equal((await (await queueGet('','other')).json())[0].milestones,2);
     assert.equal((await fetchReviewFile('reviewer-token')).status,404);
     assert.equal((await call(reviewPath,'GET','reviewer-token')).status,404);
     const reassigned = await (await call(reviewPath,'GET','other')).json();
@@ -352,6 +365,7 @@ test('an applicant starts, resumes and consents only to their own assessment', a
     assert.equal((await publish('other',0,1,[routes[0],{...routes[0],route:'Route B'}])).status,400);
     assert.equal((await publish('other',0,1,[{...routes[0],fitAction:'Confirm',designation:'Primary'},routes[1]])).status,400);
     assert.equal((await publish('other',0,1)).status,201);
+    assert.equal((await (await queueGet('','other')).json())[0].milestones,7);
     assert.equal((await call(reviewPath,'PATCH','other',privateDraft)).status,409);
     assert.equal((await publish('other',0)).status,409);
     assert.equal((await publish('other',1,0,[{...routes[0],fitAction:'Confirm'},routes[1]])).status,201);

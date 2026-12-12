@@ -1,6 +1,6 @@
-import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { Component, ElementRef, OnDestroy, OnInit, ViewChild, inject } from '@angular/core';
 import { ResearchActivityComponent } from './research-activity.component';
-import { FormsModule } from '@angular/forms';
+import { FormsModule, NgForm } from '@angular/forms';
 import { DatePipe } from '@angular/common';
 import { ApiService } from '../../services/api.service';
 import { PolicySearch, RegistrySource } from '../../models/opportunity-policy';
@@ -18,10 +18,12 @@ function blankSource(): RegistrySource {
   standalone: true,
   imports: [FormsModule, CountrySelectComponent, OptionSelectComponent, DatePipe, ResearchActivityComponent],
   templateUrl: './policy-registry.component.html',
-  styleUrl: './intake.component.css',
+  styleUrls: ['./intake.component.css', './policy-registry.component.css'],
 })
 export class PolicyRegistryComponent implements OnInit, OnDestroy {
   private readonly api = inject(ApiService);
+  @ViewChild('drawer') drawer!: ElementRef<HTMLDialogElement>;
+  @ViewChild('editor') editor!: NgForm;
   readonly statuses = ['adopted','proposed','superseded','disputed'].map(value => ({ value, label: value }));
   sources: RegistrySource[] = [];
   source = blankSource();
@@ -63,17 +65,23 @@ export class PolicyRegistryComponent implements OnInit, OnDestroy {
     clearTimeout(this.poll);
   }
   edit(source?: RegistrySource) {
-    this.source = source ? { ...source, country:countryLabel(source.country) } : blankSource();
+    this.source = source ? { ...source, country:countryLabel(source.country) } : { ...blankSource(), country: this.country };
+    this.editor.resetForm(this.source);
     this.message = '';
+    this.drawer.nativeElement.showModal();
+    this.drawer.nativeElement.scrollTop = 0;
   }
   async refresh(save = false) {
     if (this.busy) return;
     this.busy = true;
     try {
-      const id = save ? (await this.api.savePolicySource(this.source)).id : this.source.id;
+      this.message = '';
+      if (save) {
+        await this.api.savePolicySource(this.source);
+        this.drawer.nativeElement.close();
+        this.message = 'Source saved.';
+      }
       this.sources = await this.api.policySources();
-      this.edit(this.sources.find(item => item.id === id));
-      if (save) this.message = 'Source saved.';
     } catch (error) {
       this.message = error instanceof Error ? error.message : 'Registry unavailable.';
     } finally { this.busy = false; }

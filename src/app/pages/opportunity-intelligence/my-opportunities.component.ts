@@ -1,6 +1,7 @@
 import { Component, OnInit, inject } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslatePipe } from '@ngx-translate/core';
 import { ResearchEdition } from '../../models/opportunity-review';
 import { ApiService } from '../../services/api.service';
@@ -37,38 +38,49 @@ interface Opportunity {
 })
 export class MyOpportunitiesComponent implements OnInit {
   private readonly api = inject(ApiService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly params = this.route.queryParamMap.pipe(takeUntilDestroyed());
+  private request = 0;
+  detail = false;
   downloadPdf(_: unknown, id: string, revision: number, review?: { version: number }) {
     void this.api.reportFile(id,false,review?.version).catch(e => this.error = e.message);
   }
   opportunities: Opportunity[] = [];
-  selected?: Opportunity;
   edition?: ResearchEdition;
   busy = false;
   error = '';
 
-  ngOnInit() { void this.load(); }
+  ngOnInit() { this.params.subscribe(() => void this.load()); }
 
   async load() {
+    const request = ++this.request;
+    const params = this.route.snapshot.queryParamMap;
+    this.detail = params.has('id') || params.has('concept');
+    this.opportunities = [];
+    this.edition = undefined;
     this.busy = true;
     this.error = '';
     try {
-      this.opportunities = await this.api.opportunityRequest<Opportunity[]>('my-opportunities');
-    } catch {
-      this.error = 'Your opportunities could not be loaded.';
-    } finally { this.busy = false; }
-  }
-
-  async open(item: Opportunity) {
-    this.error = '';
-    this.busy = true;
-    try {
+      const items = await this.api.opportunityRequest<Opportunity[]>('my-opportunities');
+      if (request !== this.request) return;
+      if (!this.detail) {
+        this.opportunities = items;
+        return;
+      }
+      // One research edition can contain multiple concepts.
+      const item = items.find(row => row.id === params.get('id') && row.concept_id === params.get('concept'));
+      if (!item) {
+        this.error = 'This opportunity is unavailable. Check the latest assessment or its report history.';
+        return;
+      }
       const reports = await this.api.opportunityRequest<ResearchEdition[]>(`assessments/${item.assessment_id}/reports`);
+      if (request !== this.request) return;
       const report = reports.find(r => r.id === item.id && r.revision === item.revision);
       if (!report) throw new Error();
       this.edition = report;
-      this.selected = item;
+      this.opportunities = [item];
     } catch {
-      this.error = 'This report could not be opened. Refresh your opportunities and try again.';
-    } finally { this.busy = false; }
+      if (request === this.request) this.error = this.detail ? 'This report could not be opened.' : 'Your opportunities could not be loaded.';
+    } finally { if (request === this.request) this.busy = false; }
   }
 }

@@ -1,10 +1,13 @@
 <header>
-  <div><small>Opportunity Intelligence</small><h1>Opportunity reviews</h1></div>
   @if (edition) {
-    <button [disabled]="busy" (click)="back()">← Back to queue</button>
+    <div>
+      <button class="oi-parent" [disabled]="busy" (click)="back()">← Opportunity reviews</button>
+      <h1>{{ edition.output.intelligence?.institution || 'Expert assessment' }}</h1>
+    </div>
     @if (editable) { <button class="primary" [disabled]="busy" (click)="save()">Save review draft</button> }
   } @else {
-    <button [disabled]="busy" (click)="ngOnInit()">Refresh queue</button>
+    <div><small>Opportunity Intelligence</small><h1>Opportunity reviews</h1></div>
+    <button [disabled]="busy" (click)="refreshQueue()">Refresh queue</button>
   }
 </header>
 @if (message) { <p class="oi-note" role="status">{{ message }}</p> }
@@ -20,9 +23,6 @@
       <h2>Review queue</h2>
       <input type="search" aria-label="Search requests" placeholder="Institution, country, status or ID" [(ngModel)]="search">
     </div>
-    @if (superadmin) { <details><summary>Assign to another reviewer</summary>
-      <label class="oi-field">Reviewer username<input [(ngModel)]="reviewer"></label>
-    </details> }
     @for (item of visibleQueue; track item.id) {
       <article class="oi-request">
         <div>
@@ -30,20 +30,37 @@
           <h3>{{ item.institution || item.assessment_id }}</h3>
           <span class="oi-status" [attr.data-state]="item.status">{{ item.status.replaceAll('_',' ') }}</span>
           @if (item.mine) { · Assigned to you }
+          @else if (item.reviewer) { · {{ item.reviewer }} }
+          <div class="oi-progress" [class.oi-complete]="item.status === 'validated'">
+            <div class="oi-tools">Review progress <strong>{{ item.milestones }} / 7</strong></div>
+            <progress [attr.aria-label]="'Review progress: ' + item.institution" max="7" [value]="item.milestones"></progress>
+          </div>
         </div>
         <div>
           <strong>{{ item.concepts }}</strong> concepts · <strong>{{ item.pathways }}</strong> checks · <strong>{{ item.flags ?? 'Unknown' }}</strong> flags
           <p>Lowest confidence: {{ item.confidence === null ? 'Unknown' : item.confidence+'%' }}</p>
-          <details><summary>Revision details</summary>{{ item.assessment_id }}<br>{{ item.versions }} expert versions<br>{{ item.tokens ?? 'Unknown' }} tokens · USD {{ item.cost ?? 'Unknown' }}</details>
+          <details><summary>Revision details</summary>{{ item.assessment_id }}<br>{{ item.versions }} expert versions<br>{{ item.tokens ?? 'Unknown' }} tokens · USD {{ item.cost ?? 'Unknown' }}
+            <p>Progress counts assignment, review started, saved evidence decisions, concept decisions, financing decisions, assessment and publication.</p>
+          </details>
         </div>
         <div class="oi-actions">
           @if (item.mine) { <button class="primary" (click)="open(item.id)">Open review →</button> }
           @else if (item.status === 'requested') { <button class="primary" (click)="transition(item.id,'assign')">Assign to me →</button> }
-          @else { <p>Assigned to another reviewer</p> }
-          @if (superadmin && reviewer.trim() && item.status !== 'validated') {
-            <button (click)="transition(item.id,'assign',reviewer.trim())">Assign to {{ reviewer.trim() }}</button>
+          @if (superadmin && item.status !== 'validated') {
+            <button [attr.aria-expanded]="assigning === item.id" (click)="chooseReviewer(item.id,item.reviewer)">
+              {{ assigning === item.id ? 'Cancel' : 'Assign to another reviewer' }}
+            </button>
           }
         </div>
+        @if (assigning === item.id) {
+          <div class="oi-assign">
+            @if (reviewers.length) {
+              <app-option-select [overlay]="true" [disabled]="busy" ariaLabel="Reviewer" placeholder="Select reviewer"
+                searchPlaceholder="Search reviewers…" [options]="reviewers" [(ngModel)]="reviewer" />
+              <button class="primary" [disabled]="!reviewer || busy" (click)="transition(item.id,'assign',reviewer)">Assign reviewer</button>
+            } @else { <p>No other active reviewers available.</p> }
+          </div>
+        }
       </article>
     } @empty { <p>{{ busy ? 'Loading requests…' : 'No matching requests.' }}</p> }
   </section>
@@ -77,7 +94,6 @@
   @if (edition; as report) {
     <section>
     <small>Research revision {{ report.revision }} · {{ report.task?.status?.replaceAll('_',' ') }}</small>
-    <h2>{{ report.output.intelligence?.institution || 'Expert assessment' }}</h2>
     <nav #sections class="oi-filters" aria-label="Review sections">
       @for (name of editable ? steps : steps.slice(0,2); track name) {
         <button [attr.aria-pressed]="step === name" (click)="step = name">{{ name }}

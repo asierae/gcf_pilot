@@ -39,8 +39,9 @@ export const routes: Routes = [
     path: "",
     component: LayoutComponent,
     children: [
+      { path: "my-opportunities", redirectTo: "my/opportunities", pathMatch: "full" },
       {
-        path: "my-opportunities",
+        path: "my/opportunities",
         canActivate: [authGuard],
         loadComponent: () => import("./pages/opportunity-intelligence/my-opportunities.component").then(m => m.MyOpportunitiesComponent),
       },

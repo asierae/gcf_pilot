@@ -1,3 +1,11 @@
+@if (detail) {
+  <header>
+    <a routerLink="/my/opportunities">← {{ 'NAV.MY_OPPORTUNITIES' | translate }}</a>
+    @if (edition; as report) {
+      <button class="primary" (click)="downloadPdf(report.output, report.id, report.revision)">Download research PDF</button>
+    }
+  </header>
+} @else {
 <header>
   <div>
     <small>{{ 'NAV.INVESTMENT_DEVELOPMENT' | translate }}</small>
@@ -6,10 +14,12 @@
   </div>
   <a routerLink="/opportunity-intelligence">{{ 'NAV.AI_PROJECT_IDEA_TOOL' | translate }} →</a>
 </header>
+}
 @if (error) {
   <p role="alert">{{ error }} <button (click)="load()">Try again</button></p>
 }
 @if (busy) { <p role="status">Loading…</p> }
+<div [class.oi-cards]="!detail">
 @for (item of opportunities; track item.id + ':' + item.concept_id) {
   <section>
     <div class="oi-tools">
@@ -17,9 +27,10 @@
       @if (item.expert_version) { <strong>Expert assessment · v{{ item.expert_version }}</strong> }
       @else { <span>Preliminary AI research</span> }
     </div>
-    <h2>{{ item.title }}</h2>
+    @if (detail) { <h1>{{ item.title }}</h1> }
+    @else { <h2>{{ item.title }}</h2> }
     @if (item.review_status) {
-      <p class="oi-note" role="status">{{ item.review_status === 'information_required' ? 'Your reviewer needs additional information. Open the opportunity to reply.' : item.review_status.replaceAll('_',' ') }}</p>
+      <p class="oi-note" role="status">{{ item.review_status === 'information_required' ? (detail ? 'Reply to your reviewer under Expert validation.' : 'Your reviewer needs additional information. Open the opportunity to reply.') : 'Expert review · ' + item.review_status.replaceAll('_',' ') }}</p>
     }
     @if (item.current_revision !== item.revision) {
       <p class="oi-note">This assessment has changed since the report was issued. These results refer to revision {{ item.revision }}.</p>
@@ -27,21 +38,26 @@
     <dl>
       <div><dt>Readiness</dt><dd>{{ (item.readiness || 'Unknown').replaceAll('_',' ') }}</dd></div>
       <div><dt>AI decision</dt><dd>{{ (item.decision || 'Unknown').replaceAll('_',' ') }}</dd></div>
-      <div><dt>Score coverage</dt><dd>{{ item.coverage === null ? 'Unknown' : item.coverage + '%' }}</dd></div>
-      <div><dt>Evidence confidence</dt><dd>{{ item.confidence === null ? 'Unknown' : item.confidence+'%' }}</dd></div>
-      <div>
+      <div class="oi-metric"><dt>Score coverage</dt><dd>{{ item.coverage === null ? 'Unknown' : item.coverage + '%' }}</dd>
+        @if (item.coverage !== null) { <div class="oi-track" aria-hidden="true"><span [style.width.%]="item.coverage"></span></div> }
+      </div>
+      <div class="oi-metric oi-confidence"><dt>Evidence confidence</dt><dd>{{ item.confidence === null ? 'Unknown' : item.confidence+'%' }}</dd>
+        @if (item.confidence !== null) { <div class="oi-track" aria-hidden="true"><span [style.width.%]="item.confidence"></span></div> }
+      </div>
+      <div class="oi-metric oi-score">
         @if (item.final_score !== null) { <dt>Opportunity score</dt><dd>{{ item.final_score }}/100</dd> }
         @else {
           <dt>Range · No final ranking</dt>
           <dd>{{ item.lower_bound === null || item.upper_bound === null ? 'Unknown' : item.lower_bound + '–' + item.upper_bound }}</dd>
         }
+        @if (item.final_score !== null) {
+          <div class="oi-track" aria-hidden="true"><span [style.width.%]="item.final_score"></span></div>
+        } @else if (item.lower_bound !== null && item.upper_bound !== null) {
+          <div class="oi-track" aria-hidden="true"><span [style.margin-inline-start.%]="item.lower_bound" [style.width.%]="item.upper_bound - item.lower_bound"></span></div>
+        }
       </div>
     </dl>
-    @if (selected === item && edition; as report) {
-      <div class="oi-tools">
-        <button (click)="selected = undefined; edition = undefined">Close report</button>
-        <button class="primary" (click)="downloadPdf(report.output, report.id, report.revision)">Download research PDF</button>
-      </div>
+    @if (edition; as report) {
       @for (review of report.reviews; track review.version) {
         <details [open]="$first">
           <summary>Expert assessment · v{{ review.version }} · {{ review.decision }}</summary>
@@ -69,7 +85,7 @@
       <app-research-report [result]="report.output" [conceptId]="item.concept_id" />
       <app-validation [id]="report.id" [output]="report.output" />
     } @else {
-      <button class="primary" [disabled]="busy" (click)="open(item)">View opportunity and reports →</button>
+      <a class="oi-open" routerLink="/my/opportunities" [queryParams]="{id:item.id, concept:item.concept_id}" [attr.aria-label]="'View opportunity: ' + item.title">View opportunity and reports →</a>
     }
   </section>
 } @empty {
@@ -81,3 +97,4 @@
     </section>
   }
 }
+</div>

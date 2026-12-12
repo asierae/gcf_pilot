@@ -1,0 +1,12 @@
+.oi-registry { margin-top: 1.25rem; }
+.oi-source { width: 100%; justify-content: space-between; text-align: start; margin-top: .5rem; }
+.oi-drawer {
+  position: fixed; inset: 0 0 0 auto; margin: 0; padding: 0 clamp(16px,3vw,32px) 24px;
+  width: min(100%, 620px); max-width: 100%; height: 100dvh; max-height: 100dvh;
+  background: #111e30; color: inherit; border: 0; border-inline-start: 1px solid var(--oi-line);
+  overscroll-behavior: contain; box-shadow: -16px 0 60px #0005;
+}
+.oi-drawer::backdrop { background: #040b16b8; }
+.oi-drawer header { padding-block: 1.25rem; margin-bottom: 0; border-bottom: 1px solid var(--oi-line); }
+.oi-drawer .oi-grid label { margin: 0; }
+.oi-drawer footer button { flex: 0 1 auto; }
