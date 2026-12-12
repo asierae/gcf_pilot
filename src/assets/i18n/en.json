@@ -227,7 +227,7 @@
     "OPPORTUNITY": {
       "KICKER": "04 — Avera Opportunity Intelligence",
       "TITLE": "Define the project first. Then find the capital.",
-      "LEDE": "A research workspace that turns your institution’s evidence into investable climate concepts, tests them against current policy and maps the financing routes that actually fit.",
+      "LEDE": "We use AI to investigate which climate projects your institution could deliver. We compare the documents you select with current national policies and similar projects before exploring financing options.",
       "ITEM1": "Institutional findings drawn from the documents you select, with citations and limitations",
       "ITEM2": "Concept hypotheses, readiness gaps and a 90-day roadmap — never inferred eligibility",
       "ITEM3": "Current adopted policy evidence researched per country, with source dates",
@@ -236,8 +236,8 @@
       "QUOTE_SOURCE": "The principle behind Opportunity Intelligence",
       "STAGE1_TITLE": "Evidence",
       "STAGE1_BODY": "Upload the documents you choose — statutes, strategies, financials. Every finding keeps its source and version.",
-      "STAGE2_TITLE": "Research",
-      "STAGE2_BODY": "Findings, live policy and market comparators become structured intelligence with explicit confidence.",
+      "STAGE2_TITLE": "In-depth AI research",
+      "STAGE2_BODY": "AI traces findings to their sources, compares market evidence and flags gaps. You can request an expert review of the results.",
       "STAGE3_TITLE": "Concepts",
       "STAGE3_BODY": "Project concepts are generated only where current policy and documented capability support them.",
       "STAGE4_TITLE": "Pathways",
@@ -306,7 +306,7 @@
       "MOCK_CHART_LABEL": "Illustrative readiness progression"
     },
     "READINESS": {
-      "KICKER": "07 — GCF Readiness Intake",
+      "KICKER": "06 — GCF Readiness Intake",
       "TITLE": "Structure a Readiness proposal GCF can actually review.",
       "LEDE": "A guided seven-step intake for unaccredited organizations pursuing GCF Readiness 2024–2027. Build the logframe, trace every cost to an activity, run the FMCA fiduciary check and export a clean JSON package.",
       "ITEM1": "Eligibility, NDA focal point and Readiness objective alignment",
@@ -334,7 +334,7 @@
       "FOOT3": "JSON 1.0"
     },
     "CONTACT": {
-      "KICKER": "08 — Pathway guidance",
+      "KICKER": "07 — Pathway guidance",
       "TITLE": "Readiness or accreditation? Ask before you commit.",
       "LEDE": "Most institutions are not sure which route fits their current capacity. Readiness builds the policies and systems you are missing; accreditation is the long-term status that follows. Tell us where you stand and we will tell you which one to pursue first.",
       "ITEM1": "A confidential read on your eligibility for either pathway",

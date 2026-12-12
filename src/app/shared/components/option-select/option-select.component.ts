@@ -101,6 +101,7 @@ export class OptionSelectComponent implements ControlValueAccessor {
     else this.openPanel();
   }
 
+  private anchorTop = 0;
   private openPanel(): void {
     this.open = true;
     this.query = "";
@@ -116,6 +117,7 @@ export class OptionSelectComponent implements ControlValueAccessor {
     }
 
     if (this.overlay && rect) {
+      this.anchorTop = rect.top;
       const margin = 8;
       const available = Math.max(window.innerWidth - rect.left - margin, 160);
       const width = Math.min(Math.max(rect.width, 200), available);
@@ -205,6 +207,7 @@ export class OptionSelectComponent implements ControlValueAccessor {
 
   @HostListener("window:scroll")
   onWindowScroll(): void {
-    if (this.open && this.overlay) this.close();
+    // A scroll queued before the click may arrive after opening.
+    if (this.open && this.overlay && this.control?.nativeElement.getBoundingClientRect().top !== this.anchorTop) this.close();
   }
 }

@@ -15,6 +15,23 @@ const {createAveraReport,opportunityPdf,reportFonts,pdfSections,researchInstitut
   await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString('base64')}`);
 const load=pack=>readFile(`public/report-fonts/${pack}.bin`);
 
+test('wrapped citations link each line to the complete publication, never to non-web schemes', async()=>{
+  const report=createAveraReport('Sources','Sources','2026');
+  const url=`https://example.org/${'publication-'.repeat(14)}?year=2026&lang=en`;
+  report.setCursor(100);
+  report.reference(`Official record\n${url}`);
+  report.reference('javascript:alert(1)');
+  report.reference('file:///private.txt');
+  const bytes=report.finish();
+  const pdf=new TextDecoder().decode(bytes);
+  const links=[...pdf.matchAll(/\/S \/URI \/URI \(([^)]+)\)/g)];
+  assert.ok(links.length>=2);
+  assert.ok(links.every(link=>link[1]===url));
+  assert.match(pdf,/\/F3 9 Tf .*Official record/);
+  const sections=await pdfSections(bytes,5);
+  assert.ok(sections.length>=2);
+});
+
 test('a PDF table preserves page, row and year alignment with a missing middle cell', async()=>{
   const report=createAveraReport('Financial statement','Accounts','2026-12-11');
   report.text(48,680,'Audited financial statements');

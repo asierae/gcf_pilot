@@ -1,0 +1,21 @@
+.oi-activity {
+  display: flex; align-items: center; gap: .9rem; margin-block: 1rem;
+  padding: .9rem 1rem; border: 1px solid #70d7c339; border-radius: 12px;
+  background: linear-gradient(110deg, #70d7c312, #08101e40);
+}
+svg { width: 44px; flex: none; fill: #70d7c3; }
+path { fill: none; stroke: #70d7c380; stroke-width: 1.4; }
+.oi-core { fill: var(--oi-gold); stroke: #14283a; stroke-width: 2; }
+strong, span { display: block; }
+span { color: #b6c6d9; margin-top: .18rem; font-size: .8rem; }
+@media (prefers-reduced-motion: no-preference) {
+  .oi-nodes circle { animation: oi-signal 2.4s ease-in-out infinite; }
+  .oi-nodes circle:nth-child(2) { animation-delay: .4s; }
+  .oi-nodes circle:nth-child(3) { animation-delay: .8s; }
+  .oi-nodes circle:nth-child(4) { animation-delay: 1.2s; }
+  .oi-nodes circle:nth-child(5) { animation-delay: 1.6s; }
+  .oi-nodes circle:nth-child(6) { animation-delay: 2s; }
+  .oi-core { transform-origin: center; animation: oi-pulse 2.4s ease-in-out infinite; }
+}
+@keyframes oi-signal { 0%, 60%, 100% { opacity: .35; } 25% { opacity: 1; } }
+@keyframes oi-pulse { 50% { transform: scale(1.25); } }

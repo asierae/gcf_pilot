@@ -10,7 +10,7 @@ import { PathwayFindingsComponent } from './pathway-findings.component';
 
 @Component({
   selector: 'app-expert-review', standalone: true, imports: [FormsModule, ResearchReportComponent, OptionSelectComponent, PathwayFindingsComponent],
-  templateUrl: './expert-review.component.html', styleUrl: './intake.component.css',
+  templateUrl: './expert-review.component.html', styleUrls: ['./intake.component.css', './expert-review.component.css'],
 })
 export class ExpertReviewComponent implements OnInit {
   readonly superadmin = inject(AuthService).currentUserValue?.role === 'superadmin';
@@ -97,6 +97,35 @@ export class ExpertReviewComponent implements OnInit {
   readonly outcomes = ['Met','Not met'].map(value => ({ value, label: value }));
   private readonly api = inject(ApiService);
   queue: Awaited<ReturnType<ApiService['opportunityReviewQueue']>> = [];
+  readonly filters = ['All', 'Unassigned', 'My reviews', 'Waiting for client', 'Validated'];
+  filter = 'All';
+  search = '';
+  readonly steps = ['Request', 'Research', 'Evidence', 'Concepts', 'Financing', 'Assessment'];
+  step = 'Request';
+  get editable() {
+    return this.edition?.task?.status === 'in_review' || this.edition?.task?.status === 'validated';
+  }
+  filtered(filter: string) {
+    return this.queue.filter(item => {
+      switch (filter) {
+        case 'Unassigned': return item.status === 'requested';
+        case 'My reviews': return item.mine && item.status !== 'validated';
+        case 'Waiting for client': return item.status === 'information_required';
+        case 'Validated': return item.status === 'validated';
+        default: return true;
+      }
+    });
+  }
+  get visibleQueue() {
+    const term = this.search.trim().toLowerCase();
+    return this.filtered(this.filter).filter(item =>
+      `${item.institution} ${item.country} ${item.assessment_id} ${item.status.replaceAll('_',' ')}`.toLowerCase().includes(term));
+  }
+  get pendingClaims() { return this.details?.claims.filter(c => !c.action).length ?? 0; }
+  back() {
+    this.edition = this.details = undefined;
+    this.message = this.question = '';
+  }
   edition?: ResearchEdition;
   assessment = '';
   rationale = '';
@@ -158,6 +187,7 @@ export class ExpertReviewComponent implements OnInit {
   private async load(id:string) {
       const [edition,audit] = await Promise.all([this.api.opportunityEdition(id),this.api.reviewRequest<typeof this.audit>(`${id}/audit`)]);
       this.edition = edition;
+      this.step = 'Request';
       this.audit = audit;
       this.question = '';
       this.details = structuredClone(edition.reviews[0]?.scoring.details ?? {

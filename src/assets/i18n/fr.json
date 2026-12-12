@@ -227,7 +227,7 @@
     "OPPORTUNITY": {
       "KICKER": "04 — Avera Opportunity Intelligence",
       "TITLE": "Définissez d’abord le projet. Trouvez ensuite le capital.",
-      "LEDE": "Un espace de recherche qui transforme les preuves de votre institution en concepts climatiques investissables, les confronte aux politiques en vigueur et identifie les voies de financement réellement adaptées.",
+      "LEDE": "Nous utilisons l’IA pour étudier les projets climatiques que votre institution pourrait mener. Nous comparons les documents choisis aux politiques nationales en vigueur et à des projets similaires avant d’examiner les financements possibles.",
       "ITEM1": "Constats institutionnels issus des documents que vous sélectionnez, avec sources et limites",
       "ITEM2": "Hypothèses de concept, écarts de préparation et feuille de route à 90 jours — jamais d’éligibilité déduite",
       "ITEM3": "Preuves de politiques adoptées en vigueur, recherchées par pays et datées",
@@ -236,8 +236,8 @@
       "QUOTE_SOURCE": "Le principe d’Opportunity Intelligence",
       "STAGE1_TITLE": "Preuves",
       "STAGE1_BODY": "Téléversez les documents de votre choix : statuts, stratégies, états financiers. Chaque constat conserve sa source et sa version.",
-      "STAGE2_TITLE": "Recherche",
-      "STAGE2_BODY": "Constats, politiques en vigueur et comparateurs de marché deviennent une intelligence structurée avec un niveau de confiance explicite.",
+      "STAGE2_TITLE": "Recherche approfondie avec l’IA",
+      "STAGE2_BODY": "L’IA relie les constats à leurs sources, compare les données du marché et signale les lacunes. Vous pouvez demander une analyse par un expert.",
       "STAGE3_TITLE": "Concepts",
       "STAGE3_BODY": "Les concepts de projet ne sont générés que si les politiques en vigueur et les capacités documentées les soutiennent.",
       "STAGE4_TITLE": "Voies",
@@ -306,7 +306,7 @@
       "MOCK_CHART_LABEL": "Progression de préparation illustrative"
     },
     "READINESS": {
-      "KICKER": "07 — Admission Readiness GCF",
+      "KICKER": "06 — Admission Readiness GCF",
       "TITLE": "Structurez une proposition Readiness que le GCF peut réellement examiner.",
       "LEDE": "Une admission guidée en sept étapes pour les organisations non accréditées qui visent le Readiness GCF 2024–2027. Construisez le cadre logique, reliez chaque coût à une activité, exécutez le contrôle fiduciaire FMCA et exportez un paquet JSON propre.",
       "ITEM1": "Éligibilité, point focal NDA et alignement sur l'objectif Readiness",
@@ -334,7 +334,7 @@
       "FOOT3": "JSON 1.0"
     },
     "CONTACT": {
-      "KICKER": "08 — Orientation du parcours",
+      "KICKER": "07 — Orientation du parcours",
       "TITLE": "Readiness ou accréditation ? Demandez avant de vous engager.",
       "LEDE": "La plupart des institutions ne savent pas quelle voie correspond à leur capacité actuelle. Le Readiness construit les politiques et systèmes qui vous manquent ; l'accréditation est le statut à long terme qui suit. Dites-nous où vous en êtes et nous vous dirons par laquelle commencer.",
       "ITEM1": "Une lecture confidentielle de votre éligibilité à l'une ou l'autre voie",

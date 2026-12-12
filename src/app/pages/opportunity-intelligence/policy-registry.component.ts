@@ -1,4 +1,5 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, OnDestroy, OnInit, inject } from '@angular/core';
+import { ResearchActivityComponent } from './research-activity.component';
 import { FormsModule } from '@angular/forms';
 import { DatePipe } from '@angular/common';
 import { ApiService } from '../../services/api.service';
@@ -15,11 +16,11 @@ function blankSource(): RegistrySource {
 @Component({
   selector: 'app-policy-registry',
   standalone: true,
-  imports: [FormsModule, CountrySelectComponent, OptionSelectComponent, DatePipe],
+  imports: [FormsModule, CountrySelectComponent, OptionSelectComponent, DatePipe, ResearchActivityComponent],
   templateUrl: './policy-registry.component.html',
   styleUrl: './intake.component.css',
 })
-export class PolicyRegistryComponent implements OnInit {
+export class PolicyRegistryComponent implements OnInit, OnDestroy {
   private readonly api = inject(ApiService);
   readonly statuses = ['adopted','proposed','superseded','disputed'].map(value => ({ value, label: value }));
   sources: RegistrySource[] = [];
@@ -29,26 +30,38 @@ export class PolicyRegistryComponent implements OnInit {
   country = '';
   search?: PolicySearch;
   searching = false;
+  refreshing = false;
+  private destroyed = false;
+  private poll?: ReturnType<typeof setTimeout>;
   searchMessage = '';
 
-  async checkCountry(country: string, force = false) {
+  async checkCountry(country: string, force = false, polling = false) {
     if (this.searching) return;
+    clearTimeout(this.poll);
     this.country = country;
     this.searchMessage = '';
-    this.search = undefined;
+    if (!polling) this.search = undefined;
     if (!country) return;
     this.searching = true;
+    this.refreshing = force;
     try {
       this.search = await this.api.policySearch(country, force);
-      if (this.search.unavailable) this.searchMessage = 'Search unavailable. See the latest attempt below.';
-      else if (force) this.searchMessage = this.search.policies.length ?
+      if (this.search.running && !this.destroyed) {
+        this.poll = setTimeout(() => void this.checkCountry(country, false, true), 5000);
+      } else if (this.search.unavailable) this.searchMessage = 'Search unavailable. See the latest attempt below.';
+      else if (force || polling) this.searchMessage = this.search.policies.length ?
         'Search complete. Review the cited passages below.' : 'Search complete. No current priority was verified.';
     } catch (error) {
+      this.search = undefined;
       this.searchMessage = error instanceof Error ? error.message : 'Policy search unavailable.';
-    } finally { this.searching = false; }
+    } finally { this.searching = this.refreshing = false; }
   }
 
   ngOnInit() { void this.refresh(); }
+  ngOnDestroy() {
+    this.destroyed = true;
+    clearTimeout(this.poll);
+  }
   edit(source?: RegistrySource) {
     this.source = source ? { ...source, country:countryLabel(source.country) } : blankSource();
     this.message = '';

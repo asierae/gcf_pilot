@@ -1,5 +1,53 @@
-<header><div><small>Opportunity Intelligence</small><h1>Expert assessments</h1></div></header>
-<p aria-live="polite">{{ message }}</p>
+<header>
+  <div><small>Opportunity Intelligence</small><h1>Opportunity reviews</h1></div>
+  @if (edition) {
+    <button [disabled]="busy" (click)="back()">← Back to queue</button>
+    @if (editable) { <button class="primary" [disabled]="busy" (click)="save()">Save review draft</button> }
+  } @else {
+    <button [disabled]="busy" (click)="ngOnInit()">Refresh queue</button>
+  }
+</header>
+@if (message) { <p class="oi-note" role="status">{{ message }}</p> }
+@if (!edition) {
+<fieldset [disabled]="busy">
+  <div class="oi-filters" aria-label="Filter requests" role="group">
+    @for (name of filters; track name) {
+      <button [attr.aria-pressed]="filter === name" (click)="filter = name">{{ name }} <strong>{{ filtered(name).length }}</strong></button>
+    }
+  </div>
+  <section>
+    <div class="oi-tools">
+      <h2>Review queue</h2>
+      <input type="search" aria-label="Search requests" placeholder="Institution, country, status or ID" [(ngModel)]="search">
+    </div>
+    @if (superadmin) { <details><summary>Assign to another reviewer</summary>
+      <label class="oi-field">Reviewer username<input [(ngModel)]="reviewer"></label>
+    </details> }
+    @for (item of visibleQueue; track item.id) {
+      <article class="oi-request">
+        <div>
+          <small>{{ item.country }} · Revision {{ item.revision }}</small>
+          <h3>{{ item.institution || item.assessment_id }}</h3>
+          <span class="oi-status" [attr.data-state]="item.status">{{ item.status.replaceAll('_',' ') }}</span>
+          @if (item.mine) { · Assigned to you }
+        </div>
+        <div>
+          <strong>{{ item.concepts }}</strong> concepts · <strong>{{ item.pathways }}</strong> checks · <strong>{{ item.flags ?? 'Unknown' }}</strong> flags
+          <p>Lowest confidence: {{ item.confidence === null ? 'Unknown' : item.confidence+'%' }}</p>
+          <details><summary>Revision details</summary>{{ item.assessment_id }}<br>{{ item.versions }} expert versions<br>{{ item.tokens ?? 'Unknown' }} tokens · USD {{ item.cost ?? 'Unknown' }}</details>
+        </div>
+        <div class="oi-actions">
+          @if (item.mine) { <button class="primary" (click)="open(item.id)">Open review →</button> }
+          @else if (item.status === 'requested') { <button class="primary" (click)="transition(item.id,'assign')">Assign to me →</button> }
+          @else { <p>Assigned to another reviewer</p> }
+          @if (superadmin && reviewer.trim() && item.status !== 'validated') {
+            <button (click)="transition(item.id,'assign',reviewer.trim())">Assign to {{ reviewer.trim() }}</button>
+          }
+        </div>
+      </article>
+    } @empty { <p>{{ busy ? 'Loading requests…' : 'No matching requests.' }}</p> }
+  </section>
+</fieldset>
 <details><summary>Funding taxonomy</summary>
   <button [disabled]="busy" (click)="editCatalog()">Load current rules</button>
   @if (catalog; as cat) {
@@ -24,29 +72,21 @@
     <button class="primary" [disabled]="busy" (click)="editCatalog(true)">Publish taxonomy revision</button>
   }
 </details>
-<fieldset [disabled]="busy" class="oi-review">
-  <aside><h2>Validation requests</h2>
-    <button (click)="ngOnInit()">Refresh queue</button>
-    @if (superadmin) { <label class="oi-field">Assign to username<input [(ngModel)]="reviewer"></label> }
-    <div class="oi-queue">
-  @for (item of queue; track item.id) {
-    <button [attr.aria-current]="edition?.id === item.id" [disabled]="!item.mine && item.status !== 'requested'"
-      (click)="item.mine ? open(item.id) : transition(item.id,'assign')">
-      <span>{{ item.institution || item.assessment_id }} · {{ item.country }} · {{ item.status.replaceAll('_',' ') }}
-        <br>{{ item.concepts }} concepts · {{ item.pathways }} checks · {{ item.flags ?? 'Unknown' }} flags
-        <br>Lowest confidence: {{ item.confidence === null ? 'Unknown' : item.confidence+'%' }}
-        <br>{{ item.tokens ?? 'Unknown' }} tokens · USD {{ item.cost ?? 'Unknown' }}
-        @if (item.status === 'requested') { <br>Assign to me → }</span>
-      <span>Revision {{ item.revision }} · {{ item.versions }} expert versions<br><small>{{ item.assessment_id }}</small></span>
-    </button>
-    @if (superadmin && reviewer && item.status !== 'validated') {
-      <button (click)="transition(item.id,'assign',reviewer)">Assign to {{ reviewer }}</button>
-    }
-  } @empty { <p>No requests awaiting review.</p> }
-  </div></aside>
-  <section>
+}
+<fieldset [disabled]="busy">
   @if (edition; as report) {
-    <h2>Assess research revision {{ report.revision }}</h2>
+    <section>
+    <small>Research revision {{ report.revision }} · {{ report.task?.status?.replaceAll('_',' ') }}</small>
+    <h2>{{ report.output.intelligence?.institution || 'Expert assessment' }}</h2>
+    <nav #sections class="oi-filters" aria-label="Review sections">
+      @for (name of editable ? steps : steps.slice(0,2); track name) {
+        <button [attr.aria-pressed]="step === name" (click)="step = name">{{ name }}
+          @if (name === 'Evidence' && pendingClaims) { <strong>{{ pendingClaims }} pending</strong> }
+        </button>
+      }
+    </nav>
+    <div [hidden]="step !== 'Request'">
+    <h3>Client request</h3>
     @if (report.output.intelligence?.flags?.length) {
       <details open><summary>Evidence and narrative checks</summary>
         @for (flag of report.output.intelligence?.flags; track $index) { <p>{{ flag }}</p> }
@@ -66,6 +106,8 @@
     <details><summary>Audit timeline</summary>
       @for (event of audit; track $index) { <p>{{ event.created_at }} · {{ event.actor }} · {{ event.action }} · {{ event.detail }}</p> }
     </details>
+    </div>
+    <div [hidden]="step !== 'Research'">
     <button type="button" (click)="downloadPdf(report.output, report.id, report.revision)">Download preliminary report (PDF)</button>
     <app-research-report [result]="report.output" />
     @for (review of report.reviews; track review.version) {
@@ -78,7 +120,10 @@
         }
       </details>
     }
-    @if ((report.task?.status === 'in_review' || report.task?.status === 'validated') && details; as model) {
+    </div>
+    @if (editable && details; as model) {
+    <div [hidden]="step !== 'Evidence'">
+    <h3>Evidence checks</h3>
     @if (model.evidence_notes; as notes) {
       @for (check of report.output.evidence_checks; track check.id) {
         @if (check.outcome !== 'supported') {
@@ -107,6 +152,8 @@
         <label class="oi-field">Review note<textarea [(ngModel)]="claim.note"></textarea></label>
       </details>
     }
+    </div>
+    <div [hidden]="step !== 'Concepts'">
     <h3>Concept decisions</h3>
     @for (item of model.concepts; track item.id) {
       <details><summary>{{ item.id }} · {{ item.status }}</summary>
@@ -119,6 +166,8 @@
         }
       </details>
     }
+    </div>
+    <div [hidden]="step !== 'Financing'">
     @if (report.output.funding?.matrix?.length) {
       <h3>Pathway decisions</h3>
       <p>Review every pathway. Leave all routes conditional or excluded if none is supported as primary or alternative.</p>
@@ -143,10 +192,14 @@
           </details>
         }
     }
+    </div>
+    <div [hidden]="step !== 'Assessment'">
     <h3>Scope, conditions, risks and next engagement</h3>
     @for (key of summary; track key) { <label class="oi-field">{{ key }}<textarea maxlength="4000" [(ngModel)]="model[key]"></textarea></label> }
-    <form #editor="ngForm" (ngSubmit)="publish()">
-      <h3>Review financing pathways and scores</h3>
+    </div>
+    <form #editor="ngForm" (ngSubmit)="step === 'Assessment' && editor.valid && publish()">
+      <div [hidden]="step !== 'Financing'">
+      <h3>Financing criteria</h3>
       @if (report.output.funding; as funding) {
         @for (row of funding.matrix; track $index; let ri = $index) {
           <details><summary>{{ row.title }} · {{ row.route }}</summary>
@@ -175,6 +228,9 @@
           </details>
         }
       }
+      </div>
+      <div [hidden]="step !== 'Concepts'">
+      <h3>Dimension scores</h3>
       @for (concept of report.output.portfolio?.concepts; track concept.id) {
         <details><summary>{{ concept.title }} · Review dimension scores</summary>
           @for (d of concept.score.dimensions; track d.dimension) {
@@ -197,17 +253,23 @@
           }
         </details>
       }
+      </div>
+      <div [hidden]="step !== 'Assessment'">
       <h3>Expert assessment</h3>
       <div class="oi-field">Expert disposition<app-option-select [overlay]="true" ariaLabel="Expert disposition" required [disabled]="busy" name="decision" [(ngModel)]="decision" [options]="decisions" /></div>
       <label class="oi-field">Assessment, evidence references, overrides and remaining uncertainties
         <textarea required maxlength="20000" name="assessment" [(ngModel)]="assessment"></textarea></label>
       <label class="oi-field">Reason for this decision or change
         <textarea required maxlength="4000" name="reason" [(ngModel)]="rationale"></textarea></label>
-      <button type="button" (click)="save()">Save review draft</button>
+      @if (editor.invalid) { <p>Complete the disposition, assessment and reason, including evidence for any score corrections or financing findings.</p> }
       <button type="submit" class="primary" [disabled]="editor.invalid">Publish expert version to applicant</button>
       <p role="status">{{ message }}</p>
+      </div>
     </form>
+    <footer><button (click)="save()">Save review draft</button>
+      @if (step !== 'Assessment') { <button (click)="step = steps[steps.indexOf(step)+1]; sections.scrollIntoView()">Next: {{ steps[steps.indexOf(step)+1] }} →</button> }
+    </footer>
     }
-  } @else { <p>Select a research revision to review its evidence and publish an assessment.</p> }
   </section>
+  }
 </fieldset>

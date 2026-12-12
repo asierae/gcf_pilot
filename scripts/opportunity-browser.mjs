@@ -38,8 +38,22 @@ export async function inspectPortal(worker, env, assessment, signedUrl) {
         await registry.locator('.cs-search').fill('Ghana');
         await registry.getByRole('option',{name:'Ghana'}).click();
         await registry.getByText('No search recorded for Ghana yet.').waitFor();
+        const refresh = /\/api\/admin\/opportunity-policy-search\?/;
+        const pending = Promise.withResolvers();
+        await page.route(refresh, async route=>{
+          await pending.promise;
+          await route.fallback();
+        }, {times:1});
         await registry.getByRole('button',{name:'Refresh policies'}).click();
+        const activity=registry.locator('app-research-activity');
+        try {
+          await activity.getByRole('status').waitFor();
+          assert.match(await activity.innerText(),/Policy research in progress/);
+          await page.emulateMedia({reducedMotion:'reduce'});
+          assert.equal(await activity.evaluate(el=>el.getAnimations({subtree:true}).length),0);
+        } finally { pending.resolve(); }
         await registry.getByText(/Administrator refresh/).waitFor();
+        assert.equal(await activity.count(),0);
         await registry.getByRole('button',{name:'View saved results'}).click();
         await registry.getByText(/Administrator refresh/).waitFor();
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'360px registry overflow');

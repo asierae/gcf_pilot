@@ -32,7 +32,6 @@
       <a href="#edge" (click)="closeMenu()">{{ 'LANDING.NAV.EDGE' | translate }}</a>
       <a href="#opportunity" (click)="closeMenu()">{{ 'LANDING.NAV.OPPORTUNITY' | translate }}</a>
       <a href="#reach" (click)="closeMenu()">{{ 'LANDING.NAV.REACH' | translate }}</a>
-      <a href="#portal" (click)="closeMenu()">{{ 'LANDING.NAV.PORTAL' | translate }}</a>
       <a href="#readiness" (click)="closeMenu()">{{ 'LANDING.NAV.READINESS' | translate }}</a>
       <a href="#contact" (click)="closeMenu()">{{ 'LANDING.NAV.CONTACT' | translate }}</a>
 
@@ -397,7 +396,7 @@
               <p>{{ 'LANDING.OPPORTUNITY.STAGE1_BODY' | translate }}</p>
             </div>
           </li>
-          <li>
+          <li class="oi-research">
             <span class="oi-step">02</span>
             <div>
               <h3>{{ 'LANDING.OPPORTUNITY.STAGE2_TITLE' | translate }}</h3>
@@ -522,116 +521,6 @@
               <span>{{ 'LANDING.REACH.QUOTE3_ORG' | translate }}</span>
             </figcaption>
           </figure>
-        </div>
-      </div>
-    </section>
-
-    <!-- ══ CLIENT PORTAL ══ -->
-    <section class="avera-section avera-portal" id="portal">
-      <div class="avera-container avera-portal-grid">
-        <div class="avera-portal-copy">
-          <p class="avera-kicker" data-reveal>{{ 'LANDING.PORTAL.KICKER' | translate }}</p>
-          <h2 data-reveal>{{ 'LANDING.PORTAL.TITLE' | translate }}</h2>
-          <p class="avera-lede" data-reveal>
-            {{ 'LANDING.PORTAL.LEDE' | translate }}
-          </p>
-
-          <ul class="avera-check-list" data-reveal>
-            <li>{{ 'LANDING.PORTAL.ITEM1' | translate }}</li>
-            <li>{{ 'LANDING.PORTAL.ITEM2' | translate }}</li>
-            <li>{{ 'LANDING.PORTAL.ITEM3' | translate }}</li>
-            <li>{{ 'LANDING.PORTAL.ITEM4' | translate }}</li>
-          </ul>
-
-          <a
-            [routerLink]="isLoggedIn ? portalLink : '/login'"
-            class="avera-btn avera-btn-primary"
-            data-reveal
-          >
-            {{ 'LANDING.PORTAL.CTA' | translate }} <span aria-hidden="true">→</span>
-          </a>
-        </div>
-
-        <div class="avera-portal-mock" data-reveal aria-hidden="true">
-          <div class="pm-chrome">
-            <span></span><span></span><span></span>
-            <em>portal.averacapital.com</em>
-          </div>
-
-          <div class="pm-body">
-            <div class="pm-login">
-              <div class="pm-mark">
-                <span class="pm-mark-shape"></span>
-                <span>AVERA</span>
-              </div>
-              <h3>{{ 'LANDING.PORTAL.MOCK_LOGIN_TITLE' | translate }}</h3>
-              <p>{{ 'LANDING.PORTAL.MOCK_LOGIN_SUB' | translate }}</p>
-
-              <label>{{ 'LANDING.PORTAL.MOCK_EMAIL_LABEL' | translate }}</label>
-              <div class="pm-field">name&#64;institution.org</div>
-              <label>{{ 'LANDING.PORTAL.MOCK_PASSWORD_LABEL' | translate }}</label>
-              <div class="pm-field pm-field-dots">••••••••••</div>
-
-              <div class="pm-submit">
-                {{ 'LANDING.PORTAL.MOCK_SUBMIT' | translate }} <span>→</span>
-              </div>
-              <p class="pm-secure">
-                <span class="pm-lock"></span> {{ 'LANDING.PORTAL.MOCK_SECURE' | translate }}
-              </p>
-            </div>
-
-            <div class="pm-dashboard">
-              <div class="pm-dash-head">
-                <div>
-                  <p>{{ 'LANDING.PORTAL.MOCK_STATUS' | translate }}</p>
-                  <strong>{{ 'LANDING.PORTAL.MOCK_PROJECT' | translate }}</strong>
-                </div>
-                <span class="pm-badge">{{ 'LANDING.PORTAL.MOCK_BADGE' | translate }}</span>
-              </div>
-
-              <div class="pm-progress">
-                <span style="width: 68%"></span>
-              </div>
-              <div class="pm-progress-meta">
-                <span>{{ 'LANDING.PORTAL.MOCK_PROGRESS' | translate }}</span>
-                <strong>68%</strong>
-              </div>
-
-              <ul class="pm-steps">
-                <li class="is-done">{{ 'LANDING.PORTAL.MOCK_STEP1' | translate }}</li>
-                <li class="is-done">{{ 'LANDING.PORTAL.MOCK_STEP2' | translate }}</li>
-                <li class="is-active">{{ 'LANDING.PORTAL.MOCK_STEP3' | translate }}</li>
-                <li>{{ 'LANDING.PORTAL.MOCK_STEP4' | translate }}</li>
-              </ul>
-
-              <div class="pm-metrics">
-                <div>
-                  <span>{{ 'LANDING.PORTAL.MOCK_METRIC_CAPITAL_LABEL' | translate }}</span>
-                  <strong>€186M</strong>
-                </div>
-                <div>
-                  <span>{{ 'LANDING.PORTAL.MOCK_METRIC_CAPACITY_LABEL' | translate }}</span>
-                  <strong>1,280 MW</strong>
-                </div>
-                <div>
-                  <span>{{ 'LANDING.PORTAL.MOCK_METRIC_MILESTONES_LABEL' | translate }}</span>
-                  <strong>7 / 10</strong>
-                </div>
-              </div>
-
-              <div class="pm-chart">
-                <span style="height: 38%"></span>
-                <span style="height: 54%"></span>
-                <span style="height: 46%"></span>
-                <span style="height: 70%"></span>
-                <span style="height: 62%"></span>
-                <span style="height: 84%"></span>
-                <span style="height: 76%"></span>
-                <span style="height: 96%"></span>
-              </div>
-              <p class="pm-chart-label">{{ 'LANDING.PORTAL.MOCK_CHART_LABEL' | translate }}</p>
-            </div>
-          </div>
         </div>
       </div>
     </section>
@@ -849,7 +738,7 @@
 
       <div class="avera-footer-col">
         <h4>{{ 'LANDING.FOOTER.ACCESS' | translate }}</h4>
-        <a [routerLink]="isLoggedIn ? portalLink : '/login'">{{ 'LANDING.FOOTER.LINK_PORTAL' | translate }}</a>
+        <a [routerLink]="isLoggedIn ? portalLink : '/login'">{{ (isLoggedIn ? 'LANDING.NAV.GO_TO_PORTAL' : 'LANDING.NAV.SIGN_IN') | translate }}</a>
         <a routerLink="/stage1">{{ 'LANDING.FOOTER.LINK_ASSESSMENT' | translate }}</a>
         <a routerLink="/readiness">{{ 'LANDING.FOOTER.LINK_WIZARD' | translate }}</a>
         <a routerLink="/dashboard">{{ 'LANDING.FOOTER.LINK_DASHBOARD' | translate }}</a>

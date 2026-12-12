@@ -227,7 +227,7 @@
     "OPPORTUNITY": {
       "KICKER": "04 — Avera Opportunity Intelligence",
       "TITLE": "Xác định dự án trước. Sau đó tìm nguồn vốn.",
-      "LEDE": "Không gian nghiên cứu biến bằng chứng của tổ chức bạn thành các khái niệm khí hậu có thể đầu tư, đối chiếu với chính sách hiện hành và xác định các lộ trình tài chính thực sự phù hợp.",
+      "LEDE": "Chúng tôi dùng AI để nghiên cứu những dự án khí hậu mà tổ chức của bạn có thể triển khai. Chúng tôi đối chiếu tài liệu bạn chọn với chính sách quốc gia hiện hành và các dự án tương tự trước khi xem xét phương án tài trợ.",
       "ITEM1": "Phát hiện thể chế từ các tài liệu bạn chọn, kèm trích dẫn và giới hạn",
       "ITEM2": "Giả thuyết khái niệm, khoảng trống sẵn sàng và lộ trình 90 ngày — không suy đoán điều kiện tham gia",
       "ITEM3": "Bằng chứng chính sách đã được thông qua hiện hành, tra cứu theo quốc gia và có ngày nguồn",
@@ -236,8 +236,8 @@
       "QUOTE_SOURCE": "Nguyên tắc của Opportunity Intelligence",
       "STAGE1_TITLE": "Bằng chứng",
       "STAGE1_BODY": "Tải lên các tài liệu bạn chọn — điều lệ, chiến lược, số liệu tài chính. Mỗi phát hiện giữ nguyên nguồn và phiên bản.",
-      "STAGE2_TITLE": "Nghiên cứu",
-      "STAGE2_BODY": "Phát hiện, chính sách hiện hành và so sánh thị trường trở thành thông tin có cấu trúc với độ tin cậy rõ ràng.",
+      "STAGE2_TITLE": "Nghiên cứu chuyên sâu bằng AI",
+      "STAGE2_BODY": "AI dẫn nguồn cho từng nhận định, so sánh dữ liệu thị trường và chỉ ra thông tin còn thiếu. Bạn có thể yêu cầu chuyên gia xem xét kết quả.",
       "STAGE3_TITLE": "Khái niệm",
       "STAGE3_BODY": "Khái niệm dự án chỉ được tạo khi chính sách hiện hành và năng lực được ghi nhận hỗ trợ.",
       "STAGE4_TITLE": "Lộ trình",
@@ -306,7 +306,7 @@
       "MOCK_CHART_LABEL": "Tiến trình sẵn sàng minh họa"
     },
     "READINESS": {
-      "KICKER": "07 — Đăng ký Readiness GCF",
+      "KICKER": "06 — Đăng ký Readiness GCF",
       "TITLE": "Xây dựng đề xuất Readiness mà GCF thực sự có thể thẩm định.",
       "LEDE": "Quy trình bảy bước có hướng dẫn cho các tổ chức chưa được chứng nhận đang theo đuổi Readiness GCF 2024–2027. Xây dựng khung logic, gắn mỗi chi phí với một hoạt động, chạy kiểm tra ủy thác FMCA và xuất gói JSON gọn gàng.",
       "ITEM1": "Điều kiện, đầu mối NDA và sự phù hợp với mục tiêu Readiness",
@@ -334,7 +334,7 @@
       "FOOT3": "JSON 1.0"
     },
     "CONTACT": {
-      "KICKER": "08 — Định hướng lộ trình",
+      "KICKER": "07 — Định hướng lộ trình",
       "TITLE": "Readiness hay chứng nhận? Hãy hỏi trước khi cam kết.",
       "LEDE": "Phần lớn tổ chức không chắc lộ trình nào phù hợp với năng lực hiện tại. Readiness xây dựng các chính sách và hệ thống còn thiếu; chứng nhận là vị thế dài hạn đến sau. Hãy cho chúng tôi biết bạn đang ở đâu và chúng tôi sẽ nói nên bắt đầu từ đâu.",
       "ITEM1": "Đánh giá bảo mật về điều kiện của bạn cho cả hai lộ trình",

@@ -63,6 +63,7 @@ export function createAveraReport(title: string, continuation: string, generated
   const width = 595;
   const height = 842;
   let commands: string[] = [];
+  const links = new Map<number,string[]>();
 
   const rect = (
     x: number,
@@ -81,7 +82,7 @@ export function createAveraReport(title: string, continuation: string, generated
     y: number,
     value: string,
     size = 10,
-    font: 'F1' | 'F2' = 'F1',
+    font: 'F1' | 'F2' | 'F3' = 'F1',
     color = INK,
   ): void => {
     if (fonts && /[^\x00-\xff]/.test(value)) {
@@ -193,6 +194,7 @@ export function createAveraReport(title: string, continuation: string, generated
 
   let y = height - 132;
   const pages = [commands];
+  let runningTitle = '';
   const nextPage = () => {
     commands = [];
     pages.push(commands);
@@ -200,6 +202,12 @@ export function createAveraReport(title: string, continuation: string, generated
     logo(48, height - 48, 30);
     text(92, height - 38, `AVERA  /  ${continuation}`, 12, 'F2', '1 1 1');
     y = height - 104;
+    if (runningTitle) {
+      rect(0, height - 68, width, 3, GOLD);
+      text(48, y + 9, runningTitle, 10, 'F2', MUTED);
+      line(48, y, width - 48, y);
+      y -= 24;
+    }
   };
   const ensureSpace = (amount: number) => {
     if (y - amount < 70) nextPage();
@@ -249,7 +257,37 @@ export function createAveraReport(title: string, continuation: string, generated
     }
   };
 
-  function finish() {
+  // Keep the printable address and the clickable area together, even across pages.
+  const reference = (value:string) => {
+    const blue = '0.02 0.30 0.62';
+    const slate = '0.23 0.32 0.40';
+    for (const part of value.split(/(https?:\/\/[^\s<>"\]]+)/gi)) {
+      if (!part.trim()) continue;
+      let uri = '';
+      if (/^https?:\/\//i.test(part)) {
+        try {
+          const target = new URL(part);
+          if (!target.username && !target.password) uri = target.href;
+        } catch { /* Leave malformed references as plain text. */ }
+      }
+      for (const row of wrapRows(uri || part, 477)) {
+        ensureSpace(14);
+        rect(48,y-4,2,14,LINE);
+        text(59,y,row,9,uri ? 'F1' : 'F3',uri ? blue : slate);
+        if (uri) {
+          const w = textWidth(row,9,false);
+          rect(59,y-1.6,w,.5,blue);
+          const annotations = links.get(pages.length) ?? [];
+          annotations.push(`<< /Type /Annot /Subtype /Link /Rect [59 ${y-3} ${(59+w).toFixed(2)} ${y+9}] /Border [0 0 0] /A << /S /URI /URI (${escapeText(uri)}) >> >>`);
+          links.set(pages.length,annotations);
+        }
+        y -= 14;
+      }
+    }
+    y -= 7;
+  };
+
+  function finish(decorate?: (pageNumber:number)=>void) {
     const kids = pages.map((_, i) => `${5 + 2 * i} 0 R`);
     const objects: string[] = [
       '<< /Type /Catalog /Pages 2 0 R >>',
@@ -259,6 +297,7 @@ export function createAveraReport(title: string, continuation: string, generated
     ];
     pages.forEach((page, i) => {
       commands = page;
+      decorate?.(i+1);
       line(48, 49, width - 48, 49);
       text(48, 32, `Avera Capital Access  |  Issued ${generatedAt.slice(0, 10)}${footer}`, 8, 'F1', MUTED);
       textRight(width - 48, 32, `${i + 1} / ${pages.length}`, 8, 'F2', MUTED);
@@ -266,8 +305,9 @@ export function createAveraReport(title: string, continuation: string, generated
     const embedded=fonts?.objects(objects.length+2*pages.length);
     pages.forEach((page,i)=>{
       const content = page.join('\n');
+      const annotations = links.get(i+1);
       objects.push(
-        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Resources << /Font << /F1 3 0 R /F2 4 0 R ${embedded?.resources ?? ''} >> >> /Contents ${6 + 2 * i} 0 R >>`,
+        `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${width} ${height}] /Resources << /Font << /F1 3 0 R /F2 4 0 R /F3 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Oblique /Encoding /WinAnsiEncoding >> ${embedded?.resources ?? ''} >> >> ${annotations ? `/Annots [${annotations.join(' ')}]` : ''} /Contents ${6 + 2 * i} 0 R >>`,
         `<< /Length ${encoder.encode(content).length} >>\nstream\n${content}\nendstream`,
       );
     });
@@ -291,6 +331,7 @@ export function createAveraReport(title: string, continuation: string, generated
     return encoder.encode(pdf);
   }
 
-  return { width, height, rect, text, textRight, line, nextPage, ensureSpace, heading, paragraph, finish,
-    NAVY, GOLD, MUTED, wrapRows, setCursor(position: number) { y = position; } };
+  return { width, height, rect, text, textRight, line, nextPage, ensureSpace, heading, paragraph, reference, finish,
+    NAVY, GOLD, MUTED, wrapRows, setCursor(position: number) { y = position; },
+    setRunningTitle(value: string) { runningTitle = value; }, pageNumber: () => pages.length };
 }

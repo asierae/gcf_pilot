@@ -7,6 +7,7 @@ import { CountrySelectComponent } from '../../shared/components/country-select/c
 import { OptionSelectComponent } from '../../shared/components/option-select/option-select.component';
 import { COUNTRY_NAMES } from '../../shared/data/countries';
 import { ResearchReportComponent } from './research-report.component';
+import { ResearchActivityComponent } from './research-activity.component';
 import { PathwayFindingsComponent } from './pathway-findings.component';
 import { ApiService } from '../../services/api.service';
 import { ValidationComponent } from './validation.component';
@@ -33,7 +34,7 @@ interface InstitutionalResearch {
 @Component({
   selector: 'app-opportunity-intake',
   standalone: true,
-  imports: [FormsModule, DatePipe, KeyValuePipe, ValidationComponent, RouterLink, PathwayFindingsComponent, CountrySelectComponent, OptionSelectComponent, ResearchReportComponent],
+  imports: [FormsModule, DatePipe, KeyValuePipe, ValidationComponent, RouterLink, PathwayFindingsComponent, CountrySelectComponent, OptionSelectComponent, ResearchReportComponent, ResearchActivityComponent],
   templateUrl: './intake.component.html',
   styleUrls: ['./intake.component.css', './assessment-workspace.css'],
 })

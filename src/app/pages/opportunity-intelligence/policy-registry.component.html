@@ -13,9 +13,15 @@
       <button [disabled]="!country || searching" (click)="checkCountry(country)">View saved results</button>
     </div>
   </div>
-  <p role="status" aria-live="polite">{{ searching ? 'Checking country policies…' : searchMessage }}</p>
+  @if (refreshing || search?.running) {
+    <app-research-activity title="Policy research in progress"
+      [detail]="country + ' · Reviewing official publications, adoption dates and policy targets.'" />
+  } @else if (searching) {
+    <app-research-activity title="Loading saved research" [detail]="country" />
+  } @else {
+    <p role="status">{{ searchMessage }}</p>
+  }
   @if (search; as result) {
-    @if (result.running) { <p>A search is underway. View saved results again shortly.</p> }
     @if (result.checked_at) {
       <h3>{{ country }} · {{ result.policies.length }} {{ result.policies.length === 1 ? 'priority' : 'priorities' }} at last check</h3>
       <p>{{ result.checked_at | date:'medium' }} · {{ result.trigger === 'admin' ? 'Administrator refresh' : 'Report research' }} · {{ result.tokens }} tokens

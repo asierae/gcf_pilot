@@ -166,12 +166,16 @@
       }
     } @else {
       @if (research; as state) {
-        <div class="oi-meta">
-          <span class="oi-status" [attr.data-state]="state.status" aria-live="polite">{{ statuses[state.status] }}
-            @if (state.status === 'queued' || state.status === 'running') { · {{ state.phase }} }
-          </span>
-          @if (state.result) { AI Research Report status: preliminary and not expert validated. }
-        </div>
+        @if (state.status === 'running' || state.status === 'queued') {
+          <app-research-activity
+            [title]="state.retry_at ? 'Research paused until the next retry' : state.status === 'queued' ? 'Research queued' : 'AI research in progress'"
+            [detail]="stages[state.progress?.completed ?? 0] || 'Preparing the research report'" />
+        } @else {
+          <div class="oi-meta">
+            <span class="oi-status" [attr.data-state]="state.status" aria-live="polite">{{ statuses[state.status] }}</span>
+            @if (state.result) { AI Research Report status: preliminary and not expert validated. }
+          </div>
+        }
       }
       <details [open]="!d.consent_at"><summary>Assessment inputs · {{ d.selected.length }} authorised {{ d.selected.length === 1 ? 'document' : 'documents' }}
         @if (d.consent_at) { · Consent recorded {{ d.consent_at | date:'medium' }} }
