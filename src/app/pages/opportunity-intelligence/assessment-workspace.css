@@ -1,4 +1,10 @@
 .oi-list { padding: 0; overflow: hidden; }
+.oi-start { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr)); gap:.8rem; margin-bottom:1.2rem; }
+.oi-start > div,.oi-project-links { padding:1rem; border-radius:10px; background:#142339; border:1px solid var(--oi-line); }
+.oi-start p { margin:.4rem 0 0; }
+.oi-project-links h3 { margin-top:0; }
+.oi-project-links a { display:block; padding:.75rem 0; border-top:1px solid var(--oi-line); }
+.oi-row .oi-help { margin-top:.3rem; }
 iframe { border:0; width:100%; height:75vh; margin-block:1rem; }
 [data-state=validated] { color:#70d7c3; background:#70d7c317; }
 [data-state=information_required] { color:#efb070; background:#efb07017; }

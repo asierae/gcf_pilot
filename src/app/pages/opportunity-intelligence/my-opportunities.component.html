@@ -10,7 +10,7 @@
   <div>
     <small>{{ 'NAV.INVESTMENT_DEVELOPMENT' | translate }}</small>
     <h1>{{ 'NAV.MY_OPPORTUNITIES' | translate }}</h1>
-    <p>Project concepts from the latest completed research for each assessment. AI findings are preliminary. Expert decisions are shown separately.</p>
+    <p>Open a project to see funding options, evidence to collect and your next steps. Each card shows the latest completed AI research for its assessment.</p>
   </div>
   <a routerLink="/opportunity-intelligence">{{ 'NAV.AI_PROJECT_IDEA_TOOL' | translate }} →</a>
 </header>
@@ -20,6 +20,12 @@
 }
 @if (busy) { <p role="status">Loading…</p> }
 @if (!detail && opportunities.length) {
+  <details><summary>How to read your results</summary>
+    <p><strong>AI decision</strong> suggests whether to proceed, wait for evidence or revise the project. Open the project for the expert’s decision if a review is available.</p>
+    <p><strong>Score coverage</strong> shows how much of the assessment could be scored. A range means some evidence is missing. It is not a final ranking.</p>
+    <p><strong>Evidence confidence</strong> describes support for the findings. None of these figures is a probability of receiving funding.</p>
+    <p>Expert reviews cover a full report. Projects from the same report share one request and message history.</p>
+  </details>
   <div class="oi-results">
     <input type="search" aria-label="Search opportunities" placeholder="Search by project, market or readiness" [value]="query" (input)="query=$any($event.target).value">
     <label class="oi-choice"><input type="checkbox" [checked]="repliesOnly" (change)="repliesOnly=$any($event.target).checked">Reply needed</label>
@@ -36,8 +42,8 @@
     </div>
     @if (detail) { <h1>{{ item.title }}</h1> }
     @else { <h2>{{ item.title }}</h2> }
-    @if (item.review_status) {
-      <p class="oi-note" role="status">{{ item.review_status === 'information_required' ? (detail ? 'Reply to your reviewer under Expert validation.' : 'Your reviewer needs additional information. Open the opportunity to reply.') : 'Expert review · ' + item.review_status.replaceAll('_',' ') }}</p>
+    @if (!detail && item.review_status && !item.expert_version) {
+      <p class="oi-note">{{ item.review_status === 'information_required' ? 'Your reviewer needs additional information. Open this project to reply.' : 'Expert review · ' + item.review_status.replaceAll('_',' ') }}</p>
     }
     @if (item.current_revision !== item.revision) {
       <p class="oi-note">This assessment has changed since the report was issued. These results refer to revision {{ item.revision }}.</p>
@@ -67,6 +73,10 @@
     </dl>
     }
     @if (edition; as report) {
+      <app-validation [id]="report.id" [output]="report.output" (reviewChanged)="item.review_status=$event.status; item.expert_version=$event.expert_version ?? null" />
+      @if (item.expert_version && (!report.reviews.length || item.expert_version !== report.reviews[0].version)) {
+        <button class="primary" (click)="load()">Show latest expert assessment</button>
+      }
       @for (review of report.reviews; track review.version) {
         <details [open]="$first">
           <summary>Expert assessment · v{{ review.version }} · {{ review.decision.replaceAll('_',' ') }}</summary>
@@ -111,14 +121,13 @@
             <p class="oi-note"><strong>Next engagement:</strong> {{ details.next }}</p>
           }
           <app-pathway-findings [conceptId]="item.concept_id" [funding]="review.scoring.funding" [details]="review.scoring.details" />
-          <button (click)="downloadPdf(report.output, report.id, report.revision, review)">Download expert assessment PDF</button>
+          @if (!$first) { <button (click)="downloadPdf(report.output, report.id, report.revision, review)">Download expert assessment v{{ review.version }} (PDF)</button> }
         </details>
       }
       <h3>Preliminary AI research</h3>
       @if (report.reviews.length) { <p>This is the original analysis. Use the latest expert assessment above where conclusions differ.</p> }
       @else { <p>This research has not yet been validated by an expert.</p> }
       <app-research-report [result]="report.output" [conceptId]="item.concept_id" />
-      <app-validation [id]="report.id" [output]="report.output" />
     } @else {
       <a class="oi-open" routerLink="/my/opportunities" [queryParams]="{id:item.id, concept:item.concept_id}" [attr.aria-label]="'View opportunity: ' + item.title">View opportunity and reports →</a>
     }
@@ -130,8 +139,8 @@
     </section>
   } @else if (!busy && !error) {
     <section>
-      <h2>No supported concepts yet</h2>
-      <p>Start an assessment or review the evidence gaps in your existing reports. A completed assessment may return no supported concepts.</p>
+      <h2>No project ideas to show yet</h2>
+      <p>Start a new assessment or check the progress of one you saved. If a completed report has no projects, open it to see which evidence or country policies were missing.</p>
       <a routerLink="/opportunity-intelligence">View assessments →</a>
     </section>
   }

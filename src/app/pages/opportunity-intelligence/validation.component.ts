@@ -1,4 +1,4 @@
-import { Component, inject, Input, OnChanges } from '@angular/core';
+import { Component, EventEmitter, inject, Input, OnChanges, Output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import type { ResearchOutput } from '../../models/opportunity-review';
 import type { ReviewTask } from '../../models/opportunity-workflow';
@@ -8,37 +8,54 @@ import { ApiService } from '../../services/api.service';
   selector: 'app-validation', standalone: true, imports: [FormsModule], styleUrl: './intake.component.css',
   template: `
     <h3>Expert validation</h3>
-    <p role="status">{{ message }}</p>
+    <div role="status">@if (busy || message) { <p class="oi-note">{{ busy ? 'Updating review status…' : message }}</p> }</div>
     @if (state?.task; as task) {
-      <strong>{{ task.status.replaceAll('_',' ') }}</strong>
-      <p>Scope: source claims, institutional fit, financing conditions and readiness. Expected timing: {{ state?.eta }}</p>
-      <p>Priorities: {{ task.scope.concepts.join(', ') }} · {{ task.scope.questions }}</p>
-      <ol>@for (e of task.timeline; track $index) { <li>{{ e.created_at }} UTC · {{ e.action.replaceAll('_',' ') }}
-        @if (e.detail) { <blockquote>{{ e.detail }}</blockquote> }</li> }</ol>
+      <strong>{{ statusLabels[task.status] }}</strong>
       @if (task.status === 'information_required') {
-        <label class="oi-field">Additional information<textarea maxlength="4000" [(ngModel)]="reply"></textarea></label>
-        <button [disabled]="busy || !reply.trim()" (click)="send('PATCH',{reply})">Reply to reviewer</button>
+        <p>Your review is paused. Answer the question below so the reviewer can continue.</p>
+        <blockquote class="oi-question">{{ task.question }}</blockquote>
+        <label class="oi-field">Your reply<textarea maxlength="4000" [disabled]="busy" [(ngModel)]="reply"></textarea></label>
+        <div class="oi-actions"><button class="primary" [disabled]="busy || !reply.trim()" (click)="send('PATCH',{reply})">Reply to reviewer</button>
+          <span>{{ reply.length }} / 4,000 characters</span></div>
+      } @else if (task.status !== 'validated') {
+        <p>No action needed now. Check back here for questions or the expert assessment.</p>
+        <p>Expected timing: {{ state?.eta }}</p>
       }
       @if (task.expert_version; as version) {
+        <p>Use expert assessment v{{ version }} for the latest recommendations. The research PDF contains the original AI analysis.</p>
         <div class="oi-actions">
-          <button (click)="download()">Download research PDF</button>
           <button class="primary" (click)="download(version)">Download expert assessment v{{ version }} (PDF)</button>
+          <button (click)="download()">Download research PDF</button>
         </div>
       }
+      <details><summary>Review request and messages</summary>
+        <p>Priority projects:</p>
+        <ul>@for (id of task.scope.concepts; track id) { <li>{{ titles.get(id) || id }}</li> }</ul>
+        @if (task.scope.questions) { <p>Your questions: {{ task.scope.questions }}</p> }
+        @if (task.attachments.length) {
+          <p>Additional documents shared with the reviewer:</p>
+          <ul>@for (file of task.attachments; track file.id) { <li>{{ file.name }}</li> }</ul>
+        }
+        @if (task.fee) { <p>Accepted fee: {{ task.fee }}</p> }
+        <ol>@for (e of task.timeline; track $index) { <li>{{ e.created_at }} UTC · {{ e.action === 'in_review' && e.detail ? 'Your reply' : statusLabels[e.action] || e.action.replaceAll('_',' ') }}
+          @if (e.detail) { <blockquote class="oi-question">{{ e.detail }}</blockquote> }</li> }</ol>
+      </details>
     } @else if (state && output.portfolio?.concepts?.length) {
-      <details><summary>Submit for expert validation</summary>
-        <p>Choose one to three priority concepts. AVERA will review this research edition and the attachments you select. No application is sent to a funder.</p>
-        <p role="status">{{ selected.size }} of 3 concepts selected</p>
+      <details><summary>Request an expert review (optional)</summary>
+        <p>An AVERA reviewer checks your evidence, proposed role, financing conditions and project readiness. This does not submit a funding application.</p>
+        <p>Send one request for this report. Choose up to three projects to prioritise. The reviewer will see the full report and any extra documents you attach here.</p>
+        <p>Expected timing: {{ state.eta }}</p>
+        @if (state.fee) { <p><strong>Review fee: {{ state.fee }}</strong></p> }
+        <p role="status">{{ selected.size }} selected · {{ selected.size ? 'Maximum three projects' : 'Choose at least one project' }}</p>
         @for (c of output.portfolio?.concepts; track c.id) {
           <label class="oi-choice"><input type="checkbox" [checked]="selected.has(c.id)" [disabled]="busy || (!selected.has(c.id) && selected.size >= 3)"
             (change)="selected.has(c.id) ? selected.delete(c.id) : selected.add(c.id); confirmed=false">{{ c.title }}</label>
         }
-        <label class="oi-field">Questions for the reviewer (optional)<textarea maxlength="4000" [(ngModel)]="questions" (ngModelChange)="confirmed=false"></textarea></label>
-        <label class="oi-field">Up to three additional documents · 25 MB each
-          <input #files type="file" multiple accept=".csv,.xlsx,.pdf,.docx" (change)="confirmed=false; fileError=checkFiles(files.files)"></label>
+        <label class="oi-field">Questions for the reviewer (optional)<textarea maxlength="4000" [disabled]="busy" [(ngModel)]="questions" (ngModelChange)="confirmed=false"></textarea></label>
+        <label class="oi-field">Additional documents (optional) · Up to three PDF, DOCX, XLSX or CSV files, 25 MB each
+          <input #files type="file" multiple [disabled]="busy" accept=".csv,.xlsx,.pdf,.docx" (change)="confirmed=false; fileError=checkFiles(files.files)"></label>
         @if (fileError) { <p role="alert">{{ fileError }}</p> }
-        <p>Expected timing: {{ state.eta }}</p>
-        <label class="oi-choice"><input type="checkbox" [(ngModel)]="confirmed">I consent to this scope and sharing the selected documents with the assigned AVERA reviewer.
+        <label class="oi-choice"><input type="checkbox" [disabled]="busy" [(ngModel)]="confirmed">I consent to this scope and sharing the selected documents with the assigned AVERA reviewer.
           @if (state.fee) { I accept the fee: {{ state.fee }}. }</label>
         <div class="oi-actions"><button class="primary" [disabled]="busy || !confirmed || !selected.size || !!fileError" (click)="submit(files.files)">Submit for expert validation</button></div>
       </details>
@@ -47,12 +64,18 @@ import { ApiService } from '../../services/api.service';
     }
     <div class="oi-actions">
       <button [disabled]="busy" (click)="send()">Refresh validation status</button>
-      <button (click)="preview()">Preview printable report</button>
+      <button (click)="preview()">Preview AI research PDF</button>
     </div>`,
 })
 export class ValidationComponent implements OnChanges {
   @Input({ required: true }) id!: string;
   @Input({ required: true }) output!: ResearchOutput;
+  @Output() reviewChanged=new EventEmitter<ReviewTask>();
+  readonly statusLabels:Record<string,string>={
+    requested:'Review requested',assigned:'Reviewer assigned',in_review:'Review in progress',
+    information_required:'Reply needed',validated:'Expert assessment ready',
+  };
+  titles=new Map<string,string>();
   private readonly api = inject(ApiService);
   state?: { task: ReviewTask | null; fee: string | null; eta: string };
   selected = new Set<string>();
@@ -69,6 +92,7 @@ export class ValidationComponent implements OnChanges {
     return invalid ? `Check ${invalid.name}. Select a non-empty PDF, DOCX, XLSX or CSV up to 25 MB.` : '';
   }
   ngOnChanges() {
+    this.titles=new Map(this.output.portfolio?.concepts.map(c=>[c.id,c.title]));
     this.state = undefined;
     this.fileError='';
     this.selected.clear();
@@ -97,7 +121,16 @@ export class ValidationComponent implements OnChanges {
     this.busy = true;
     try {
       const state = await this.api.opportunityRequest<typeof this.state>(`reports/${id}/validation`,method,body);
-      if (id === this.id) this.state = state;
+      if (id !== this.id) return;
+      if(this.state?.fee!==state?.fee) this.confirmed=false;
+      this.state=state;
+      if(state?.task) {
+        this.reviewChanged.emit(state.task);
+        if(method==='PATCH') {
+          this.reply='';
+          this.message='Reply sent. The reviewer can now continue.';
+        } else if(method==='POST') this.message='Review request sent. You can follow its progress here.';
+      }
     } catch (e) { if (id === this.id) this.message = e instanceof Error ? e.message : 'Review unavailable.'; }
     finally { if (id === this.id) this.busy = false; }
   }

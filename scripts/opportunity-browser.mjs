@@ -197,6 +197,8 @@ export async function inspectPortal(worker, env, assessment, signedUrl) {
         await root.locator('#oi-idea').fill('Synthetic water project');
         await next.click();
         await root.locator('#oi-step-title:focus').filter({hasText:'Confirm evidence'}).waitFor();
+        await root.getByText(/No documents selected/).waitFor();
+        assert.ok(await root.getByRole('button',{name:'Confirm evidence',exact:true}).last().isDisabled());
         assert.ok(await root.locator('.oi-steps [aria-current]').evaluate(el=>{
           const box=el.getBoundingClientRect();
           return box.left>=0 && box.right<=innerWidth;
@@ -224,6 +226,23 @@ export async function inspectPortal(worker, env, assessment, signedUrl) {
         assert.match(await panel.innerText(),/Route B/);
         assert.equal(await panel.locator('article').count(),0,'disputed role cannot produce a funding recommendation');
         await audit(page,'app-research-report app-funding-options');
+        const validation=cards.locator('app-validation');
+        await page.route('**/api/opportunity-intelligence/reports/*/validation',async route=>{
+          const req=route.request();
+          const answered=req.method()==='PATCH';
+          if(answered) assert.equal(req.postDataJSON().reply,'Project sponsor');
+          await route.fulfill({json:{task:{status:answered?'in_review':'information_required',
+            question:'What role did you play?',scope:{concepts:['c1']},attachments:[],timeline:[]}}});
+        });
+        await validation.getByRole('button',{name:'Refresh validation status'}).click();
+        await validation.getByText('What role did you play?').waitFor();
+        const reply=validation.getByRole('button',{name:'Reply to reviewer'});
+        assert.ok(await reply.isDisabled());
+        await validation.getByLabel('Your reply').fill('Project sponsor');
+        await audit(page,'app-validation');
+        await reply.click();
+        await validation.getByText(/Reply sent/).waitFor();
+        assert.equal(await validation.getByLabel('Your reply').count(),0);
         assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'360px funding panel overflow');
         const research=cards.locator('app-research-report');
         for(const [tab,title] of [['Opportunity','Delivery plan'],['Evidence gaps','Checks by priority'],['Research log','Project claim verification']]) {

@@ -18,7 +18,7 @@ import { applies, intakeError, intakeSteps, IntakeDocument, IntakeDraft, IntakeF
 
 interface Prefill {
   assigned: boolean;
-  inbox: { status:string; assessment_id:string; revision:number; id:string; updated_at:string; expert_version:number|null }[];
+  inbox: { status:string; assessment_id:string; revision:number; id:string; updated_at:string; expert_version:number|null; institution:string|null; market:string|null }[];
   drafts: { id: string; updated_at: string; target: string | null; institution: string | null;
     mode: string | null; status: InstitutionalResearch['status'] | ReviewTask['status'] | 'draft' | 'ready' }[];
 }
@@ -76,6 +76,11 @@ export class IntakeComponent implements OnInit, OnDestroy {
     [f.key, (f.options ?? []).map(value => ({ value, label: value }))]));
   readonly statuses = { draft: 'Draft', ready: 'Ready to start', queued: 'Queued', running: 'In progress', completed: 'Report ready', failed: 'Failed',
     requested: 'Expert requested', assigned: 'Reviewer assigned', in_review: 'In review', information_required: 'Reply needed', validated: 'Expert report ready' };
+  readonly actions:Record<keyof typeof this.statuses,string>={
+    draft:'Continue assessment',ready:'Start research',queued:'Check progress',running:'Check progress',
+    completed:'View results',failed:'See recovery steps',requested:'View request',assigned:'View request',
+    in_review:'View review status',information_required:'Answer reviewer',validated:'Read assessment',
+  };
   query = '';
   region = false;
   private otherTarget='';
@@ -135,6 +140,11 @@ export class IntakeComponent implements OnInit, OnDestroy {
     sectors:'Research priorities',contribution:'Resources for preparation',
   };
   readonly hints:Record<string,string>={
+    country:'Where is your institution based? You will choose the project location in the next step.',
+    target:'Choose one country for automatic checks of national policies and comparable projects.',
+    size:'Estimate the total cost of the project, not the amount you want to borrow. Choose Unknown if you are unsure.',
+    contribution:'Estimate what your institution could contribute. This is not a commitment.',
+    focus:'Adaptation reduces climate risks. Mitigation reduces emissions. Cross-cutting projects address both.',
     mandate:'Describe a completed project, your role and the results. Select a document below that supports this experience.',
     relationships:'Name the parties and describe what you have done together. Distinguish discussions from signed agreements.',
     constraints:'Include any limits on where you can operate, borrow or invest.',
@@ -143,6 +153,9 @@ export class IntakeComponent implements OnInit, OnDestroy {
     idea:'Describe the problem, location, people affected and any work already completed.',
   };
   readonly applies = applies;
+  displayValue(value?:string|string[]) {
+    return (Array.isArray(value) ? value.join(', ') : value) || 'Not specified';
+  }
   prefill?: Prefill;
   draft?: IntakeDraft;
   step = 0;
@@ -161,6 +174,9 @@ export class IntakeComponent implements OnInit, OnDestroy {
   }
   get localPdfs() {
     return this.sampledDocuments.filter(d=>d.assessmentUpload && /\.pdf$/i.test(d.name) && d.size<=8*1024*1024);
+  }
+  get readableSampleCount() {
+    return this.sampledDocuments.filter(doc=>doc.size<=8*1024*1024 || /\.csv$/i.test(doc.name)).length;
   }
 
   async localScan() {
@@ -185,6 +201,7 @@ export class IntakeComponent implements OnInit, OnDestroy {
   }
   message = '';
   research: InstitutionalResearch | null = null;
+  statusUnavailable = false;
   private refreshTimer?: ReturnType<typeof setTimeout>;
   private destroyed = false;
   private readonly host=inject(ElementRef<HTMLElement>);
@@ -213,13 +230,15 @@ export class IntakeComponent implements OnInit, OnDestroy {
   async openNotice(assessment:string,id:string) {
     await this.open(assessment);
     if (this.draft?.id !== assessment) return;
-    if (this.research?.id === id) await this.showOutput(3);
-    await this.loadReports();
+    if (this.research?.id === id) {
+      await this.showOutput(3);
+      if(this.prefill?.inbox.find(item=>item.id===id)?.status==='information_required') return;
+    }
+    await this.loadReports(id);
     this.editions = this.editions.filter(item=>item.id===id);
-    if (this.editions[0]?.reviews.length) requestAnimationFrame(() => document.getElementById(`oi-history-${id}`)?.focus());
   }
 
-  async loadReports() {
+  async loadReports(focusId?:string) {
     const id = this.draft?.id;
     if (!id) return;
     await this.perform(async () => {
@@ -227,6 +246,13 @@ export class IntakeComponent implements OnInit, OnDestroy {
       if (this.draft?.id === id) {
         this.editions = reports;
         if (!reports.length) this.message = 'No reports have been published for this assessment.';
+        else requestAnimationFrame(()=>{
+          const title=document.getElementById(`oi-history-${focusId ?? reports[0].id}`);
+          if(!title) return;
+          title.closest('details')?.setAttribute('open','');
+          title.focus({preventScroll:true});
+          title.scrollIntoView({block:'center'});
+        });
       }
     });
   }
@@ -251,6 +277,7 @@ export class IntakeComponent implements OnInit, OnDestroy {
   }
 
   async open(id?: string) {
+    this.statusUnavailable = false;
     this.outputStep = 0;
     this.editions = [];
     await this.perform(async () => {
@@ -263,7 +290,10 @@ export class IntakeComponent implements OnInit, OnDestroy {
       this.region = !!target && !COUNTRY_NAMES.includes(target);
       this.goTo(this.confirmed ? 3 : 0);
       this.research = null;
-      if (this.confirmed) await this.refreshResearch();
+      if (this.confirmed) {
+        const status=this.prefill?.drafts.find(item=>item.id===id)?.status;
+        await this.refreshResearch(!!status && ['requested','assigned','in_review','information_required','validated'].includes(status));
+      }
     });
   }
 
@@ -304,6 +334,7 @@ export class IntakeComponent implements OnInit, OnDestroy {
         { revision: draft.revision, fields: draft.fields, selected: draft.selected });
       this.confirmed = false;
       this.research = null;
+      this.statusUnavailable = false;
       this.outputStep = 0;
       this.clearPreview();
       this.dirty = false;
@@ -321,7 +352,7 @@ export class IntakeComponent implements OnInit, OnDestroy {
           visualConsent:draft.visualAvailable && draft.visualConsent===true,localReadings:this.localReadings });
       this.localReadings=[];
       this.scanStatus='';
-      this.message = 'Evidence selection and consent recorded. Research has not started.';
+      this.message = 'Consent saved. Select “Start opportunity research” to begin.';
       this.revealStep();
     });
   }
@@ -335,7 +366,7 @@ export class IntakeComponent implements OnInit, OnDestroy {
     });
   }
 
-  async refreshResearch() {
+  async refreshResearch(preferReview=false) {
     clearTimeout(this.refreshTimer);
     const draft = this.draft;
     if (!draft?.consent_at || this.destroyed) return;
@@ -343,14 +374,17 @@ export class IntakeComponent implements OnInit, OnDestroy {
       const state = await this.api.opportunityRequest<InstitutionalResearch | null>(`assessments/${draft.id}/research`);
       if (this.destroyed || draft !== this.draft || !draft.consent_at) return;
       if (state?.result && !this.research?.result) {
-        this.outputStep = 1;
+        this.outputStep = preferReview ? 3 : 1;
         this.revealStep(false);
       }
+      this.statusUnavailable = false;
       this.research = state;
       if (state?.status === 'queued' || state?.status === 'running') {
         this.refreshTimer = setTimeout(() => void this.refreshResearch(), 5000);
       }
     } catch {
+      if (this.destroyed || draft !== this.draft) return;
+      this.statusUnavailable = true;
       this.message = 'Research status could not be loaded. Refresh the status to try again.';
     }
   }

@@ -7379,6 +7379,7 @@ async function opportunityIntake(request: Request, env: Env, path: string): Prom
   if (path === 'prefill' && request.method === 'GET') {
     const profile = await opportunityProfile(env, actor.organization_id);
     const inbox = await env.DB.prepare(`SELECT t.status,r.assessment_id,r.revision,r.id,t.updated_at,
+      json_extract(r.output,'$.intelligence.institution') AS institution,json_extract(r.output,'$.market.country') AS market,
       (SELECT MAX(version) FROM opportunity_reviews WHERE research_id=r.id) AS expert_version
       FROM opportunity_tasks t JOIN opportunity_research r ON r.id=t.research_id
       WHERE t.organisation_id=? AND t.created_by=? AND r.organisation_id=t.organisation_id AND r.created_by=t.created_by

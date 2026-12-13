@@ -87,6 +87,7 @@ app-option-select, app-country-select { font-weight: 400; }
 .oi-results input[type=search] { flex:1 1 15rem; width:auto; }
 .oi-results span { color:var(--oi-muted); font-variant-numeric:tabular-nums; }
 :host(app-validation) .oi-actions { display:flex; flex-wrap:wrap; gap:.65rem; margin-top:1rem; }
+.oi-question { white-space:pre-wrap; }
 :host(app-validation) [role=alert] { color:#ffb5ab; }
 progress { accent-color:var(--oi-gold); width:100%; }
 .oi-queue [aria-current=true] { border-color: var(--oi-gold); color: var(--oi-gold); }
