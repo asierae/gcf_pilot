@@ -19,8 +19,15 @@
   <p role="alert">{{ error }} <button (click)="load()">Try again</button></p>
 }
 @if (busy) { <p role="status">Loading…</p> }
+@if (!detail && opportunities.length) {
+  <div class="oi-results">
+    <input type="search" aria-label="Search opportunities" placeholder="Search by project, market or readiness" [value]="query" (input)="query=$any($event.target).value">
+    <label class="oi-choice"><input type="checkbox" [checked]="repliesOnly" (change)="repliesOnly=$any($event.target).checked">Reply needed</label>
+    <span role="status">{{ visibleOpportunities.length }} of {{ opportunities.length }} opportunities</span>
+  </div>
+}
 <div [class.oi-cards]="!detail">
-@for (item of opportunities; track item.id + ':' + item.concept_id) {
+@for (item of visibleOpportunities; track item.id + ':' + item.concept_id) {
   <section>
     <div class="oi-tools">
       <small>{{ item.country || 'Market unknown' }} · Revision {{ item.revision }}@if (item.generated_at) { · {{ item.generated_at | date:'mediumDate' }} }</small>
@@ -89,7 +96,11 @@
     }
   </section>
 } @empty {
-  @if (!busy && !error) {
+  @if (opportunities.length) {
+    <section><h2>No matching opportunities</h2><p>Try a different search or review status.</p>
+      <button (click)="query=''; repliesOnly=false">Clear filters</button>
+    </section>
+  } @else if (!busy && !error) {
     <section>
       <h2>No supported concepts yet</h2>
       <p>Start an assessment or review the evidence gaps in your existing reports. A completed assessment may return no supported concepts.</p>

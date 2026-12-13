@@ -35,6 +35,35 @@ export class ExpertReviewComponent implements OnInit {
   readonly summary = ['scope','conditions','risks','next'] as const;
   readonly ruleLists = ['countries','sectors','counterparties','sizes','maturity'] as const;
   details?: ExpertDetails;
+  manualMinutes:number|null=null;
+  assistedMinutes:number|null=null;
+  sameScope=false;
+  caseNumber:number|null=null;
+  get pendingGates() {
+    return this.details?.concepts.reduce((n,c)=>n+this.gates.filter(g=>!c.gates[g.key]).length,0) ?? 0;
+  }
+  recordTiming(report:ResearchEdition) {
+    return this.run(async()=>{
+      await this.api.reviewRequest(`${report.id}/timing`,{manual:this.manualMinutes,assisted:this.assistedMinutes,confirmed:this.sameScope});
+      const updated=await this.api.opportunityEdition(report.id);
+      report.pilot=updated.pilot;
+      this.message='Paired times recorded for the first assessment.';
+    });
+  }
+  exportPilot(report:ResearchEdition) {
+    if(!report.pilot || !this.caseNumber || !Number.isSafeInteger(this.caseNumber) || this.caseNumber<1 || this.caseNumber>9999999999) {
+      this.message='Enter a unique case number from 1 to 9999999999.';
+      return;
+    }
+    const {matchingGates,researchMinutes}=report.pilot;
+    const id=`P-${this.caseNumber}`;
+    const blob=new Blob([JSON.stringify({kind:'pilot',cases:[{id,matchingGates,researchMinutes}]},null,2)],{type:'application/json'});
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);
+    a.download=`pilot-${id}.json`;
+    a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  }
   reviewer = '';
   assigning = '';
   reviewers: {value:string; label:string}[] = [];
@@ -53,6 +82,25 @@ export class ExpertReviewComponent implements OnInit {
   question = '';
   audit: { actor: string; created_at: string; action: string; detail: string }[] = [];
   catalog?: {version:number;routes:RouteRule[]};
+  availableRoutes:RouteRule[]=[];
+  private queryMatches?:Set<RouteRule>;
+  private filterText='';
+  newRule?:RouteRule;
+  get taxonomyQuery() { return this.filterText; }
+  set taxonomyQuery(text:string) {
+    this.filterText=text;
+    const query=text.trim().toLowerCase();
+    // Keep an open editor visible while the user changes its matching fields.
+    this.queryMatches=query ? new Set(this.catalog?.routes.filter(r=>
+      [r.route,r.category,r.instrument,r.operation,r.source].join(' ').toLowerCase().includes(query))) : undefined;
+  }
+  get visibleRules() {
+    return this.catalog?.routes.filter(r=>!this.queryMatches || this.queryMatches.has(r)) ?? [];
+  }
+  removeRule(rule:RouteRule) {
+    if(!this.catalog) return;
+    this.catalog.routes=this.catalog.routes.filter(r=>r!==rule);
+  }
   options(values: string[]) { return values.map(value => ({ value, label: value.replaceAll('_',' ') })); }
   downloadPdf(_: unknown, id: string, revision: number, review?: {version:number}) {
     return this.run(() => this.api.reportFile(id,true,review?.version));
@@ -60,12 +108,26 @@ export class ExpertReviewComponent implements OnInit {
   editCatalog(save = false) {
     return this.run(async () => {
       const saved = await this.api.catalog(save ? this.catalog : undefined);
+      if (!save) {
+        this.availableRoutes=saved.available ?? [];
+        this.taxonomyQuery='';
+      }
       this.catalog = {version:saved.version,routes:saved.routes ?? this.catalog?.routes ?? []};
       if (save) this.message = 'Taxonomy saved for new analyses.';
     });
   }
   addRule() {
-    this.catalog?.routes.unshift({route:'',category:'',operation:'',source:'',countries:[],sectors:[],counterparties:[],sizes:[],maturity:[]});
+    this.taxonomyQuery='';
+    this.newRule={route:'',category:'',operation:'',source:'',countries:[],sectors:[],counterparties:[],sizes:[],maturity:[]};
+    this.catalog?.routes.unshift(this.newRule);
+  }
+  importRoutes() {
+    if (!this.catalog) return;
+    this.taxonomyQuery='';
+    const names=new Set(this.catalog.routes.map(r=>r.route.trim().toLowerCase()));
+    this.catalog.routes.push(...this.availableRoutes.filter(r=>!names.has(r.route.toLowerCase())));
+    this.availableRoutes=[];
+    this.message='Base routes added to the draft. Review and save the taxonomy to use them for new research.';
   }
   split(value:string) { return value.split(',').map(v=>v.trim()).filter(Boolean); }
   attachment(id:string, file:{id:string;name:string}) {
@@ -147,7 +209,21 @@ export class ExpertReviewComponent implements OnInit {
     return this.filtered(this.filter).filter(item =>
       `${item.institution} ${item.country} ${item.assessment_id} ${item.status.replaceAll('_',' ')}`.toLowerCase().includes(term));
   }
-  get pendingClaims() { return this.details?.claims.filter(c => !c.action).length ?? 0; }
+  get pendingClaims() {
+    const output=this.edition?.output;
+    const checks=output?.evidence_checks?.filter(c=>c.outcome!=='supported' && !this.details?.evidence_notes?.[c.id]?.trim()) ?? [];
+    const claims=this.details?.claims.filter((c,i)=>!c.action || c.action==='Request client information' ||
+      (c.action==='Modify' && !c.replacement.trim()) ||
+      ((c.action!=='Accept' || output?.findings[i]?.origin==='unverified_scan') && !c.note.trim())) ?? [];
+    return checks.length+claims.length;
+  }
+  sourceName(id:string) { return this.edition?.output.document_sources?.find(s=>s.id===id)?.name; }
+  get pendingRoutes() { return this.details?.routes.filter(r=>!r.fitAction || !r.owner.trim() || !r.conditions.trim()).length ?? 0; }
+  reviewSection(name:string,nav:HTMLElement) {
+    this.step=name;
+    nav.querySelectorAll('button')[this.steps.indexOf(name)]?.focus({preventScroll:true});
+    nav.scrollIntoView({block:'start'});
+  }
   back() {
     const id=this.edition?.id;
     this.edition = this.details = undefined;
@@ -222,6 +298,8 @@ export class ExpertReviewComponent implements OnInit {
   private async load(id:string) {
       const [edition,audit] = await Promise.all([this.api.opportunityEdition(id),this.api.reviewRequest<typeof this.audit>(`${id}/audit`)]);
       this.edition = edition;
+      this.manualMinutes=this.assistedMinutes=this.caseNumber=null;
+      this.sameScope=false;
       this.step = 'Request';
       this.audit = audit;
       this.question = '';
@@ -231,7 +309,7 @@ export class ExpertReviewComponent implements OnInit {
           id:c.id, rank:i+1,status:'conditional',readiness:c.readiness || 'early_concept',role:c.role ?? '',
           activities:c.activities.join('\n'),partners:c.partner_hypotheses.join('\n'),risks:c.risks.join('\n'),
           indicators:c.indicators?.join('\n') ?? '',blockers:c.missing_evidence.join('\n'),reason:'',
-          gates:Object.fromEntries(Object.entries(gateOptions).map(([key,options])=>[key,options[0]])),
+          gates:Object.fromEntries(Object.entries(gateOptions).map(([key,options])=>[key,edition.blindGates && key!=='consent' ? '' : options[0]])),
         })), routes:[],scope:'',conditions:'',risks:'',next:'',
       });
       this.assessment = this.edition.reviews[0]?.assessment ?? '';
@@ -262,6 +340,11 @@ export class ExpertReviewComponent implements OnInit {
     const edition = this.edition;
     const details = this.details;
     if (!edition || !details) return;
+    if(this.pendingGates) {
+      this.step='Concepts';
+      this.message='Select each gate state before publishing.';
+      return;
+    }
     return this.run(async () => {
       await this.api.publishOpportunityReview(edition.id, { details, draftRevision:edition.draft?.revision ?? 0, version: edition.reviews[0]?.version ?? 0,
         assessment: this.assessment, decision: this.decision, rationale: this.rationale, overrides: this.overrides, pathway_checks: this.checks });

@@ -1,4 +1,29 @@
 /* ── Global foundation ── */
+/* Self-hosted Fontsource 5.3.1, OFL licences alongside the font files. */
+@font-face {
+  font-family: 'DM Sans';
+  src: url('/fonts/oi/dm-sans.woff2') format('woff2');
+  font-weight: 100 1000;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'DM Serif Display';
+  src: url('/fonts/oi/dm-serif-display.woff2') format('woff2');
+  font-display: swap;
+}
+@media print {
+  /* Print only the visible report view, never adjacent private review forms. */
+  body:has(app-research-report):not(:has([hidden] app-research-report)),
+  body:not(:has([hidden] app-research-report)) :has(app-research-report) {
+    display:block !important; padding:0 !important; margin:0 !important; height:auto !important;
+    min-height:0 !important; width:auto !important; overflow:visible !important; background:white !important; border:0 !important;
+  }
+  body:has(app-research-report):not(:has([hidden] app-research-report)) > :not(app-research-report):not(:has(app-research-report)),
+  body:not(:has([hidden] app-research-report)) :has(app-research-report) > :not(app-research-report):not(:has(app-research-report)) { display:none !important; }
+  app-research-report, app-research-report * { color:#142439 !important; background:white !important; box-shadow:none !important; }
+  app-research-report :is(nav,button,.oi-results,details:not([open])) { display:none !important; }
+  app-research-report :is(h3,h4,summary) { break-after:avoid; }
+}
 :root {
   color-scheme: dark;
   --app-bg: #0f172a;

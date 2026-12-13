@@ -22,7 +22,7 @@ import { exactCountryCode } from '../src/app/shared/data/countries';
 import { collectPolicies, assessPriorities, compareProjects, type marketEvidence } from './opportunity-intelligence/market';
 import { policySnapshot, refreshPolicies, reportPolicies } from './opportunity-intelligence/policy-cache';
 import { assessFunding, shortlist } from './opportunity-intelligence/pathway-analysis';
-import { researchFunding } from './opportunity-intelligence/funding';
+import { researchFunding, researchProfiles, includeProfiles } from './opportunity-intelligence/funding';
 import { assemble, initialCatalog, progress, validCatalog } from './opportunity-intelligence/analysis';
 import { assembleNarrative } from './opportunity-intelligence/narrative';
 import { checkEvidence } from './opportunity-intelligence/evidence-checks';
@@ -30,6 +30,7 @@ import type { ExpertReview, ResearchOutput } from '../src/app/models/opportunity
 import type { RouteRule, ReviewTask } from '../src/app/models/opportunity-workflow';
 import { dispositions } from '../src/app/models/opportunity-workflow';
 import { validateDetails } from './opportunity-intelligence/review-details';
+import { compareGates, predictGates } from './opportunity-intelligence/pilot';
 import type { ExpertDetails } from '../src/app/models/opportunity-workflow';
 import { opportunityPdf } from '../src/app/pages/opportunity-intelligence/opportunity-pdf';
 import { reportFonts } from './opportunity-intelligence/report-fonts';
@@ -6955,7 +6956,9 @@ interface ResearchInput {
   fundingTokens?: number;
   institutionName?: string;
   funding?: ResearchOutput['funding'];
+  profileResearch?: Awaited<ReturnType<typeof researchProfiles>>;
   report?: ResearchOutput;
+  gateSnapshot?: Awaited<ReturnType<typeof predictGates>>;
   fallback?: string;
   retry_after?: number;
   retries?: number;
@@ -7098,11 +7101,18 @@ async function processOpportunityResearch(env: Env) {
       input.phase = 'funding';
     } else if (input.phase === 'funding') {
       if (!input.portfolio || !input.market) throw new Error('Funding checkpoint is incomplete.');
-      input.funding = await researchFunding(input.portfolio.concepts, input.market.country);
       input.catalog = await currentCatalog(env);
-      shortlist(input.funding,input.portfolio,input.catalog.routes,input.market.country,input.preferences ?? {});
+      // Separate public-source batches across scheduled invocations to stay within
+      // Worker subrequest limits. Freeze the catalogue before either batch.
+      input.profileResearch=await researchProfiles(input.portfolio.concepts,new Set(input.catalog.routes.map(r=>r.route)));
       input.phase = 'matrix';
     } else if (input.phase === 'matrix') {
+      if (input.profileResearch && input.portfolio && input.market && input.catalog) {
+        input.funding=await researchFunding(input.portfolio.concepts,input.market.country,new Set(input.catalog.routes.map(r=>r.route)));
+        includeProfiles(input.funding,input.portfolio.concepts,input.profileResearch);
+        shortlist(input.funding,input.portfolio,input.catalog.routes,input.market.country,input.preferences ?? {});
+        delete input.profileResearch;
+      }
       if (!input.portfolio || !input.funding) throw new Error('Pathway checkpoint is incomplete.');
       input.fundingTokens = await assessFunding(env.GROQ_API_KEY,input.funding,input.portfolio,input.preferences ?? {},providers);
       input.phase = 'analysis';
@@ -7115,6 +7125,7 @@ async function processOpportunityResearch(env: Env) {
         tokens: Math.max(input.institution.tokens + (input.market.tokens ?? 0) + portfolio.tokens + (input.fundingTokens ?? 0),
           Object.values(input.stageUsage ?? {}).reduce((sum,n)=>sum+n,0)) };
       await checkEvidence(env.GROQ_API_KEY,output,providers);
+      if(job.prompt_version==='origination-2.13') input.gateSnapshot=await predictGates(env.GROQ_API_KEY,output,providers);
       if (input.scans?.length && active.consent_text_version==='2.1-vision') {
         await reviewScans(env,input.scans,output,active.consent_at,job.id);
       } else if (input.scans?.length && active.consent_text_version==='2.2-visual' && input.visualBudget) {
@@ -7163,9 +7174,10 @@ async function processOpportunityResearch(env: Env) {
         if (Number.isFinite(rate) && rate>=0) info.usage.cost_usd = info.usage.tokens*rate/1e6;
         if (providers.usedFallback && !input.fallback) info.versions.model += ` / ${env.GEMINI_MODEL || 'gemini-3.5-flash-lite'}`;
       }
-      const written = await env.DB.prepare(`UPDATE opportunity_research SET status='completed',output=?,input='{}' WHERE id=? AND status='running'
+      // Discard all processing inputs. Keep the blind benchmark separate from every report/export.
+      const written = await env.DB.prepare(`UPDATE opportunity_research SET status='completed',output=?,input=? WHERE id=? AND status='running'
         AND EXISTS(SELECT 1 FROM opportunity_assessments WHERE id=? AND revision=? AND consent_at IS NOT NULL) RETURNING id`)
-        .bind(JSON.stringify(input.report), job.id,job.assessment_id,job.revision).first();
+        .bind(JSON.stringify(input.report),JSON.stringify({gateSnapshot:input.gateSnapshot}),job.id,job.assessment_id,job.revision).first();
       if (!written) throw new Error('Assessment changed before report publication.');
       return;
     }
@@ -7541,7 +7553,7 @@ async function opportunityIntake(request: Request, env: Env, path: string): Prom
         WHERE id=? AND organisation_id=? AND created_by=? AND revision=? AND consent_at IS NOT NULL
         AND (? IS NULL OR (SELECT COUNT(*) FROM opportunity_research WHERE organisation_id=?
           AND created_at>=date('now')) < ?)`)
-        .bind(crypto.randomUUID(), JSON.stringify(input), env.GROQ_MODEL || GROQ_MODEL, 'origination-2.10', ...params,dailyLimit,tenant,dailyLimit).run();
+        .bind(crypto.randomUUID(), JSON.stringify(input), env.GROQ_MODEL || GROQ_MODEL, 'origination-2.13', ...params,dailyLimit,tenant,dailyLimit).run();
       job = await currentJob();
       if (!job && dailyLimit !== null) {
         const usage = await env.DB.prepare(`SELECT COUNT(*) AS used FROM opportunity_research
@@ -7670,6 +7682,7 @@ function jobProgress(job:{input:string;output:string|null},result:ResearchOutput
   const status = progress(result ?? checkpoint.report ?? { ...checkpoint.institution, market: checkpoint.market,
     documents_processed: checkpoint.documents_processed, portfolio: checkpoint.portfolio, funding: checkpoint.funding }, completed);
   if (checkpoint.opportunities) status.counters['Opportunity statements'] = checkpoint.opportunities.statements.length;
+  if (checkpoint.profileResearch) status.counters['Pathways screened']=checkpoint.profileResearch.length;
   return status;
 }
 
@@ -7685,7 +7698,11 @@ async function handleApi(request: Request, env: Env, path: string): Promise<Resp
   if (path === '/api/admin/opportunity-catalog') return withAdmin(env,request,async () => {
     const actor = actors.get(request);
     if (!actor) return json({ error: 'Individual session required.' },403);
-    if (method === 'GET') return json(await currentCatalog(env));
+    if (method === 'GET') {
+      const catalog=await currentCatalog(env);
+      const names=new Set(catalog.routes.map(r=>r.route.trim().toLowerCase()));
+      return json({...catalog,available:initialCatalog.filter(r=>!names.has(r.route.toLowerCase()))});
+    }
     if (method !== 'PUT') return methodNotAllowed('GET, PUT');
     const data = await readJson<{ version: number; routes: RouteRule[] }>(request);
     if (!Number.isSafeInteger(data.version) || !validCatalog(data.routes)) return json({ error: 'Check the route rules, ISO country codes and source URLs.' },400);
@@ -7694,7 +7711,7 @@ async function handleApi(request: Request, env: Env, path: string): Promise<Resp
       .bind(data.version+1,JSON.stringify(data.routes),actor.id,data.version).first();
     return saved ? json(saved) : json({ error: 'Reload the latest taxonomy before editing.' },409);
   });
-  const reviewRoute = /^\/api\/admin\/opportunity-reviews(?:\/([\w-]+)(?:\/(assign|start|question|export|audit|files|override-score)(?:\/([\w-]+)(\/link)?)?)?)?$/.exec(path);
+  const reviewRoute = /^\/api\/admin\/opportunity-reviews(?:\/([\w-]+)(?:\/(assign|start|question|export|audit|files|override-score|timing)(?:\/([\w-]+)(\/link)?)?)?)?$/.exec(path);
   if (reviewRoute) {
     const [,id,action,fileId,link] = reviewRoute;
     const actor = await sessionActor(env,bearerToken(request),true);
@@ -7758,11 +7775,24 @@ async function handleApi(request: Request, env: Env, path: string): Promise<Resp
       return assigned ? json(assigned) : json({ error: 'Task no longer available.' },409);
     }
     if (action === 'export') return reportExport(request,env,id,null,actor.id);
-    const job = await env.DB.prepare(`SELECT r.id,r.revision,r.output,t.status,t.attachments FROM opportunity_research r
+    const job = await env.DB.prepare(`SELECT r.id,r.revision,r.output,r.input,t.status,t.attachments FROM opportunity_research r
       JOIN opportunity_tasks t ON t.research_id=r.id AND t.organisation_id=r.organisation_id AND t.created_by=r.created_by
       WHERE r.id=? AND r.status='completed' AND t.reviewer_id=?`)
-      .bind(id,actor.id).first<{ id: string; revision: number; output: string; status: string; attachments: string }>();
+      .bind(id,actor.id).first<{ id: string; revision: number; output: string; input:string; status: string; attachments: string }>();
     if (!job) return json({ error: 'Research report not found.' }, 404);
+    if(action==='timing' && method==='POST') {
+      const {manual,assisted,confirmed}=await readJson<{manual:number;assisted:number;confirmed:boolean}>(request);
+      if(confirmed!==true || ![manual,assisted].every(n=>Number.isSafeInteger(n) && n>0 && n<=100000))
+        return json({error:'Confirm paired observations and enter positive whole minutes.'},400);
+      const saved=await env.DB.prepare(`INSERT INTO opportunity_events(organisation_id,assessment_id,research_id,actor,action,detail)
+        SELECT r.organisation_id,r.assessment_id,r.id,?,'pilot_minutes',? FROM opportunity_research r
+        JOIN opportunity_tasks t ON t.research_id=r.id
+        WHERE r.id=? AND t.reviewer_id=? AND t.status='validated'
+        AND EXISTS(SELECT 1 FROM opportunity_reviews WHERE research_id=r.id AND version=1)
+        AND NOT EXISTS(SELECT 1 FROM opportunity_events WHERE research_id=r.id AND action='pilot_minutes') RETURNING id`)
+        .bind(actor.id,JSON.stringify([assisted,manual]),id,actor.id).first();
+      return saved ? json({saved:true},201) : json({error:'Timing unavailable or already recorded.'},409);
+    }
     if (action === 'audit' && method === 'GET') return json((await env.DB.prepare(`
       SELECT action,actor,created_at,detail FROM (
         SELECT id,0 AS seq,action,actor,created_at,detail FROM opportunity_events
@@ -7810,10 +7840,21 @@ async function handleApi(request: Request, env: Env, path: string): Promise<Resp
     if (action) return methodNotAllowed('GET, POST');
     const draft = await env.DB.prepare('SELECT revision,payload FROM opportunity_review_drafts WHERE research_id=? AND reviewer_id=?')
       .bind(id,actor.id).first<{revision:number;payload:string}>();
-    if (method === 'GET') return json({ id,revision: job.revision, draft:draft ? {revision:draft.revision,payload:JSON.parse(draft.payload)} : null,
-      task: await reviewTask(env,id), output: JSON.parse(job.output), reviews: (await env.DB.prepare(
-      'SELECT * FROM opportunity_reviews WHERE research_id=? ORDER BY version DESC').bind(id)
-      .all<{ scoring: string | null }>()).results?.map(decodeReview) ?? [] });
+    if (method === 'GET') {
+      const reviews=(await env.DB.prepare('SELECT * FROM opportunity_reviews WHERE research_id=? ORDER BY version DESC')
+        .bind(id).all<{version:number;scoring:string|null}>()).results?.map(decodeReview) ?? [];
+      const first=reviews.find(r=>r.version===1);
+      const snapshot=(JSON.parse(job.input) as ResearchInput).gateSnapshot;
+      const pilot=first ? compareGates(snapshot,first.scoring.details) : undefined;
+      if(pilot) {
+        const time=await env.DB.prepare("SELECT detail FROM opportunity_events WHERE research_id=? AND action='pilot_minutes' ORDER BY id LIMIT 1")
+          .bind(id).first<{detail:string}>();
+        if(time) pilot.researchMinutes=JSON.parse(time.detail);
+      }
+      return json({id,revision:job.revision,blindGates:!!snapshot && !first,pilot,reviews,
+        draft:draft ? {revision:draft.revision,payload:JSON.parse(draft.payload)} : null,
+        task:await reviewTask(env,id),output:JSON.parse(job.output)});
+    }
     if (method !== 'POST') return methodNotAllowed('GET, POST');
     const body = await readJson<Record<string, unknown>>(request);
     const { assessment, rationale, decision, version } = body;

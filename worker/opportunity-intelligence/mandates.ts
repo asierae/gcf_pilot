@@ -1,8 +1,8 @@
 // Discovery pointers and due-diligence questions, never substitute for a
 // retrieved criterion. Country lists screen the ordinary domestic window only.
-const africa='DZ AO BJ BW BF BI CV CM CF TD KM CG CD CI DJ EG GQ ER SZ ET GA GM GH GN GW KE LS LR LY MG MW ML MR MU MA MZ NA NE NG RW ST SN SC SL SO ZA SS SD TZ TG TN UG ZM ZW'.split(' ');
+export const africa='DZ AO BJ BW BF BI CV CM CF TD KM CG CD CI DJ EG GQ ER SZ ET GA GM GH GN GW KE LS LR LY MG MW ML MR MU MA MZ NA NE NG RW ST SN SC SL SO ZA SS SD TZ TG TN UG ZM ZW'.split(' ');
 const asiaPacific='AF AM AZ BD BT BN KH CN CK FJ GE HK IN ID KZ KI KR KG LA MY MV MH FM MN MM NR NP NU PK PW PG PH WS SG SB LK TW TJ TH TL TO TM TV UZ VU VN'.split(' ');
-const americas='AR BS BB BZ BO BR CL CO CR DO EC SV GT GY HT HN JM MX NI PA PY PE SR TT UY VE'.split(' ');
+export const americas='AR BS BB BZ BO BR CL CO CR DO EC SV GT GY HT HN JM MX NI PA PY PE SR TT UY VE'.split(' ');
 
 type Pointer = [source:string, instrument:string, check:string, countries?:string[]];
 const directory:Record<string,Pointer>={

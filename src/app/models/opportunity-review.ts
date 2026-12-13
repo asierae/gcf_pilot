@@ -40,6 +40,11 @@ export interface ResearchOutput {
   questions: string[];
   funding?: {
     checked_at: string; source: string; gaps: string[];
+    calls?: {route:string; title:string; checked_at:string; deadline:string|null;
+      status:'unverified'|'past deadline'|'before opening'|'within published dates'|'deadline only'|'excluded by user';
+      sources:string[]; evidence:{label:string;quote:string;source:string}[]; outstanding:string[]}[];
+    research?: {route:string; source:string; purpose:string; mode:'finance'|'partner'|'context'|'restricted';
+      checked_at:string; expected:number; matches:{id:string;quote:string;question:string;source?:string}[]; outstanding:string[]}[];
     criteria: { id?: string; route: string; source?: string; quote: string; question: string }[];
     matrix: { concept_id: string; title: string; route: string; complete_terms?: boolean; fit: string; questions: string[];
       purpose?:string; complementary_only?:boolean;
@@ -105,7 +110,21 @@ export interface ExpertReview {
   };
 }
 
+export interface GatePrediction {
+  concept:string; gate:string; state:string; reason:string; references:string[];
+}
+export interface GateSnapshot {
+  model:string; version:string; created_at:string; rows:GatePrediction[];
+}
+export interface PilotComparison {
+  snapshot?:GateSnapshot;
+  comparisons:(GatePrediction & {expert:string})[];
+  matchingGates?:[number,number];
+  researchMinutes?:[number,number];
+}
 export interface ResearchEdition {
+  blindGates?:boolean;
+  pilot?:PilotComparison;
   draft?: { revision: number; payload: ReviewDraft } | null;
   task?: import('./opportunity-workflow').ReviewTask;
   id: string;

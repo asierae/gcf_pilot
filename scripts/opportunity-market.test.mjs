@@ -5,6 +5,7 @@ import { build } from 'esbuild';
 const bundle = await build({ stdin: { contents: `
   export { expertScoring } from './worker/opportunity-intelligence/expert-scoring';
   export { researchFunding } from './worker/opportunity-intelligence/funding';
+  export { verifyCalls } from './worker/opportunity-intelligence/funding-calls';
   export { reviewPathways } from './worker/opportunity-intelligence/pathway-review';
   export { marketEvidence } from './worker/opportunity-intelligence/market';
   export { publicSections } from './worker/opportunity-intelligence/policy-discovery';
@@ -15,7 +16,42 @@ const bundle = await build({ stdin: { contents: `
     return developConcepts(key, market, opportunities, preferences);
   }`, resolveDir: process.cwd() },
   bundle: true, write: false, format: 'esm' });
-const { marketEvidence, originateProjects, expertScoring, researchFunding, reviewPathways, publicSections, structuredResearch, TemporaryResearchError } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString('base64')}`);
+const { marketEvidence, originateProjects, expertScoring, researchFunding, verifyCalls, reviewPathways, publicSections, structuredResearch, TemporaryResearchError } = await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString('base64')}`);
+
+test('a specific grant notice requires matching access terms and respects the CET cutoff, changes and withdrawals',async t=>{
+  const url='https://www.international-climate-initiative.com/en/find-funding/medium-grants/medium-grants-2026/';
+  const text=`The ideas competition (call) opens on 13 October 2026 and closes on 12 January 2027 at 11.59 am (CET).
+    Funding will be provided for projects with a budget of between 300,000 and 800,000 euros and a duration of two to three years.
+    The projects will be implemented in collaboration with partner organisations in one or two implementing countries.
+    civil society organisations, academic institutions and not-for-profit organisations based in Germany that wish to implement innovative projects on climate protection and the conservation of biodiversity in collaboration with local partner organisations in the Global South.
+    Green skills for local climate action. Future proof coasts: digital and practical solutions for marine ecosystems`;
+  const at=(time,notice=text)=>verifyCalls(new Map([[url,notice]]),time).find(c=>c.title.includes('Medium'));
+  const now='2026-12-13T10:00:00Z';
+  assert.equal(at('2026-10-12T10:00:00Z').status,'before opening');
+  assert.equal(at('2027-01-12T10:58:59Z').status,'within published dates');
+  assert.equal(at('2027-01-12T10:59:00Z').status,'past deadline');
+  for(const edited of [text+' Call suspended.',text.replace('800,000','900,000'),text.replace('12 January','13 January'),'']) {
+    assert.equal(at(now,edited).status,'unverified');
+    assert.equal(at(now,edited).deadline,null);
+  }
+  t.mock.method(globalThis,'fetch',async u=>u===url ? new Response(text.replace('Green skills','<del>Green skills</del>')) : new Response(null,{status:403}));
+  const result=await researchFunding([{id:'c',title:'Private concept'}],'KE',new Set(['International Climate Initiative (IKI)']));
+  assert.equal(result.calls.length,3);
+  assert.ok(result.calls.every(c=>c.status==='unverified'));
+  assert.ok(result.calls.find(c=>c.title.includes('Medium')).outstanding.includes('First theme'));
+  assert.equal((await researchFunding([{id:'c',title:'Private concept'}],'KE',new Set())).calls,undefined);
+});
+
+test('portfolio scan surfaces an active climate project beyond row eight and rejects duplicates and dropped projects',async t=>{
+  const records=Array.from({length:10},(_,i)=>({id:`P00000${i}`,countrycode:['KE'],project_name:`Infrastructure ${i}`}));
+  const relevant={id:'P117635',countrycode:['KE'],project_name:'Kenya Water Security and Climate Resilience Project',status:'Active'};
+  t.mock.method(globalThis,'fetch',async()=>Response.json({projects:[...records,relevant,relevant,
+    {...relevant,id:'P123456',status:'Dropped'},{...relevant,id:'P654321',countrycode:'KE'}]}));
+  const market=await marketEvidence('Kenya',[]);
+  assert.equal(market.projects.length,8);
+  assert.equal(market.projects[0].id,relevant.id);
+  assert.equal(market.projects.filter(r=>r.title===relevant.project_name).length,1);
+});
 
 const policy = { id: 'public-farming', excerpt: 'Support resilient farming.', status: 'adopted',
   effective_from: '2020-01-01', effective_to: '2099-12-31' };

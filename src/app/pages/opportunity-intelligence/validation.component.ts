@@ -27,19 +27,23 @@ import { ApiService } from '../../services/api.service';
       }
     } @else if (state && output.portfolio?.concepts?.length) {
       <details><summary>Submit for expert validation</summary>
-        <p>Choose one to three priority concepts. AVERA will review this research edition and the attachments you select.</p>
+        <p>Choose one to three priority concepts. AVERA will review this research edition and the attachments you select. No application is sent to a funder.</p>
+        <p role="status">{{ selected.size }} of 3 concepts selected</p>
         @for (c of output.portfolio?.concepts; track c.id) {
           <label class="oi-choice"><input type="checkbox" [checked]="selected.has(c.id)" [disabled]="busy || (!selected.has(c.id) && selected.size >= 3)"
-            (change)="selected.has(c.id) ? selected.delete(c.id) : selected.add(c.id)">{{ c.title }}</label>
+            (change)="selected.has(c.id) ? selected.delete(c.id) : selected.add(c.id); confirmed=false">{{ c.title }}</label>
         }
-        <label class="oi-field">Questions for the reviewer<textarea maxlength="4000" [(ngModel)]="questions"></textarea></label>
+        <label class="oi-field">Questions for the reviewer (optional)<textarea maxlength="4000" [(ngModel)]="questions" (ngModelChange)="confirmed=false"></textarea></label>
         <label class="oi-field">Up to three additional documents · 25 MB each
-          <input #files type="file" multiple accept=".csv,.xlsx,.pdf,.docx"></label>
+          <input #files type="file" multiple accept=".csv,.xlsx,.pdf,.docx" (change)="confirmed=false; fileError=checkFiles(files.files)"></label>
+        @if (fileError) { <p role="alert">{{ fileError }}</p> }
         <p>Expected timing: {{ state.eta }}</p>
         <label class="oi-choice"><input type="checkbox" [(ngModel)]="confirmed">I consent to this scope and sharing the selected documents with the assigned AVERA reviewer.
           @if (state.fee) { I accept the fee: {{ state.fee }}. }</label>
-        <button class="primary" [disabled]="busy || !confirmed || !selected.size || (files.files?.length ?? 0)>3" (click)="submit(files.files)">Submit for expert validation</button>
+        <div class="oi-actions"><button class="primary" [disabled]="busy || !confirmed || !selected.size || !!fileError" (click)="submit(files.files)">Submit for expert validation</button></div>
       </details>
+    } @else if (state) {
+      <p>Expert validation requires a project concept. Review the evidence gaps before starting a new research revision.</p>
     }
     <div class="oi-actions">
       <button [disabled]="busy" (click)="send()">Refresh validation status</button>
@@ -57,8 +61,16 @@ export class ValidationComponent implements OnChanges {
   message = '';
   confirmed = false;
   busy = false;
+  fileError='';
+  checkFiles(files: FileList | null) {
+    if(!files) return '';
+    if(files.length>3) return 'Choose no more than three files.';
+    const invalid=Array.from(files).find(f=>!f.size || f.size>25*1024*1024 || !/\.(csv|xlsx|pdf|docx)$/i.test(f.name));
+    return invalid ? `Check ${invalid.name}. Select a non-empty PDF, DOCX, XLSX or CSV up to 25 MB.` : '';
+  }
   ngOnChanges() {
     this.state = undefined;
+    this.fileError='';
     this.selected.clear();
     this.confirmed = false;
     this.reply = this.questions = '';

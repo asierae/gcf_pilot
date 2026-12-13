@@ -1084,7 +1084,7 @@ export class ApiService {
   }
 
   catalog(data?: { version: number; routes: import('../models/opportunity-workflow').RouteRule[] }) {
-    return this.request<{ version: number; routes?: import('../models/opportunity-workflow').RouteRule[] }>(
+    return this.request<{ version: number; routes?: import('../models/opportunity-workflow').RouteRule[]; available?: import('../models/opportunity-workflow').RouteRule[] }>(
       '/api/admin/opportunity-catalog', { method: data ? 'PUT' : 'GET', body: JSON.stringify(data) }, true);
   }
 

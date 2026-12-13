@@ -18,3 +18,6 @@ dd { text-transform: capitalize; font-weight: 600; }
 .oi-track { grid-column: 1/-1; height: 7px; background: #7eb2c622; border-radius: 8px; overflow: hidden; }
 .oi-track span { display: block; height: 100%; background: var(--bar); border-radius: inherit; }
 .oi-cards section:only-child { grid-column: 1/-1; }
+.oi-cards section:is(:hover,:focus-within) { border-color:#e8c06a80; background:#142339; }
+.oi-cards section:only-child dl { max-width:48rem; }
+.oi-open { min-height:44px; }

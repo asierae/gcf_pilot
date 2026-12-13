@@ -1,4 +1,5 @@
 import { exactCountryCode } from '../../src/app/shared/data/countries';
+import { boundedBytes } from './document-text';
 
 import type { PolicyExcerpt } from '../../src/app/models/opportunity-policy';
 import { discoverPolicies } from './policy-discovery';
@@ -46,21 +47,31 @@ export async function compareProjects(input: ReturnType<typeof assessPriorities>
     // Neither client text nor institution identity goes to the public source.
     const url = new URL('https://search.worldbank.org/api/v2/projects');
     url.search = new URLSearchParams({ format: 'json', countrycode_exact: country, qterm: 'climate',
-      rows: '8', fl: 'id,project_name,countrycode,boardapprovaldate,status,project_abstract' }).toString();
+      rows: '40', fl: 'id,project_name,countrycode,boardapprovaldate,status,project_abstract' }).toString();
     try {
       const response = await fetch(url.toString(), { redirect: 'error', signal: AbortSignal.timeout(8000) });
       if (!response.ok) throw new Error();
-      const payload = await response.json() as { projects?: Record<string, {
+      const payload = JSON.parse(new TextDecoder().decode(await boundedBytes(response,1024*1024))) as { projects?: Record<string, {
         id?: string; project_name?: string; countrycode?: string[]; status?: string;
         boardapprovaldate?: string; project_abstract?: { 'cdata!'?: string };
       }> };
-      for (const record of Object.values(payload.projects ?? {}).slice(0, 8)) {
+      const seen=new Set<string>();
+      for (const record of Object.values(payload.projects ?? {}).slice(0,40)) {
+        if(!record) continue;
         const { id, project_name: title, project_abstract: abstract } = record;
-        if (!id || !/^P\d{6}$/.test(id) || !title || !record.countrycode?.includes(country)) continue;
+        if (typeof id!=='string' || !/^P\d{6}$/.test(id) || seen.has(id) || typeof title!=='string' || !title.trim() ||
+          !Array.isArray(record.countrycode) || !record.countrycode.includes(country) || /^(dropped|cancelled|canceled)$/i.test(record.status ?? '')) continue;
+        seen.add(id);
         projects.push({ id, title, url: `https://projects.worldbank.org/en/projects-operations/project-detail/${id}`,
-          excerpt: (abstract?.['cdata!'] ?? '').slice(0, 1500), status: record.status ?? null,
-          approval_date: record.boardapprovaldate?.slice(0, 10) ?? null });
+          excerpt: typeof abstract?.['cdata!']==='string' ? abstract['cdata!'].slice(0,1500) : '',
+          status: typeof record.status==='string' ? record.status : null,
+          approval_date: typeof record.boardapprovaldate==='string' ? record.boardapprovaldate.slice(0,10) : null });
       }
+      // Keep the downstream prompt bounded; prefer explicit climate portfolios to incidental mentions.
+      const relevance=(p:PublicProject)=> (/\b(climate|resilien\w*|adaptation|mitigation|flood\w*|drought\w*|decarbon\w*)\b/i.test(p.title)?2:0)
+        + (p.status==='Active'?1:0);
+      projects.sort((a,b)=>relevance(b)-relevance(a));
+      projects.splice(8);
       if (!projects.length) gaps.push('No comparable record was retrieved in this portfolio search. An unmet need is not established.');
     } catch { gaps.push('The World Bank portfolio could not be retrieved. Duplication remains unassessed.'); }
   }

@@ -1,7 +1,7 @@
-import { Component, inject, OnDestroy, OnInit } from '@angular/core';
+import { Component, ElementRef, inject, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { DomSanitizer, SafeResourceUrl } from '@angular/platform-browser';
-import { DatePipe, KeyValuePipe } from '@angular/common';
+import { DatePipe, DecimalPipe, KeyValuePipe } from '@angular/common';
 import { RouterLink } from '@angular/router';
 import { CountrySelectComponent } from '../../shared/components/country-select/country-select.component';
 import { OptionSelectComponent } from '../../shared/components/option-select/option-select.component';
@@ -34,7 +34,7 @@ interface InstitutionalResearch {
 @Component({
   selector: 'app-opportunity-intake',
   standalone: true,
-  imports: [FormsModule, DatePipe, KeyValuePipe, ValidationComponent, RouterLink, PathwayFindingsComponent, CountrySelectComponent, OptionSelectComponent, ResearchReportComponent, ResearchActivityComponent],
+  imports: [FormsModule, DatePipe, DecimalPipe, KeyValuePipe, ValidationComponent, RouterLink, PathwayFindingsComponent, CountrySelectComponent, OptionSelectComponent, ResearchReportComponent, ResearchActivityComponent],
   templateUrl: './intake.component.html',
   styleUrls: ['./intake.component.css', './assessment-workspace.css'],
 })
@@ -51,6 +51,7 @@ export class IntakeComponent implements OnInit, OnDestroy {
   }
   async showOutput(index: number) {
     this.outputStep = index;
+    this.revealStep();
     this.clearPreview();
     const id = this.research?.id;
     if (index !== 2 || !id) return;
@@ -76,6 +77,14 @@ export class IntakeComponent implements OnInit, OnDestroy {
     requested: 'Expert requested', assigned: 'Reviewer assigned', in_review: 'In review', information_required: 'Reply needed', validated: 'Expert report ready' };
   query = '';
   region = false;
+  private otherTarget='';
+  switchTarget() {
+    const previous=String(this.draft?.fields['target'] ?? '');
+    this.region=!this.region;
+    this.edit('target',this.otherTarget);
+    this.otherTarget=previous;
+    requestAnimationFrame(()=>document.getElementById('oi-target')?.focus());
+  }
   invalidKey = '';
   dirty = false;
 
@@ -95,8 +104,43 @@ export class IntakeComponent implements OnInit, OnDestroy {
     this.step = index;
     this.invalidKey = '';
     this.message = '';
-    document.getElementById('oi-top')?.scrollIntoView({ block: 'start' });
+    this.revealStep();
   }
+  private revealStep(focus=true) {
+    requestAnimationFrame(()=>{
+      if(this.destroyed) return;
+      const current=document.querySelector<HTMLElement>('app-opportunity-intake .oi-steps [aria-current]');
+      if(focus) {
+        document.getElementById('oi-step-title')?.focus({preventScroll:true});
+        window.scrollTo({top:0});
+      }
+      if(current && current.parentElement && current.parentElement.scrollWidth>current.parentElement.clientWidth) {
+        const nav=current.parentElement;
+        nav.scrollLeft+=current.getBoundingClientRect().left-nav.getBoundingClientRect().left-(nav.clientWidth-current.offsetWidth)/2;
+      }
+    });
+  }
+  get requiredFields() {
+    const values=this.draft?.fields ?? {};
+    return (this.fields[this.step] ?? []).filter(f=>applies(f,values) &&
+      (f.required || (f.key==='idea' && values['mode']==='Focused Opportunity Assessment')));
+  }
+  get completedFields() {
+    const values=this.draft?.fields ?? {};
+    return this.requiredFields.filter(f=>!intakeError(f,values[f.key],values,true)).length;
+  }
+  readonly groups:Record<string,string>={
+    mandate:'Experience and capabilities',size:'Project scale and timing',relationships:'Partnerships and constraints',
+    sectors:'Research priorities',contribution:'Resources for preparation',
+  };
+  readonly hints:Record<string,string>={
+    mandate:'Describe a completed project, your role and the results. Select a document below that supports this experience.',
+    relationships:'Name the parties and describe what you have done together. Distinguish discussions from signed agreements.',
+    constraints:'Include any limits on where you can operate, borrow or invest.',
+    excluded:'Select only routes you want to rule out. Leave blank to keep all routes in scope.',
+    sectors:'Choose any that apply, or leave blank for a broader search.',
+    idea:'Describe the problem, location, people affected and any work already completed.',
+  };
   readonly applies = applies;
   prefill?: Prefill;
   draft?: IntakeDraft;
@@ -108,12 +152,14 @@ export class IntakeComponent implements OnInit, OnDestroy {
   scanLanguage='English';
   readonly languages:Record<string,string>={English:'eng',Español:'spa',Français:'fra','العربية':'ara','Русский':'rus','简体中文':'chi_sim','Tiếng Việt':'vie'};
   readonly scanLanguages=Object.keys(this.languages).map(label=>({label,value:label}));
-  get localPdfs() {
+  get sampledDocuments() {
     const draft=this.draft;
     if (!draft) return [];
     return [...new Set(draft.selected)].map(id=>draft.documents.find(d=>d.id===id))
-      .filter((d):d is IntakeDocument=>!!d && /\.(pdf|docx|xlsx|csv)$/i.test(d.name)).slice(0,4)
-      .filter(d=>d.assessmentUpload && /\.pdf$/i.test(d.name) && d.size<=8*1024*1024);
+      .filter((d):d is IntakeDocument=>!!d && /\.(pdf|docx|xlsx|csv)$/i.test(d.name)).slice(0,4);
+  }
+  get localPdfs() {
+    return this.sampledDocuments.filter(d=>d.assessmentUpload && /\.pdf$/i.test(d.name) && d.size<=8*1024*1024);
   }
 
   async localScan() {
@@ -140,14 +186,26 @@ export class IntakeComponent implements OnInit, OnDestroy {
   research: InstitutionalResearch | null = null;
   private refreshTimer?: ReturnType<typeof setTimeout>;
   private destroyed = false;
+  private readonly host=inject(ElementRef<HTMLElement>);
+  private headerObserver?:ResizeObserver;
 
   ngOnDestroy() {
     this.clearPreview();
     this.destroyed = true;
+    this.headerObserver?.disconnect();
     clearTimeout(this.refreshTimer);
   }
 
-  ngOnInit() { void this.load(); }
+  ngOnInit() {
+    const header=document.querySelector<HTMLElement>('.layout-header');
+    if(header) {
+      this.headerObserver=new ResizeObserver(()=>{
+        this.host.nativeElement.style.setProperty('--oi-header-height',`${header.offsetHeight}px`);
+      });
+      this.headerObserver.observe(header);
+    }
+    void this.load();
+  }
 
   editions: import('../../models/opportunity-review').ResearchEdition[] = [];
 
@@ -200,6 +258,7 @@ export class IntakeComponent implements OnInit, OnDestroy {
       this.confirmed = !!this.draft.consent_at;
       this.dirty = false;
       const target = String(this.draft.fields['target'] ?? '');
+      this.otherTarget='';
       this.region = !!target && !COUNTRY_NAMES.includes(target);
       this.goTo(this.confirmed ? 3 : 0);
       this.research = null;
@@ -210,6 +269,7 @@ export class IntakeComponent implements OnInit, OnDestroy {
   edit(key: string, value: string | string[]) {
     if (!this.draft) return;
     this.dirty = true;
+    if(this.message==='Draft saved.') this.message='';
     if (this.invalidKey === key) { this.invalidKey = ''; this.message = ''; }
     this.draft.fields[key] = value;
     this.draft.origins[key] = 'user_input';
@@ -261,6 +321,7 @@ export class IntakeComponent implements OnInit, OnDestroy {
       this.localReadings=[];
       this.scanStatus='';
       this.message = 'Evidence selection and consent recorded. Research has not started.';
+      this.revealStep();
     });
   }
 
@@ -280,7 +341,10 @@ export class IntakeComponent implements OnInit, OnDestroy {
     try {
       const state = await this.api.opportunityRequest<InstitutionalResearch | null>(`assessments/${draft.id}/research`);
       if (this.destroyed || draft !== this.draft || !draft.consent_at) return;
-      if (state?.result && !this.research?.result) this.outputStep = 1;
+      if (state?.result && !this.research?.result) {
+        this.outputStep = 1;
+        this.revealStep(false);
+      }
       this.research = state;
       if (state?.status === 'queued' || state?.status === 'running') {
         this.refreshTimer = setTimeout(() => void this.refreshResearch(), 5000);

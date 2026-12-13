@@ -3,6 +3,7 @@ import type { IntakeValues } from '../../src/app/models/opportunity-intake';
 import type { RouteRule } from '../../src/app/models/opportunity-workflow';
 import { screenLandscape } from './analysis';
 import { officialRoutes } from './funding';
+import { profiles } from './funding-profiles';
 import { structuredResearch, type ResearchProviders, TemporaryResearchError } from './structured-research';
 
 type Funding = NonNullable<ResearchOutput['funding']>;
@@ -18,6 +19,11 @@ const schema = {
 export function shortlist(funding:Funding, portfolio:Portfolio, rules:RouteRule[], country:string|null, preferences:IntakeValues) {
   const landscape = screenLandscape(rules,country,preferences,portfolio.concepts.map(c=>c.readiness).filter(Boolean));
   const byName = new Map(landscape.map(r=>[r.route,r]));
+  if(funding.research) funding.research=funding.research.filter(p=>byName.has(p.route));
+  if(funding.calls) {
+    funding.calls=funding.calls.filter(c=>byName.has(c.route));
+    for(const call of funding.calls) if(byName.get(call.route)?.fit==='excluded_by_user') call.status='excluded by user';
+  }
   funding.criteria = funding.criteria.filter(c=>byName.has(c.route));
   funding.matrix = funding.matrix.filter(row=>byName.has(row.route));
   for (const row of funding.matrix) {
@@ -48,9 +54,21 @@ export function shortlist(funding:Funding, portfolio:Portfolio, rules:RouteRule[
   // Rank whole routes after maturity checks, so the same ten are compared
   // across concepts. Matched filters break ties, never establish eligibility.
   const ranks=new Map<string,number>();
+  const instrumentFamilies=[/\b(?:debt|loans?|lending)\b/i,/\bequity\b/i,/\bgrants?\b/i,
+    /\bguarantees?\b/i,/\bconcessional\b/i,/\binsurance\b/i,/\bbonds?\b/i];
   for (const row of funding.matrix) {
     const matches=Object.values(byName.get(row.route)!.filters).filter(value=>value==='Matched').length;
-    const rank=row.exclusion?0:row.complete_terms?10+matches:1;
+    const sectors=preferences['sectors'];
+    const profile=profiles.get(row.route);
+    const relevant=profile?.topics?.some(t=>Array.isArray(sectors) && sectors.includes(t));
+    const hypotheses=portfolio.concepts.find(c=>c.id===row.concept_id)?.finance_hypotheses;
+    const product=row.purpose ?? byName.get(row.route)!.filters.instrument;
+    const instrumentMatch=!row.complementary_only && instrumentFamilies.some(pattern=>
+      pattern.test(product) && hypotheses?.some(h=>pattern.test(h.instrument)));
+    // Sector affinity is a tie-breaker, not an eligibility rule. Keep room for
+    // finance when numerous advisory partners share the same theme.
+    const affinity=(relevant?1:0)+(instrumentMatch?1:0)-(profile?.mode==='partner' ? 0.5 : 0);
+    const rank=row.exclusion ? 0 : row.complete_terms ? 10+matches+affinity : 1;
     ranks.set(row.route,Math.max(rank,ranks.get(row.route) ?? 0));
   }
   if (ranks.size>10) {
@@ -86,12 +104,15 @@ For rationale, change and next: no digits, URLs, names or words containing appro
 Only use supplied verified criteria for the concept's listed routes. Respect excluded instruments.
 Where justified by documentary evidence and proposed instruments, assess both parts of a complementary
 structure separately: IFC private capital and blending principles, or preparation support and the simplified
-process. Do not treat risk cover or preparation as implementation capital. Do not force any pairing.
+process. Never present complementary partners, risk cover, technical assistance or preparation as investment capital.
+Do not assume that a programme is open. Do not force any pairing.
 Cite a criterion_id and the concept's capability_id. Copy an exact
 continuous excerpt from that capability showing a relevant activity. Explain a possible fit as a hypothesis,
 a required change and a lawful internal next verification action. Owner must be client, avera or local_expert.
 Never imply eligibility, approval, guaranteed support, government interest or contact. No figures or names in narrative fields.`,
-      schema,{concepts,criteria:criteria.map(({id,route,quote})=>({id,route,quote})),excluded,capabilities:portfolio.capabilities}, content=>{
+      schema,{concepts,criteria:criteria.map(({id,route,quote})=>({id,route,quote})),
+        complementary_only:[...new Set(candidates.filter(r=>r.complementary_only).map(r=>r.route))],
+        excluded,capabilities:portfolio.capabilities}, content=>{
         const rows = JSON.parse(content).assessments;
         if (!Array.isArray(rows) || rows.length>5) throw new Error('Invalid pathway analysis.');
         const seen = new Set<string>();

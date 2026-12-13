@@ -43,6 +43,11 @@ function answer(name,data,scenario) {
       return {checks:data.claims.map(({id,kind,refs})=>({id,verdict:'direct',
         passage:scenario==='fabricated' && kind==='role'?'Unrelated invented evidence.':data.passages[refs[0]],
         criterion:kind==='pathway'?data.passages[refs[1]]:''}))};
+    case 'pilot_gates':
+      return {rows:data.concepts.flatMap(c=>Object.entries(data.options).map(([gate,options])=>({
+        concept:c.id,gate,state:options[0],reason:'Private synthetic gate rationale.',
+        references:[scenario==='bad-editor'?'invalid-id':c.evidence[0].id],
+      })))};
     case 'report_narrative':
       if(scenario==='bad-editor') return Object.fromEntries(Object.keys(data).map(section=>[section,[999]]));
       return Object.fromEntries(Object.entries(data).map(([section,options])=>[section,options.slice(0,3).map(o=>o.index)]));
@@ -58,6 +63,10 @@ for(const scenario of ['primary','fallback','exhausted','fabricated','missing-po
       if(href==='https://unfccc.int/NDCREG') return new Response('<table></table>');
       if(href===url) return new Response(scenario==='missing-policy'?'Publication withdrawn':Object.values(policy).join('. '));
       if(href.startsWith('https://search.worldbank.org/')) return Response.json({projects:{}});
+      if(href==='https://www.rockefellerfoundation.org/our-grants/')
+        return new Response('The Rockefeller Foundation does not accept unsolicited grants proposals.');
+      if(href==='https://climatepromise.undp.org/what-we-do/areas-of-work/climate-finance')
+        return new Response('Under the Climate Promise, UNDP helps countries make the most out of existing national finance to set up innovative forms of finance, such as green bonds.');
       if(href.startsWith('https://www.adaptation-fund.org/'))
         return new Response('Only institutions accredited by the Adaptation Fund may receive funding for adaptation projects');
       if(init?.method!=='POST') return new Response(null,{status:503});
@@ -126,7 +135,9 @@ for(const scenario of ['primary','fallback','exhausted','fabricated','missing-po
     }
     const {status,result}=await call(`${path}/research`);
     assert.equal(status,'completed');
-    assert.equal(db.prepare('SELECT input FROM opportunity_research').get().input,'{}');
+    const stored=JSON.parse(db.prepare('SELECT input FROM opportunity_research').get().input);
+    assert.deepEqual(Object.keys(stored),['missing-policy','fabricated','bad-editor'].includes(scenario)?[]:['gateSnapshot']);
+    assert.doesNotMatch(JSON.stringify(result),/gateSnapshot|Private synthetic gate/);
     assert.match(await call(`reports/${job.id}/export`),/^%PDF/);
     assert.deepEqual(await call(`reports/${job.id}/export?format=json`),result);
     if(scenario==='missing-policy') {
@@ -141,10 +152,44 @@ for(const scenario of ['primary','fallback','exhausted','fabricated','missing-po
     assert.equal(result.intelligence.versions.model.includes('gemini'),scenario==='fallback');
     assert.equal(result.portfolio.concepts.length,1,calls.join(', '));
     const concept=result.portfolio.concepts[0];
+    if(scenario==='primary') {
+      db.exec(`INSERT INTO users(id,username,email,status,role,created_at,updated_at)
+        VALUES ('rev','rev','rev@example.invalid','active','expert',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`);
+      db.prepare("INSERT INTO staff_sessions VALUES (?, 'rev', NULL, datetime('now','+1 hour'))")
+        .run(createHash('sha256').update('rev').digest('hex'));
+      db.prepare(`INSERT INTO opportunity_tasks(research_id,organisation_id,created_by,reviewer_id,status,scope)
+        SELECT id,organisation_id,created_by,'rev','in_review','{}' FROM opportunity_research WHERE id=?`).run(job.id);
+      const request=(body,token='rev')=>worker.fetch(new Request(`https://test.invalid/api/admin/opportunity-reviews/${job.id}${body?'/timing':''}`,{
+        method:body?'POST':'GET',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(body)}),env);
+      const before=await (await request()).json();
+      assert.equal(before.blindGates,true,before.error);
+      assert.doesNotMatch(JSON.stringify(before),/Private synthetic gate|gateSnapshot/);
+      const timing={manual:60,assisted:25,confirmed:true};
+      assert.equal((await request(timing)).status,409);
+      const gates=Object.fromEntries(stored.gateSnapshot.rows.map(r=>[r.gate,r.state]));
+      assert.equal(Object.keys(gates).length,7);
+      const publish=(v,legal)=>db.prepare(`INSERT INTO opportunity_reviews(research_id,version,reviewer,decision,rationale,assessment,scoring)
+        VALUES (?,?,'rev','hold','test','test',?)`).run(job.id,v,JSON.stringify({details:{concepts:[{id:concept.id,gates:{...gates,legal}}]}}));
+      publish(1,'fail');
+      publish(2,'pending');
+      assert.equal((await request({...timing,assisted:0})).status,400);
+      assert.equal((await request(timing)).status,201);
+      assert.equal((await request({...timing,manual:120})).status,409);
+      const {pilot}=await (await request()).json();
+      assert.deepEqual(pilot.matchingGates,[6,7]);
+      assert.deepEqual(pilot.researchMinutes,[25,60]);
+      assert.equal(pilot.comparisons.find(r=>r.gate==='legal').expert,'fail');
+      assert.equal((await request(undefined,'sim')).ok,false);
+      assert.deepEqual(await call(`reports/${job.id}/export?format=json`),result);
+    }
     assert.equal(concept.score.final_score,null);
     assert.equal(result.intelligence.narrative_mode,scenario==='bad-editor'?'evidence_only':'model_assisted');
     assert.equal(Object.keys(result.intelligence.narrative).length,7);
     assert.equal(result.intelligence.roadmap.length,4);
+    assert.equal(result.intelligence.landscape.length,79);
+    assert.match(result.intelligence.landscape.find(r=>r.route==='Rockefeller Foundation').reason,/Restricted access/);
+    assert.ok(!result.funding.matrix.some(r=>r.route==='Rockefeller Foundation'));
+    assert.ok(result.funding.matrix.find(r=>r.route.includes('(UNDP)'))?.complementary_only);
     assert.deepEqual(result.evidence_checks.map(c=>c.kind),['role','policy','dimension','pathway']);
     if(scenario==='fabricated') {
       assert.ok(result.evidence_checks.every(c=>c.outcome==='unchecked'));

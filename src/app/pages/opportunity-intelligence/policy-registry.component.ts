@@ -26,6 +26,11 @@ export class PolicyRegistryComponent implements OnInit, OnDestroy {
   @ViewChild('editor') editor!: NgForm;
   readonly statuses = ['adopted','proposed','superseded','disputed'].map(value => ({ value, label: value }));
   sources: RegistrySource[] = [];
+  sourceQuery='';
+  get visibleSources() {
+    const term=this.sourceQuery.trim().toLowerCase();
+    return this.sources.filter(s=>[s.country,s.title,s.section,s.issuer,s.status].join(' ').toLowerCase().includes(term));
+  }
   source = blankSource();
   busy = false;
   message = '';

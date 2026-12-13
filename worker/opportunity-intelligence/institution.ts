@@ -74,7 +74,8 @@ function validate(content: string, sources: InstitutionSource[]) {
         return {category:item.category,source_id:source.id,origin:source.origin,excerpt:context};
       }
       const thirdParty=/\b(?:our |the )?(?:partners?|contractors?|consultants?|borrowers?|suppliers?|affiliates?|subsidiar(?:y|ies))\s+(?:alone\s+)?(?:(?:has|have|had|will)\s+)?(?:finance|manage|implement|deliver|operate|administer|issue|fund|provide|build|built|lend|lent|originate)\w*\b/i;
-      if (ambiguous || thirdParty.test(context) ||
+      const delegated=/\b(?:managed|implemented|delivered|financed|operated|administered|originated|built)\s+(?:solely\s+|exclusively\s+)?by\s+(?:(?:our|the|a|an|its|external|local)\s+)*(?:partners?|contractors?|consultants?|borrowers?|suppliers?|affiliates?|subsidiar(?:y|ies))\b/i;
+      if (ambiguous || thirdParty.test(context) || delegated.test(context) ||
           /\b(?:not|never|cannot|unable|prohibited|no (?:prior |direct )?(?:experience|authority|capacity|mandate)|(?:plans?|intends?|aims?|hopes?|seeks?|aspires?) to|would like to|subject to approval|doesn['’]t|hasn['’]t|will (?:start|begin)|no (?:tiene|cuenta|puede|ha|hemos|gestiona|financia)|pretende|aspira a|ne (?:dispose|peut) pas|n['’]a (?:jamais|pas))\b/i.test(context) ||
           /(?:未曾|尚未|计划将|не осуществля|не имеем|لم نقم|لا نملك|chưa từng)/iu.test(context)) {
         return {category:'unverified_capability',source_id:source.id,origin:source.origin,excerpt:context};

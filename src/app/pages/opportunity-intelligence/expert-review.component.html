@@ -70,24 +70,37 @@
   <button [disabled]="busy" (click)="editCatalog()">Load current rules</button>
   @if (catalog; as cat) {
     <p>Version {{ cat.version }} · Use comma-separated values, ISO alpha-2 countries and exact intake options. Blank means unknown.</p>
-    <button (click)="addRule()">Add pathway</button>
-    @for (rule of cat.routes; track rule) {
-      <details><summary>{{ rule.category }} · {{ rule.route || 'New pathway' }}</summary>
+    <div class="oi-results">
+      <input type="search" aria-label="Search funding rules" placeholder="Search pathways, instruments or categories" [(ngModel)]="taxonomyQuery">
+      <span role="status">{{ visibleRules.length }} of {{ cat.routes.length }} pathways</span>
+      <button [disabled]="busy || cat.routes.length >= 100" (click)="addRule()">Add pathway</button>
+      <button class="primary" [disabled]="busy" (click)="editCatalog(true)">Publish taxonomy revision</button>
+    </div>
+    @if (availableRoutes.length) {
+      <details>
+        <summary>Missing base pathways · {{ availableRoutes.length }}</summary>
+        <ul>@for (rule of availableRoutes; track rule.route) { <li>{{ rule.route }}</li> }</ul>
+        <button [disabled]="busy || cat.routes.length + availableRoutes.length > 100" (click)="importRoutes()">Add missing pathways to draft</button>
+      </details>
+    }
+    @for (rule of visibleRules; track rule) {
+      <details [open]="rule===newRule"><summary>{{ rule.route || 'New pathway' }} <small>{{ rule.category }}</small></summary>
+        <div class="oi-grid">
         <label class="oi-field">Route<input [(ngModel)]="rule.route"></label>
         <label class="oi-field">Category<input [(ngModel)]="rule.category"></label>
         <label class="oi-field">Operation<input [(ngModel)]="rule.operation"></label>
         <label class="oi-field">Instrument or client exclusion category<input [(ngModel)]="rule.instrument"></label>
-        <label class="oi-field">Source URL<input [(ngModel)]="rule.source"></label>
-        <label class="oi-field">Verified criterion excerpt<textarea maxlength="1200" [(ngModel)]="rule.quote"></textarea></label>
+        <label class="oi-field oi-wide">Source URL<input type="url" placeholder="https://" [(ngModel)]="rule.source"></label>
+        <label class="oi-field oi-wide">Verified criterion excerpt<textarea maxlength="1200" [(ngModel)]="rule.quote"></textarea></label>
         <label class="oi-field">Verification question<input [(ngModel)]="rule.question"></label>
         <label class="oi-field">Reverify by<input type="date" [(ngModel)]="rule.validUntil"></label>
         @for (key of ruleLists; track key) {
           <label class="oi-field">{{ key }}<input [value]="rule[key].join(', ')" (change)="rule[key]=split($any($event.target).value)"></label>
         }
-        <button (click)="cat.routes.splice($index,1)">Remove from next version</button>
+        </div>
+        <button class="oi-remove" (click)="removeRule(rule)">Remove from next version</button>
       </details>
-    }
-    <button class="primary" [disabled]="busy" (click)="editCatalog(true)">Publish taxonomy revision</button>
+    } @empty { <p>No matching pathways. <button (click)="taxonomyQuery=''">Clear search</button></p> }
   }
 </details>
 }
@@ -100,10 +113,41 @@
       @for (name of editable ? steps : steps.slice(0,2); track name) {
         <button [attr.aria-pressed]="step === name" (click)="step = name">{{ name }}
           @if (name === 'Evidence' && pendingClaims) { <strong>{{ pendingClaims }} pending</strong> }
+          @if (name === 'Concepts' && pendingGates) { <strong>{{ pendingGates }} pending</strong> }
+          @if (name === 'Financing' && pendingRoutes) { <strong>{{ pendingRoutes }} pending</strong> }
         </button>
       }
     </nav>
     <div [hidden]="step !== 'Request'">
+    @if (report.pilot; as pilot) {
+      <h3>Private pilot measurements · §14.3</h3>
+      <p>Compared with the first published review. Later changes do not affect these results. Consent is recorded separately.</p>
+      @if (pilot.matchingGates; as pair) {
+        <details><summary>Gate agreement · {{ pair[0] }} / {{ pair[1] }} ({{ (100*pair[0]/pair[1]).toFixed(1) }}%) · target ≥85%</summary>
+          <p>{{ pilot.snapshot?.model }} · {{ pilot.snapshot?.version }} · {{ pilot.snapshot?.created_at }}</p>
+          @for (row of pilot.comparisons; track $index) {
+            <blockquote><strong>{{ row.concept }} · {{ row.gate.replaceAll('_',' ') }} · {{ row.state === row.expert ? 'Match' : 'Difference' }}</strong>
+              <p>AI: {{ row.state }} · Expert v1: {{ row.expert }}</p>
+              {{ row.reason }} {{ row.references.join(', ') }}</blockquote>
+          }
+        </details>
+      } @else { <p>No complete independent AI gate snapshot for this edition.</p> }
+      @if (pilot.researchMinutes; as time) {
+        <p>Manual: {{ time[1] }} min · Assisted: {{ time[0] }} min · Time reduction: {{ (100*(time[1]-time[0])/time[1]).toFixed(1) }}% · target ≥50%</p>
+      } @else {
+        <details><summary>Record initial research time</summary>
+          <p>Enter observed work time for the same initial assessment, including verification. Exclude waiting for client replies and subsequent revisions. This record cannot be edited.</p>
+          <label class="oi-field">Manual minutes<input type="number" min="1" max="100000" [(ngModel)]="manualMinutes"></label>
+          <label class="oi-field">AI-assisted minutes<input type="number" min="1" max="100000" [(ngModel)]="assistedMinutes"></label>
+          <label><input type="checkbox" [(ngModel)]="sameScope"> Both measurements used the same evidence, scope and deliverable.</label>
+          <button [disabled]="busy || !sameScope || !manualMinutes || !assistedMinutes" (click)="recordTiming(report)">Save paired times</button>
+        </details>
+      }
+      @if (pilot.matchingGates || pilot.researchMinutes) {
+        <label class="oi-field">Anonymous pilot case number<input type="number" min="1" max="9999999999" [(ngModel)]="caseNumber"></label>
+        <button [disabled]="!caseNumber || busy" (click)="exportPilot(report)">Download measured counts (JSON)</button>
+      }
+    }
     <h3>Client request</h3>
     @if (report.output.intelligence?.flags?.length) {
       <details open><summary>Evidence and narrative checks</summary>
@@ -161,18 +205,27 @@
     @for (claim of model.claims; track $index; let i = $index) {
       <details><summary>{{ report.output.findings[i].category }} · {{ report.output.findings[i].source_id }} · {{ claim.action || 'Pending' }}</summary>
         <blockquote class="oi-transcript" dir="auto">{{ report.output.findings[i].excerpt }}</blockquote>
-        <p>{{ report.output.findings[i].origin }}</p>
+        <p>{{ report.output.findings[i].origin.replaceAll('_',' ') }}
+          @if (sourceName(report.output.findings[i].source_id); as file) { · {{ file }} }
+        </p>
         @if (report.output.findings[i].origin === 'unverified_scan') {
           <p>Check amounts, signs, units and years against the original page. A review note is required even if you accept the transcription.</p>
         }
         <app-option-select [overlay]="true" ariaLabel="Claim action" [options]="actions" [(ngModel)]="claim.action" />
         @if (claim.action === 'Modify') { <label class="oi-field">Revised claim<textarea [(ngModel)]="claim.replacement"></textarea></label> }
-        <label class="oi-field">Review note<textarea [(ngModel)]="claim.note"></textarea></label>
+        @if (claim.action === 'Request client information') {
+          <p>Ask the client for clarification in the Request section, then resolve this claim before publishing.</p>
+          <button type="button" (click)="reviewSection('Request',sections)">Go to request</button>
+        }
+        <label class="oi-field">Review note {{ claim.action === 'Accept' && report.output.findings[i].origin !== 'unverified_scan' ? '(optional)' : '(required)' }}<textarea maxlength="4000" [(ngModel)]="claim.note"></textarea></label>
       </details>
     }
     </div>
     <div [hidden]="step !== 'Concepts'">
     <h3>Concept decisions</h3>
+    @if (report.blindGates) {
+      <p>Assess each gate independently. Use pending for missing evidence or not initiated when no ownership process is documented. AI proposals remain hidden until first publication.</p>
+    }
     @for (item of model.concepts; track item.id) {
       <details><summary>{{ item.id }} · {{ item.status }}</summary>
         <label class="oi-field">Rank<input type="number" min="1" [max]="model.concepts.length" [(ngModel)]="item.rank"></label>
@@ -188,11 +241,11 @@
     <div [hidden]="step !== 'Financing'">
     @if (report.output.funding?.matrix?.length) {
       <h3>Pathway decisions</h3>
-      <p>Review every pathway. Leave all routes conditional or excluded if none is supported as primary or alternative.</p>
+      <p>Record a decision, rationale and owner for each pathway. Leave all routes conditional or excluded if none is supported as primary or alternative.</p>
     }
     @for (row of report.output.funding?.matrix; track $index) {
         @if (designation(row.concept_id,row.route); as route) {
-          <details><summary>{{ row.concept_id }} · {{ row.route }} · {{ route.fitAction || 'Pending' }} @if (route.fitAction) { · {{ route.designation }} }</summary>
+          <details><summary>{{ row.concept_id }} · {{ row.route }} · {{ route.fitAction || 'Pending' }} @if (route.fitAction) { · {{ route.designation }} @if (!route.owner.trim() || !route.conditions.trim()) { · Details pending } }</summary>
           <p>Preliminary fit: {{ row.fit.replaceAll('_',' ') }}</p>
           @if (row.exclusion || row.fit === 'excluded_by_user' || row.fit === 'not_applicable') {
             <p>Existing exclusion retained. {{ row.exclusion?.reason }}</p>
@@ -274,18 +327,25 @@
       </div>
       <div [hidden]="step !== 'Assessment'">
       <h3>Expert assessment</h3>
+      @if (pendingClaims || pendingRoutes) {
+        <div class="oi-results">
+          @if (pendingClaims) { <button type="button" (click)="reviewSection('Evidence',sections)">Review evidence · {{ pendingClaims }} pending</button> }
+          @if (pendingRoutes) { <button type="button" (click)="reviewSection('Financing',sections)">Review financing · {{ pendingRoutes }} pending</button> }
+        </div>
+      }
       <div class="oi-field">Expert disposition<app-option-select [overlay]="true" ariaLabel="Expert disposition" required [disabled]="busy" name="decision" [(ngModel)]="decision" [options]="decisions" /></div>
       <label class="oi-field">Assessment, evidence references, overrides and remaining uncertainties
         <textarea required maxlength="20000" name="assessment" [(ngModel)]="assessment"></textarea></label>
       <label class="oi-field">Reason for this decision or change
         <textarea required maxlength="4000" name="reason" [(ngModel)]="rationale"></textarea></label>
       @if (editor.invalid) { <p>Complete the disposition, assessment and reason, including evidence for any score corrections or financing findings.</p> }
-      <button type="submit" class="primary" [disabled]="editor.invalid">Publish expert version to applicant</button>
+      <button type="submit" class="primary" [disabled]="editor.invalid || !!pendingClaims || !!pendingRoutes">Publish expert version to applicant</button>
       <p role="status">{{ message }}</p>
       </div>
     </form>
     <footer><button (click)="save()">Save review draft</button>
-      @if (step !== 'Assessment') { <button (click)="step = steps[steps.indexOf(step)+1]; sections.scrollIntoView()">Next: {{ steps[steps.indexOf(step)+1] }} →</button> }
+      @if (step !== 'Request') { <button (click)="reviewSection(steps[steps.indexOf(step)-1],sections)">← {{ steps[steps.indexOf(step)-1] }}</button> }
+      @if (step !== 'Assessment') { <button (click)="reviewSection(steps[steps.indexOf(step)+1],sections)">Next: {{ steps[steps.indexOf(step)+1] }} →</button> }
     </footer>
     }
   </section>

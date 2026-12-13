@@ -46,6 +46,14 @@ export class MyOpportunitiesComponent implements OnInit {
     void this.api.reportFile(id,false,review?.version).catch(e => this.error = e.message);
   }
   opportunities: Opportunity[] = [];
+  query='';
+  repliesOnly=false;
+  get visibleOpportunities() {
+    if(this.detail) return this.opportunities;
+    const term=this.query.trim().toLowerCase();
+    return this.opportunities.filter(item=>(!this.repliesOnly || item.review_status==='information_required') &&
+      [item.title,item.country,item.decision,item.readiness].join(' ').replaceAll('_',' ').toLowerCase().includes(term));
+  }
   edition?: ResearchEdition;
   busy = false;
   error = '';

@@ -1,3 +1,6 @@
+<div class="oi-print-title"><h2>AI Research Report · Preliminary</h2>
+  <p>{{ result.intelligence?.institution }} · {{ sections[active].title }} · Current view only. Download the PDF for the complete report.</p>
+</div>
 <ng-template #structures let-id>
   @for (structure of result.intelligence?.concept_strategies?.[id]?.structures; track structure.title) {
     <article class="oi-structure">
@@ -393,6 +396,23 @@
 }
 @if (active === 3 && result.funding; as funding) {
   <h3>Preliminary financing pathway screening</h3>
+  @if (funding.calls?.length) {
+    <h3>Specific calls for proposals</h3>
+    <p>Snapshot at the time of research. Confirm any amendments, applicant rules and submission cut-off on the official site. Dates do not establish eligibility or availability.</p>
+    @for (call of funding.calls; track call.title) {
+      <details>
+        <summary>{{ call.title }} · {{ call.status }}
+          @if (call.deadline) { · {{ call.deadline | date:'d MMM y, HH:mm':'UTC' }} UTC }
+        </summary>
+        <p>Checked {{ call.checked_at | date:'d MMM y, HH:mm':'UTC' }} UTC</p>
+        @for (issue of call.outstanding; track issue) { <p class="oi-note">Verification pending · {{ issue }}</p> }
+        @for (item of call.evidence; track item.label) {
+          <blockquote><a [href]="item.source" target="_blank" rel="noopener noreferrer">{{ item.label }}</a><br>{{ item.quote }}</blockquote>
+        }
+        @for (url of call.sources; track url) { <p><a [href]="url" target="_blank" rel="noopener noreferrer">{{ url }}</a></p> }
+      </details>
+    }
+  }
   @if (result.intelligence; as info) {
     <p>Shortlisted for assessment: {{ info.shortlisted?.join(', ') || 'None' }}</p>
     <p>{{ info.strategy }}</p>
@@ -400,12 +420,38 @@
       <ng-container [ngTemplateOutlet]="structures" [ngTemplateOutletContext]="{$implicit:concept.id}" />
     }
     <details><summary>Funding landscape · {{ info.landscape.length }} routes</summary>
-      @for (row of info.landscape; track row.route) {
-        <details><summary>{{ row.route }} · {{ row.fit.replaceAll('_',' ') }}</summary>
+      @if (studies.size) {
+        <p>Source checks: {{ completeStudies }} of {{ studies.size }} routes matched all requested passages. A match confirms published wording, not an open call, available capital or eligibility.</p>
+      }
+      <div class="oi-results">
+        <input type="search" aria-label="Find an institution or programme" placeholder="Search institutions, programmes or instruments" [value]="routeQuery" (input)="routeQuery=$any($event.target).value">
+        <span role="status">{{ visibleRoutes.length }} of {{ info.landscape.length }} routes</span>
+        <div class="oi-route-filters" role="group" aria-label="Filter funding routes">
+          @for (filter of routeFilters; track filter) {
+            <button type="button" [attr.aria-pressed]="routeFilter===filter" (click)="routeFilter=filter">{{ filter }}</button>
+          }
+        </div>
+      </div>
+      @for (row of visibleRoutes; track row.route) {
+        <details class="oi-route"><summary>{{ row.route }} <span>{{ row.fit.replaceAll('_',' ') }}</span></summary>
           <p>{{ row.category }} · {{ row.reason }} {{ row.action }}</p>
-          @for (f of row.filters | keyvalue; track f.key) { <p>{{ f.key }}: {{ f.value }}</p> }
+          @if (studies.get(row.route); as study) {
+            <p>{{ study.purpose }} · Checked {{ study.checked_at | date:'mediumDate' }}</p>
+            @for (passage of study.matches; track passage.id) {
+              <blockquote>{{ passage.quote }}<br>
+                <a [href]="passage.source || study.source" target="_blank" rel="noopener noreferrer">[{{ passage.id }}] Published source</a>
+              </blockquote>
+              <p>{{ passage.question }}</p>
+            }
+            @for (question of study.outstanding; track $index) {
+              <p>Not verified · {{ question }}</p>
+            }
+          }
+          <dl class="oi-checks">@for (f of row.filters | keyvalue; track f.key) { <div><dt>{{ f.key }}</dt><dd>{{ f.value }}</dd></div> }</dl>
           @if (row.source) { <a [href]="row.source" target="_blank" rel="noopener noreferrer">Source</a> }
         </details>
+      } @empty {
+        <p>No routes match these filters. <button type="button" (click)="routeQuery=''; routeFilter='All'">Clear filters</button></p>
       }
     </details>
   }

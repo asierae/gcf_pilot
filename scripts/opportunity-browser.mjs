@@ -18,7 +18,14 @@ export async function inspectPortal(worker, env, assessment, signedUrl) {
     },selector);
     violations.push(...issues.map(issue=>`${selector} ${issue}`));
   }
-  const types = {js:'text/javascript', css:'text/css', json:'application/json', html:'text/html', svg:'image/svg+xml'};
+  const types = {js:'text/javascript', css:'text/css', json:'application/json', html:'text/html', svg:'image/svg+xml',woff2:'font/woff2'};
+  async function capture(page,name) {
+    if(process.env.OI_SCREEN_DIR) {
+      await page.evaluate(()=>document.fonts.ready);
+      await page.evaluate(()=>Promise.allSettled(document.getAnimations().filter(a=>a instanceof CSSTransition).map(a=>a.finished)));
+      await page.screenshot({path:`${process.env.OI_SCREEN_DIR}/${name}.png`});
+    }
+  }
   try {
     for (const id of ['one','two','admin','other']) {
       const context = await browser.newContext({viewport:{width:360,height:800},serviceWorkers:'block'});
@@ -26,7 +33,7 @@ export async function inspectPortal(worker, env, assessment, signedUrl) {
       page.setDefaultTimeout(6000);
       await page.addInitScript(user=>{
         sessionStorage.setItem('current_user',JSON.stringify({id:user,username:user,organizationId:user,role:user==='other'?'expert':user==='admin'?'admin':'applicant',name:user}));
-        sessionStorage.setItem('api_token',user);
+        sessionStorage.setItem('api_token',user==='admin' && location.pathname==='/settings/opportunity-reviews'?'reviewer-token':user);
       },id);
       await page.route('**/*',async route=>{
         const request=route.request();
@@ -59,6 +66,13 @@ export async function inspectPortal(worker, env, assessment, signedUrl) {
         await page.getByRole('button',{name:'Research',exact:true}).click();
         await page.getByRole('heading',{name:'Investment committee brief'}).waitFor();
         await audit(page,'app-expert-review');
+        await page.locator('.oi-brief').first().scrollIntoViewIfNeeded();
+        await capture(page,'committee');
+        await page.emulateMedia({media:'print'});
+        assert.ok(await page.locator('.oi-print-title').isVisible());
+        assert.ok(await page.locator('.oi-brief').first().isVisible());
+        assert.ok(!await page.locator('#oi-review-heading').isVisible());
+        await page.emulateMedia({media:'screen'});
         await page.getByRole('button',{name:/Opportunity reviews/}).press('Enter');
         await page.locator('.oi-request button:focus').waitFor();
         assert.ok(await open.evaluate(el=>el===document.activeElement));
@@ -99,6 +113,19 @@ export async function inspectPortal(worker, env, assessment, signedUrl) {
         await registry.getByRole('button',{name:'View saved results'}).click();
         await registry.getByText(/Administrator refresh/).waitFor();
         assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'360px registry overflow');
+        await page.goto(`${origin}/settings/opportunity-reviews`);
+        const review=page.locator('app-expert-review');
+        await review.getByText('Funding taxonomy',{exact:true}).click();
+        await review.getByRole('button',{name:'Load current rules'}).click();
+        const filter=review.getByRole('searchbox',{name:'Search funding rules'});
+        await filter.fill('Africa50');
+        await review.getByText('1 of 79 pathways',{exact:true}).waitFor();
+        await review.locator('summary').filter({hasText:'Africa50'}).click();
+        await review.getByLabel('Route',{exact:true}).fill('Renamed pathway');
+        await review.getByRole('button',{name:'Remove from next version'}).click();
+        await review.getByRole('button',{name:'Clear search'}).click();
+        await review.getByText('78 of 78 pathways',{exact:true}).waitFor();
+        assert.equal(await review.locator('summary').filter({hasText:'Renamed pathway'}).count(),0);
         await context.close();
         continue;
       }
@@ -106,6 +133,12 @@ export async function inspectPortal(worker, env, assessment, signedUrl) {
       const root=page.locator('app-opportunity-intake');
       const newDraft=root.getByRole('button',{name:'New assessment'});
       await newDraft.waitFor();
+      const menu=page.locator('#portal-navigation');
+      assert.equal(await menu.isVisible(),false);
+      await page.getByRole('button',{name:'Expand sidebar'}).click();
+      await menu.waitFor({state:'visible'});
+      await page.getByRole('button',{name:'Collapse sidebar'}).click();
+      await menu.waitFor({state:'hidden'});
       const paths=[`/api/opportunity-intelligence/${assessment}`,`/api/opportunity-intelligence/${assessment}/reports`,signedUrl];
       const responses=await page.evaluate(async urls=>Promise.all(urls.map(async url=>{
         const response=await fetch(url,{headers:{Authorization:`Bearer ${sessionStorage.getItem('api_token')}`}});
@@ -115,6 +148,13 @@ export async function inspectPortal(worker, env, assessment, signedUrl) {
       if (id==='one') {
         await root.locator('button.oi-row').filter({hasText:'Kenya'}).click();
         await root.getByRole('button',{name:'Download test.csv'}).waitFor();
+        await capture(page,'intake-mobile');
+        await page.setViewportSize({width:1440,height:940});
+        await page.evaluate(()=>window.scrollTo(0,0));
+        await page.evaluate(()=>document.querySelector('.sidebar').getBoundingClientRect());
+        await capture(page,'intake-desktop');
+        assert.ok(await root.evaluate(el=>el.clientWidth>900));
+        await page.setViewportSize({width:360,height:800});
       } else {
         await root.getByText('Start your first assessment').waitFor();
         assert.equal(await root.locator('button.oi-row').count(),0);
@@ -137,9 +177,47 @@ export async function inspectPortal(worker, env, assessment, signedUrl) {
         await root.locator('#oi-country').press('Enter');
         await root.locator('.cs-search').press('Escape');
         await root.locator('#oi-country:focus').waitFor();
+        await audit(page,'app-opportunity-intake');
+        await root.locator('#oi-country').click();
+        await root.locator('.cs-search').fill('Ghana');
+        await root.getByRole('option',{name:'Ghana'}).click();
+        const next=root.getByRole('button',{name:'Save and continue'});
+        await next.click();
+        await root.locator('#oi-step-title:focus').filter({hasText:'Market and role'}).waitFor();
+        await root.locator('#oi-target').click();
+        await root.locator('.cs-search').fill('Ghana');
+        await root.getByRole('option',{name:'Ghana'}).click();
+        await next.click();
+        await root.locator('#oi-step-title:focus').filter({hasText:'Opportunity scope'}).waitFor();
+        await root.getByRole('radio',{name:/Focused Opportunity Assessment/}).check();
+        await root.locator('#oi-objective').click();
+        await root.getByRole('option',{name:'Develop an existing project idea'}).click();
+        await next.click();
+        await root.locator('#oi-idea:focus[aria-invalid=true]').waitFor();
+        await root.locator('#oi-idea').fill('Synthetic water project');
+        await next.click();
+        await root.locator('#oi-step-title:focus').filter({hasText:'Confirm evidence'}).waitFor();
+        assert.ok(await root.locator('.oi-steps [aria-current]').evaluate(el=>{
+          const box=el.getBoundingClientRect();
+          return box.left>=0 && box.right<=innerWidth;
+        }));
+        await capture(page,'confirmation');
+        await root.getByRole('button',{name:'Edit Market and role'}).click();
+        await root.locator('#oi-step-title:focus').filter({hasText:'Market and role'}).waitFor();
+        assert.match(await root.locator('#oi-target').innerText(),/Ghana/);
       }
       await audit(page,'app-opportunity-intake');
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'360px viewport overflow');
+      if(id==='one') {
+        await page.goto(`${origin}/my/opportunities`);
+        const cards=page.locator('app-my-opportunities');
+        await cards.locator('.oi-open').first().waitFor();
+        await cards.getByRole('searchbox',{name:'Search opportunities'}).fill('nonexistent project');
+        await cards.getByRole('button',{name:'Clear filters'}).click();
+        await cards.locator('.oi-open').first().waitFor();
+        await audit(page,'app-my-opportunities');
+        await capture(page,'my-opportunities');
+      }
       await context.close();
     }
     assert.deepEqual([...new Set(violations)],[]);

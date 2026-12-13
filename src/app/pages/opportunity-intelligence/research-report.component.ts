@@ -26,6 +26,26 @@ export class ResearchReportComponent implements OnChanges {
   matrices = new Map<string, ReturnType<typeof riskMatrix>>();
   disputed = new Set<string>();
   evidenceLinks = new Map<string,string>();
+  studies = new Map<string,NonNullable<NonNullable<ResearchOutput['funding']>['research']>[number]>();
+  completeStudies = 0;
+  routeQuery = '';
+  routeFilter='All';
+  readonly routeFilters=['All','Shortlisted','Pending checks','Complementary','Excluded'];
+  get visibleRoutes() {
+    const info=this.result.intelligence;
+    const query=this.routeQuery.trim().toLowerCase();
+    return info?.landscape.filter(row=>{
+      const study=this.studies.get(row.route);
+      if(query && ![row.route,row.category,row.source,study?.purpose,row.filters['instrument']].join(' ').toLowerCase().includes(query)) return false;
+      switch(this.routeFilter) {
+        case 'Shortlisted': return info.shortlisted?.includes(row.route);
+        case 'Pending checks': return study && study.outstanding.length>0;
+        case 'Complementary': return study?.mode==='partner';
+        case 'Excluded': return study?.mode==='restricted' || ['excluded_by_user','not_applicable','Excluded for target country'].includes(row.fit);
+        default: return true;
+      }
+    }) ?? [];
+  }
   brief: ReturnType<typeof committeeBrief> = [];
   readonly structureLabels: Record<FinancingStructure['kind'],string> = {
     blended:'Blended finance hypothesis', preparation:'Preparation sequence',
@@ -45,6 +65,10 @@ export class ResearchReportComponent implements OnChanges {
     this.issues = issues.length;
     this.disputed = new Set(issues.filter(v=>v.kind==='role' || v.kind==='policy').map(v=>v.concept_id));
     const { findings, market, portfolio, funding } = this.result;
+    this.routeQuery='';
+    this.routeFilter='All';
+    this.studies=new Map(funding?.research?.map(study=>[study.route,study]));
+    this.completeStudies=funding?.research?.filter(s=>s.matches.length===s.expected).length ?? 0;
     this.evidenceLinks.clear();
     for (const policy of market?.policies ?? []) this.evidenceLinks.set(policy.id,policy.url);
     for (const term of funding?.criteria ?? []) {

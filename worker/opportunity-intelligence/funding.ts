@@ -1,6 +1,10 @@
 import { boundedBytes } from './document-text';
 import { exactCountryCode } from '../../src/app/shared/data/countries';
 import { mandate } from './mandates';
+import { profiles } from './funding-profiles';
+import { callPages, ikiRoute, verifyCalls } from './funding-calls';
+import type { ResearchOutput } from '../../src/app/models/opportunity-review';
+type Funding=NonNullable<ResearchOutput['funding']>;
 
 const source = 'https://www.greenclimate.fund/access-funding/simplified-approval-process';
 const adaptationFund = 'https://www.adaptation-fund.org/apply-funding/';
@@ -85,28 +89,82 @@ const requirements = [
   ])),
 ];
 export function routeTerms(route:string) { return requirements.find(item=>item.route===route); }
-export const officialRoutes = new Set(requirements.map(item=>item.route));
+export const officialRoutes = new Set([...requirements.map(item=>item.route),...profiles.keys()]);
 
 async function publicPage(url: string) {
   try {
-    const response = await fetch(url, { redirect: 'follow', signal: AbortSignal.timeout(10000) });
-    if (!response.ok || (response.url && new URL(response.url).origin!==new URL(url).origin)) return '';
+    const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(10000) });
+    if (!response.ok || (response.url && new URL(response.url).origin!==new URL(url).origin) ||
+        Number(response.headers.get('content-length'))>2*1024*1024) {
+      await response.body?.cancel();
+      return '';
+    }
     return new TextDecoder().decode(await boundedBytes(response, 2 * 1024 * 1024))
-      .replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi,' ');
+      .replace(/<!--[\s\S]*?-->/g, ' ').replace(/<(script|style|template|noscript|del|s)\b[^>]*>[\s\S]*?<\/\1>/gi,' ');
   } catch { return ''; }
 }
 
-export async function researchFunding(concepts: { id: string; title: string }[], country?: string | null) {
+function visibleText(html:string) {
+  return html.replace(/<[^>]+>/g,' ').replace(/&nbsp;/gi,' ').replace(/&#0?39;|&apos;/gi,"'")
+    .replace(/&euro;|&#8364;/gi,'€').replace(/&amp;/gi,'&').replace(/\s+/g,' ');
+}
+
+// At most five active requests. No applicant data or editable URLs leave the Worker.
+async function visitPages(urls:string[],visit:(url:string,html:string)=>void) {
+  const queue=[...new Set(urls)];
+  await Promise.all(Array.from({length:Math.min(5,queue.length)},async()=>{
+    while(queue.length) {
+      const url=queue.shift()!;
+      visit(url,await publicPage(url));
+    }
+  }));
+}
+
+export async function researchProfiles(concepts:{id:string;title:string}[],routes?:Set<string>):Promise<NonNullable<Funding['research']>> {
+  if(!concepts.length) return [];
+  const entries=[...profiles.values()].filter(p=>!routes || routes.has(p.route));
+  const results=new Map<string,NonNullable<Funding['research']>[number]>();
+  await visitPages(entries.map(p=>'https://'+p.page),(source,html)=>{
+    const text=visibleText(html);
+    for (const p of entries.filter(p=>'https://'+p.page===source)) {
+      const checks=p.checks.map(([quote,question],i)=>({id:`${p.id}-${i+1}`,quote,question}));
+      const matches=checks.filter(check=>text.includes(check.quote));
+      results.set(p.route,{route:p.route,source,purpose:p.instrument,mode:p.mode,checked_at:new Date().toISOString(),
+        expected:checks.length,matches,outstanding:checks.filter(c=>!matches.includes(c)).map(c=>c.question)});
+    }
+  });
+  return entries.map(p=>results.get(p.route)!);
+}
+
+export function includeProfiles(funding:Funding,concepts:{id:string;title:string}[],research:NonNullable<Funding['research']>) {
+  funding.research=[...(funding.research ?? []),...research];
+  for(const entry of research) {
+    const {route,source,mode,matches,purpose}=entry;
+    // Neither an institutional mandate nor a restriction is an actionable financing product.
+    if(mode==='context' || mode==='restricted' || !matches.length || matches.length!==entry.expected) continue;
+    if(route===ikiRoute && !funding.calls?.some(c=>c.status==='within published dates')) continue;
+    funding.criteria.push(...matches.map(check=>({...check,route,source})));
+    for(const concept of concepts) funding.matrix.push({concept_id:concept.id,title:concept.title,route,purpose,
+      complementary_only:mode==='partner',complete_terms:true,fit:'Unknown',questions:matches.map(c=>c.question)});
+  }
+}
+
+export async function researchFunding(concepts: { id: string; title: string }[], country?: string | null, coreRoutes?:Set<string>):Promise<Funding> {
+  const plannedChecks=coreRoutes ? requirements.filter(c=>coreRoutes.has(c.route)) : requirements;
   const checked_at = new Date().toISOString();
   const criteria: typeof requirements = [];
   const gaps: string[] = [];
+  let calls:Funding['calls'];
   let listedCountry: string | undefined;
   let ebrdCountry: string | undefined;
   if (concepts.length) {
-    const urls = [...new Set(requirements.map(item => item.source))];
-    if (country) urls.push(ldcList,ebrdMarkets);
-    const checks = await Promise.all(urls.map(async source => {
-      const html = await publicPage(source);
+    const urls = plannedChecks.map(item => item.source);
+    const checkCalls=!coreRoutes || coreRoutes.has(ikiRoute);
+    if(checkCalls) urls.push(...callPages);
+    if (country && plannedChecks.some(c=>c.id==='sccf-a-country')) urls.push(ldcList);
+    if (country && plannedChecks.some(c=>c.route==='EBRD')) urls.push(ebrdMarkets);
+    const checks = new Map<string,string>();
+    await visitPages(urls,(source,html)=>{
       if (source===ebrdMarkets) {
         const list = html.match(/<div\b[^>]*class="country-finder__country-list"[^>]*>([\s\S]*?)<\/ul>/i);
         for (const match of (list?.[1] ?? '').matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/gi)) {
@@ -122,11 +180,15 @@ export async function researchFunding(concepts: { id: string; title: string }[],
         }
         if (!list) gaps.push('UN least developed country list unavailable or unreadable; geographic status unverified.');
       }
-      return { source, text: html.replace(/<[^>]+>/g, ' ').replace(/&nbsp;/gi, ' ').replace(/&#39;|&apos;/gi,"'").replace(/&euro;|&#8364;/gi,'€').replace(/\s+/g, ' ') };
-    }));
-    for (const criterion of requirements) {
-      const page = checks.find(result => result.source === criterion.source);
-      if (page?.text.includes(criterion.quote)) criteria.push(criterion);
+      checks.set(source,visibleText(html));
+    });
+    if(checkCalls) {
+      calls=verifyCalls(checks,new Date().toISOString());
+      if(!calls.some(c=>c.status==='within published dates'))
+        gaps.push('IKI: no complete call window verified. Recheck the current notices before shortlisting.');
+    }
+    for (const criterion of plannedChecks) {
+      if (checks.get(criterion.source)?.includes(criterion.quote)) criteria.push(criterion);
       else gaps.push(`${criterion.route}: published criterion requires re-verification. ${criterion.question}`);
     }
     if (criteria.some(c=>c.route==='EBRD')) {
@@ -135,7 +197,17 @@ export async function researchFunding(concepts: { id: string; title: string }[],
       else gaps.push('EBRD: current investment status for the target market could not be verified. Check the country strategy before further screening.');
     }
   } else gaps.push('No supported concept to screen for financing.');
-  return { checked_at, source, criteria, gaps, matrix: concepts.flatMap(concept =>
+  const research:NonNullable<Funding['research']>=[];
+  if(concepts.length) for(const route of new Set(plannedChecks.map(c=>c.route))) {
+    const planned=requirements.filter(c=>c.route===route);
+    const matches=criteria.filter(c=>c.route===route);
+    const outstanding=planned.filter(c=>!matches.includes(c)).map(c=>c.question);
+    if(route==='EBRD' && !matches.some(c=>c.id==='ebrd-country')) outstanding.push('Verify the current country of operation.');
+    research.push({route,checked_at,source:planned[0].source,purpose:planned[0].type,
+      mode:['MIGA','Blended finance','Project Preparation Facility'].includes(route)?'partner':'finance',
+      expected:planned.length+(route==='EBRD'?1:0),outstanding,matches:matches.map(({id,quote,question,source})=>({id,quote,question,source}))});
+  }
+  const result:Funding = { checked_at, source, criteria, gaps, research, calls, matrix: concepts.flatMap(concept =>
     [...new Set(criteria.map(c => c.route))].map(route => {
       const terms = criteria.filter(c => c.route === route);
       const exclusion = listedCountry && terms.some(c => c.id === 'sccf-a-country') ?
@@ -146,4 +218,6 @@ export async function researchFunding(concepts: { id: string; title: string }[],
         exclusion, complete_terms: terms.length === requirements.filter(c => c.route === route).length + (route==='EBRD'?1:0),
         questions: terms.map(c => c.question) };
     })) };
+  if(!coreRoutes) includeProfiles(result,concepts,await researchProfiles(concepts));
+  return result;
 }

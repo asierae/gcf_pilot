@@ -416,12 +416,33 @@ export function opportunityPdf(output: ResearchOutput, revision: number, review?
     heading('08   Funding landscape',true);
     distribution('Preliminary pathway fit',funding.matrix.map(r=>r.fit));
     narrative('funding_landscape_summary');
+    if(funding.calls?.length) {
+      subhead('Specific calls for proposals');
+      paragraph('Snapshot only. Check for amendments and confirm applicant rules before use. Dates do not establish eligibility or availability.');
+      for(const call of funding.calls) {
+        subhead(`${call.title} / ${call.status}`);
+        paragraph(`Checked ${call.checked_at.slice(0,10)}${call.deadline ? ' / Deadline '+call.deadline.slice(0,16).replace('T',' ')+' UTC' : ''}`);
+        list('Verification pending',call.outstanding);
+        for(const [index,url] of call.sources.entries()) {
+          reference(`[${index+1}] ${url}`);
+          for(const item of call.evidence.filter(e=>e.source===url)) paragraph(`${item.label} [${index+1}]: "${item.quote}"`);
+        }
+      }
+    }
+    const studies=new Map(funding.research?.map(item=>[item.route,item]));
+    if(studies.size) {
+      const verified=[...studies.values()].filter(s=>s.matches.length===s.expected).length;
+      subhead(`Source checks / ${verified} of ${studies.size} routes matched all requested passages`);
+      paragraph('A match confirms the published wording, not an open call, available capital or eligibility. Complementary partners are not sources of project capital for the role shown.');
+    }
     // Keep source links with their routes, but print identical screening rationale only once.
     const groups = new Map<string,{fit:string; reason:string; action:string; routes:string[]}>();
     for (const r of info?.landscape ?? []) {
       const key = JSON.stringify([r.fit,r.reason,r.action]);
       const group = groups.get(key) ?? {fit:r.fit,reason:r.reason,action:r.action,routes:[]};
-      group.routes.push(r.route + (r.source ? `\n${r.source}` : ''));
+      const study=studies.get(r.route);
+      const checks=study?` / ${study.matches.length} of ${study.expected} passages / ${study.purpose}`:'';
+      group.routes.push(r.route + checks + (r.source ? `\n${r.source}` : ''));
       groups.set(key,group);
     }
     for (const {fit,reason,action,routes} of groups.values()) {

@@ -87,7 +87,12 @@
   }
   <div [class.oi-layout]="step < 3"><section>
     <div class="oi-tools">
-      <h2>{{ step === 3 && d.consent_at ? outputs[outputStep] : steps[step] }}</h2>
+      <h2 id="oi-step-title" tabindex="-1">{{ step === 3 && d.consent_at ? outputs[outputStep] : steps[step] }}</h2>
+      @if (step < 3) {
+        <span class="oi-completion" [class.oi-ready]="completedFields === requiredFields.length">
+          {{ completedFields }} / {{ requiredFields.length }} required fields complete
+        </span>
+      }
       @if (step === 3 && research?.result; as result) {
         <div class="oi-actions">
           <button type="button" class="primary" (click)="exportPdf()">
@@ -99,29 +104,35 @@
     </div>
     <fieldset [disabled]="busy">
     @if (step === 0) {
-      <p>{{ prefill?.assigned ? 'We pre-filled this assessment from your organisation profile. Confirm or update each field before continuing.' : 'Enter your institution details below. An organisation profile will speed up future assessments.' }}</p>
+      <p class="oi-note">{{ prefill?.assigned ? 'We pre-filled this assessment from your organisation profile. Confirm or update each field before continuing.' : 'Enter your institution details below. An organisation profile will speed up future assessments.' }}</p>
     }
     @if (step < 3) {
+      <p class="oi-guide">* Required to continue · {{ dirty ? 'Unsaved changes' : 'You can save a draft at any step.' }}</p>
       <div class="oi-grid">
       @for (f of fields[step]; track f.key) {
         @if (applies(f, d.fields)) {
+          @if (groups[f.key]) { <h3 class="oi-wide oi-divider">{{ groups[f.key] }}</h3> }
           <div class="oi-field" [class.oi-wide]="f.kind && f.kind !== 'url'" [class.oi-invalid]="invalidKey === f.key">
             <label [attr.for]="'oi-'+f.key">{{ f.label }} {{ f.required || (f.key === 'idea' && d.fields['mode'] === 'Focused Opportunity Assessment') ? '*' : '' }}
-              @if (d.origins[f.key] === 'organisation_profile') { <small>From profile</small> }
+              @if (d.origins[f.key] === 'organisation_profile') { <small class="oi-profile">From profile</small> }
               @if (f.key === 'target') {
-                <button class="oi-link" type="button" (click)="$event.preventDefault(); region = !region; edit('target','')">{{ region ? 'Select country' : 'Enter region' }}</button>
+                <button class="oi-link" type="button" (click)="$event.preventDefault(); switchTarget()">{{ region ? 'Select country' : 'Enter region' }}</button>
               }
             </label>
+            @if (hints[f.key]) { <span class="oi-help" [id]="'oi-hint-'+f.key">{{ hints[f.key] }}</span> }
             @if (f.kind === 'multi' || f.kind === 'radio') {
               <div class="oi-options" [attr.role]="f.kind === 'radio' ? 'radiogroup' : 'group'" [id]="'oi-'+f.key" tabindex="-1" [attr.aria-label]="f.label"
-                [attr.aria-invalid]="invalidKey === f.key || null" [attr.aria-describedby]="invalidKey === f.key ? 'oi-error' : null">
+                [attr.aria-invalid]="invalidKey === f.key || null" [attr.aria-describedby]="invalidKey === f.key ? 'oi-error' : hints[f.key] ? 'oi-hint-'+f.key : null">
               @for (option of f.options; track option) {
                 <label class="oi-choice">
                   @if (f.kind === 'multi') {
                     <input type="checkbox" [checked]="d.fields[f.key]?.includes(option)" (change)="toggle(f, option, $any($event.target).checked)">
                   } @else {
                     <input type="radio" [name]="f.key" [checked]="d.fields[f.key] === option" (change)="edit(f.key, option)">
-                  } {{ option }}
+                  }
+                  @if (f.key === 'mode') {
+                    <span><strong>{{ option }}</strong><span class="oi-help">{{ $first ? 'Explore projects based on your experience and the needs of the market.' : 'Test a specific project idea against policy and financing requirements.' }}</span></span>
+                  } @else { {{ option }} }
                 </label>
               }</div>
             } @else if (f.key === 'country' || (f.key === 'target' && !region)) {
@@ -134,7 +145,7 @@
                 [options]="options[f.key]" placeholder="Select an option" [ngModel]="d.fields[f.key]" (ngModelChange)="edit(f.key,$event)" />
             } @else if (f.kind === 'long') {
               <textarea [id]="'oi-'+f.key" maxlength="8000" [ngModel]="d.fields[f.key]" (ngModelChange)="edit(f.key,$event)"
-                [attr.aria-invalid]="invalidKey === f.key || null" [attr.aria-describedby]="invalidKey === f.key ? 'oi-error' : null"></textarea>
+                [attr.aria-invalid]="invalidKey === f.key || null" [attr.aria-describedby]="invalidKey === f.key ? 'oi-error' : 'oi-hint-'+f.key"></textarea>
             } @else {
               <input [id]="'oi-'+f.key" [type]="f.kind || 'text'" [placeholder]="f.kind === 'url' ? 'https://' : ''" maxlength="8000" [ngModel]="d.fields[f.key]" (ngModelChange)="edit(f.key,$event)"
                 [attr.aria-invalid]="invalidKey === f.key || null" [attr.aria-describedby]="invalidKey === f.key ? 'oi-error' : null">
@@ -147,21 +158,32 @@
       }
       </div>
       @if (step === 0) {
-        <h3>Supporting evidence <small>{{ d.selected.length }} selected</small></h3>
+        <h3 class="oi-divider">Supporting evidence <small>{{ d.selected.length }} selected</small></h3>
+        <p>Upload or select files you authorise for research. Only the first four supported files selected are sampled. PDF, Word and Excel files must be 8 MiB or smaller for text extraction.</p>
         <label class="oi-upload">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5M4 15v5h16v-5"/></svg>
           <strong>Upload authorised documents</strong>PDF, DOCX, XLSX or CSV · 25 MB per file
           <input #evidenceInput type="file" multiple accept=".pdf,.docx,.xlsx,.csv" (change)="upload(evidenceInput)">
         </label>
-        <p>Select the files AVERA may use for this assessment.</p>
+        @if (d.selected.length > 4) { <p role="status" class="oi-note">More than four selected. Deselect lower-priority files to control which documents are read.</p> }
+        @let sample = sampledDocuments;
         @for (doc of d.documents; track doc.id) {
+          <div class="oi-document">
           <label class="oi-choice"><input type="checkbox" [checked]="d.selected.includes(doc.id)"
             (change)="d.selected = selection(d.selected, doc.id, $any($event.target).checked); confirmed = false; dirty = true">
-            {{ doc.name }} · {{ doc.section }} · {{ doc.uploaded | date }} · {{ doc.size }} bytes</label>
+            <span><strong>{{ doc.name }}</strong>
+              @if (d.selected.includes(doc.id)) {
+                @if (!sample.includes(doc)) { <span class="oi-remove"> · Outside the research sample</span> }
+                @else if (doc.size > 8388608 && !doc.name.toLowerCase().endsWith('.csv')) { <span class="oi-remove"> · Too large for text extraction</span> }
+                @else { <span class="oi-ready"> · Sample {{ sample.indexOf(doc)+1 }}</span> }
+              }
+              <span class="oi-help">{{ doc.section }} · {{ doc.uploaded | date }} · {{ doc.size < 1024 ? doc.size + ' B' : doc.size < 1048576 ? ((doc.size / 1024 | number:'1.0-1') + ' KiB') : ((doc.size / 1048576 | number:'1.0-1') + ' MiB') }}</span>
+            </span></label>
           @if (doc.assessmentUpload) {
-            <button (click)="download(doc)">Download {{ doc.name }}</button>
-            <button (click)="remove(doc)">Remove {{ doc.name }}</button>
+            <button [attr.aria-label]="'Download '+doc.name" (click)="download(doc)">Download</button>
+            <button class="oi-remove" [attr.aria-label]="'Remove '+doc.name" (click)="remove(doc)">Remove</button>
           }
+          </div>
         } @empty { <p>No supporting documents available from your profile.</p> }
       }
     } @else {
@@ -177,26 +199,33 @@
           </div>
         }
       }
-      <details [open]="!d.consent_at"><summary>Assessment inputs · {{ d.selected.length }} authorised {{ d.selected.length === 1 ? 'document' : 'documents' }}
+      <details [open]="!d.consent_at"><summary>Assessment inputs · {{ d.selected.length }} {{ d.consent_at ? 'authorised' : 'selected' }} {{ d.selected.length === 1 ? 'document' : 'documents' }}
         @if (d.consent_at) { · Consent recorded {{ d.consent_at | date:'medium' }} }
       </summary>
         @for (group of fields; track $index) {
-          <h3>{{ steps[$index] }}</h3>
+          <div class="oi-tools"><h3>{{ steps[$index] }}</h3>
+            @if (!d.consent_at) { <button type="button" [attr.aria-label]="'Edit '+steps[$index]" (click)="goTo($index)">Edit</button> }
+          </div>
           <dl>@for (f of group; track f.key) {
             @if (applies(f,d.fields)) { <div><dt>{{ f.label }}</dt><dd>{{ d.fields[f.key]?.toString() || 'Not specified' }}</dd>
               <small>{{ !d.fields[f.key]?.length ? 'Unknown' : d.origins[f.key] === 'organisation_profile' ? 'Organisation profile' : 'User input' }}</small></div> }
           }</dl>
         }
-        @for (doc of d.documents; track doc.id) { @if (d.selected.includes(doc.id)) { <p>{{ doc.name }}</p> } }
-        @if (d.consent_at) {
+        @for (doc of d.documents; track doc.id) { @if (d.selected.includes(doc.id)) {
+          <p>{{ doc.name }} @if (!sampledDocuments.includes(doc)) { · Outside the research sample }
+            @else if (doc.size > 8388608 && !doc.name.toLowerCase().endsWith('.csv')) { · Too large for text extraction }</p>
+        } }
           <h3>Research scope and document limits</h3>
+          @if (!d.selected.length) { <p class="oi-note">No documents selected. Without evidence of your institution’s capabilities, the report may contain no project concepts.</p> }
+        @if (d.consent_at) {
           @if (d.scanConsent) { <p>Optional Google Cloud Vision transcription authorised for this selection.</p> }
           @if (d.localScan) { <p>On-device transcriptions included for manual review.</p> }
           @if (d.visualConsent) { <p>Optional Gemini document review authorised for this selection.</p> }
-          <p>Research samples up to four selected documents from your profile or uploads: the start of a CSV, the first four PDF pages, the first sixteen non-empty Word paragraphs, or the first two visible Excel worksheets. PDF and Office extraction is limited to 8 MiB per file. A separate public search uses only the target country to find official policies.</p>
         }
+          <p>Research samples up to four selected documents: the start of a CSV, the first four PDF pages, the first sixteen non-empty Word paragraphs, or the first two visible Excel worksheets. PDF and Office extraction is limited to 8 MiB per file. A separate public search uses only the target country to find official policies.</p>
       </details>
       @if (!d.consent_at) {
+      <h3>Document processing and consent</h3>
       @if (localPdfs.length) {
         <details>
           <summary>Read scanned pages on this device · Free OCR</summary>
@@ -217,14 +246,14 @@
         </details>
       }
       @if (d.scanAvailable && !localReadings.length && !d.visualConsent) {
-        <label class="oi-choice"><input type="checkbox" [(ngModel)]="d.scanConsent">
+        <label class="oi-choice"><input type="checkbox" [(ngModel)]="d.scanConsent" (ngModelChange)="confirmed=false">
           Optional: allow AVERA to send selected PDF files (up to 6 MiB each) to Google Cloud Vision when a sampled page has little or no readable text. The whole file is transferred, but only up to four pages in total are requested for transcription. Transcripts require manual verification and do not affect automatic scores.</label>
       }
       @if (d.visualAvailable && !localReadings.length && !d.scanConsent) {
-        <label class="oi-choice"><input type="checkbox" [(ngModel)]="d.visualConsent">
+        <label class="oi-choice"><input type="checkbox" [(ngModel)]="d.visualConsent" (ngModelChange)="confirmed=false">
           Optional: if Groq reaches its limit, allow AVERA to send one selected PDF with a complex financial table to Google Gemini for visual review. Only complete files of up to four pages and 6 MiB qualify. Extracted figures require manual verification.</label>
       }
-      <label class="oi-choice"><input type="checkbox" [(ngModel)]="confirmed" [disabled]="!!d.consent_at">
+      <label class="oi-choice oi-consent"><input type="checkbox" [(ngModel)]="confirmed" [disabled]="!!d.consent_at">
         I confirm that AVERA may use these inputs and the selected organisation documents to prepare a preliminary AI Research Report. No funder will be contacted and no application will be submitted automatically.</label>
       } @else {
         @if (!research) {
@@ -234,7 +263,7 @@
           @if (outputStep === 0 && research.progress; as p) {
             <details open><summary aria-live="polite" aria-atomic="true">Research progress · {{ p.completed }}/10</summary>
               <progress aria-label="Research stages completed" max="10" [value]="p.completed"></progress>
-              <ol>@for (name of stages; track name) { <li>{{ name }} · {{ $index < p.completed ? 'Complete' : $index === p.completed ? statuses[research.status] : 'Pending' }}</li> }</ol>
+              <ol class="oi-stages">@for (name of stages; track name) { <li [class.oi-ready]="$index < p.completed" [attr.aria-current]="$index === p.completed ? 'step':null"><span>{{ $index + 1 }}. {{ name }}</span><strong>{{ $index < p.completed ? 'Complete' : $index === p.completed ? statuses[research.status] : 'Pending' }}</strong></li> }</ol>
               <dl>@for (entry of p.counters | keyvalue; track entry.key) { <div><dt>{{ entry.key }}</dt><dd>{{ entry.value ?? 'Unknown' }}</dd></div> }</dl>
             </details>
           }

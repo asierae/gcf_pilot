@@ -58,11 +58,18 @@
 </div>
 <p>Reviewed excerpts take precedence over automatic findings from the same publication.</p>
 @if (!drawer.open) { <p role="status">{{ busy ? 'Working…' : message }}</p> }
-@for (item of sources; track item.id) {
+@if (sources.length) {
+  <div class="oi-results">
+    <input type="search" aria-label="Search registered sources" placeholder="Search country, policy, issuer or status" [(ngModel)]="sourceQuery">
+    <span role="status">{{ visibleSources.length }} of {{ sources.length }} sources</span>
+  </div>
+}
+@for (item of visibleSources; track item.id) {
   <button class="oi-source" [disabled]="busy" (click)="edit(item)">
     <span>{{ item.country }} · {{ item.title }} · {{ item.section }}</span><small>Edit</small>
   </button>
-} @empty { @if (!busy) { <p>No public excerpts registered.</p> } }
+} @empty { @if (sources.length) { <p>No matches. <button (click)="sourceQuery=''">Clear search</button></p> }
+  @else if (!busy) { <p>No public excerpts registered.</p> } }
 </section>
 <dialog #drawer class="oi-drawer" aria-labelledby="oi-source-title" (cancel)="!busy">
   <header>
@@ -70,23 +77,27 @@
     <button type="button" aria-label="Close" [disabled]="busy" (click)="drawer.close()">×</button>
   </header>
   <form #editor="ngForm" (ngSubmit)="refresh(true)"><fieldset [disabled]="busy">
+    <p>All fields are required. Copy the passage exactly and give its location so a reviewer can check the source.</p>
     <div class="oi-grid">
     <div class="oi-field">Country<app-country-select [overlay]="true" required ariaLabel="Country" [disabled]="busy" name="country" [(ngModel)]="source.country" /></div>
     <div class="oi-field">Policy status<app-option-select [overlay]="true" ariaLabel="Policy status" [disabled]="busy" name="status" [(ngModel)]="source.status" [options]="statuses" /></div>
     </div>
     <label class="oi-field">Document title<input required maxlength="500" name="title" [(ngModel)]="source.title"></label>
     <label class="oi-field">Issuing authority<input required maxlength="500" name="issuer" [(ngModel)]="source.issuer"></label>
-    <label class="oi-field">Official document URL<input required type="url" name="url" [(ngModel)]="source.url"></label>
+    <label class="oi-field">Official document URL<input required type="url" placeholder="https://" name="url" [(ngModel)]="source.url"></label>
     <label class="oi-field">Page or section<input required name="section" [(ngModel)]="source.section"></label>
     <label class="oi-field">Exact public excerpt<textarea required maxlength="2400" name="excerpt" [(ngModel)]="source.excerpt"></textarea></label>
     <div class="oi-grid">
     <label class="oi-field">Effective from<input required type="date" name="from" [(ngModel)]="source.effective_from"></label>
     <label class="oi-field">Effective to<input required type="date" name="to" [(ngModel)]="source.effective_to"></label>
     </div>
+    @if (source.effective_from && source.effective_to && source.effective_to < source.effective_from) {
+      <p role="alert">The end date must be on or after the start date.</p>
+    }
     @if (message) { <p role="alert">{{ message }}</p> }
     <footer>
       <button type="button" (click)="drawer.close()">Cancel</button>
-      <button class="primary" type="submit" [disabled]="editor.invalid">Save source</button>
+      <button class="primary" type="submit" [disabled]="editor.invalid || source.effective_to < source.effective_from">Save source</button>
     </footer>
   </fieldset></form>
 </dialog>

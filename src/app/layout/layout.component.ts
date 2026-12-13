@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from "@angular/core";
+import { Component, HostListener, OnInit, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { adminNavigation } from "./admin-navigation";
 import {
@@ -36,7 +36,19 @@ export class LayoutComponent implements OnInit {
   readonly adminNavigation = adminNavigation;
   private translate = inject(TranslateService);
 
-  sidebarCollapsed = false;
+  private desktopCollapsed = false;
+  private mobileMenuUrl = '';
+  private narrow = window.matchMedia('(max-width: 768px)').matches;
+  get compactWorkspace(): boolean {
+    return this.narrow && /^\/(?:opportunity-intelligence|my\/opportunities|settings\/opportunity-(?:sources|reviews))(?:[/?#]|$)/.test(this.router.url);
+  }
+  get sidebarCollapsed(): boolean {
+    return this.compactWorkspace ? this.mobileMenuUrl !== this.router.url : this.desktopCollapsed;
+  }
+  @HostListener('window:resize')
+  checkWidth() {
+    this.narrow = window.matchMedia('(max-width: 768px)').matches;
+  }
   gearMenuOpen = false;
   profileMenuOpen = false;
   preScreeningStatus: SubmissionStatus = "Pending";
@@ -93,7 +105,8 @@ export class LayoutComponent implements OnInit {
 
   toggleSidebar(): void {
     this.gearMenuOpen = false;
-    this.sidebarCollapsed = !this.sidebarCollapsed;
+    if (this.compactWorkspace) this.mobileMenuUrl = this.sidebarCollapsed ? this.router.url : '';
+    else this.desktopCollapsed = !this.desktopCollapsed;
   }
 
   get chatVisible(): boolean {

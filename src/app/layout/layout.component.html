@@ -7,6 +7,7 @@
         <button
           type="button"
           class="sidebar-toggle"
+          aria-controls="portal-navigation"
           (click)="toggleSidebar()"
           [attr.aria-label]="
             sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'
@@ -140,6 +141,9 @@
     <!-- Sidebar: only when logged in -->
     @if (authService.isLoggedIn) {
       <nav
+        id="portal-navigation"
+        [style.display]="compactWorkspace && sidebarCollapsed ? 'none' : null"
+        (click)="compactWorkspace && $any($event.target).closest('a') && toggleSidebar()"
         class="sidebar"
         [class.sidebar-admin]="authService.isAdmin"
         [class.sidebar-collapsed]="sidebarCollapsed"

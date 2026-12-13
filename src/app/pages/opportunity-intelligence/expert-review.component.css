@@ -27,3 +27,5 @@ h1, .oi-actions button { scroll-margin-block: 6rem; }
 }
 .oi-parent { background: transparent; padding: 0; border: 0; min-height: 28px; color: var(--oi-gold); }
 .oi-parent:hover:enabled { background: transparent; text-decoration: underline; }
+.oi-grid label.oi-field { margin:0; justify-content:end; }
+.oi-remove { margin-top:1rem; color:#ffb5ab; }

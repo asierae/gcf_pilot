@@ -5,6 +5,7 @@ import { zipSync, strToU8 } from 'fflate';
 
 const bundle = await build({ stdin: { contents: `
   export * from './worker/opportunity-intelligence/analysis';
+  export { researchFunding } from './worker/opportunity-intelligence/funding';
   export { assembleNarrative } from './worker/opportunity-intelligence/narrative';
   export { checkEvidence } from './worker/opportunity-intelligence/evidence-checks';
   export { researchInstitution } from './worker/opportunity-intelligence/institution';
@@ -14,7 +15,7 @@ const bundle = await build({ stdin: { contents: `
   export { validateDetails } from './worker/opportunity-intelligence/review-details';
   export { opportunityPdf } from './src/app/pages/opportunity-intelligence/opportunity-pdf';`,
   resolveDir:process.cwd() }, bundle:true,write:false,format:'esm' });
-const { assemble, assembleNarrative, checkEvidence, researchInstitution, officeSections, screenLandscape, initialCatalog, validCatalog, assessPriorities, confidence, assessFunding, shortlist, validateDetails, opportunityPdf } =
+const { assemble, assembleNarrative, checkEvidence, researchInstitution, researchFunding, officeSections, screenLandscape, initialCatalog, validCatalog, assessPriorities, confidence, assessFunding, shortlist, validateDetails, opportunityPdf } =
   await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString('base64')}`);
 
 test('regional bank mandates and sovereign exclusions are applied to distinct operations',()=>{
@@ -41,6 +42,38 @@ test('a disputed section with a fragment URL blocks its priority but leaves othe
 });
 const concept = {id:'c',statement_id:'s',title:'Flood resilience',score:{coverage:100,dimensions:[{score:75,evidence_ids:['cap']}]}};
 const portfolio = {concepts:[concept],capabilities:[cap],statements:[{id:'s',capability_id:'cap',priority_id:'p'}]};
+test('regional membership and excluded instruments override thematic interest',()=>{
+  const screen=(country,excluded=[])=>screenLandscape(initialCatalog,country,{excluded,sectors:['Cities and infrastructure']});
+  for(const [name,market] of [['IDB Invest','PE'],['(CDB)','JM'],['(BOAD)','SN'],['Africa50','KE'],['(AFC)','GH']]) {
+    assert.equal(screen('VN').find(r=>r.route.includes(name)).fit,'not_applicable');
+    assert.equal(screen(market).find(r=>r.route.includes(name)).filters.geography,'Matched');
+  }
+  const excluded=screen('KE',['Equity','Commercial debt','Grant-dependent structures']);
+  for(const name of ['Africa50','(EAAIF)','(IKI)','Bezos Earth Fund']) {
+    assert.equal(excluded.find(r=>r.route.includes(name)).fit,'excluded_by_user');
+  }
+});
+
+test('missing or script-only conditions block financing and retain the actual verified excerpts',async t=>{
+  const page='https://www.africa50.com/our-funds/focus-sectors-criteria/';
+  const scope='Be predominantly private sector or undertaken under a public private partnership framework (PPP)';
+  const size='Be mid-to-large scale, generally with a project value over $100 million. Smaller projects may be considered exceptionally on a case-by-case basis';
+  const ownership='Africa50 only takes strategic minority stakes in projects, principally equity or quasi-equity';
+  let visible=false;
+  t.mock.method(globalThis,'fetch',async url=>url===page?
+    new Response(`${scope}. ${size}. ${visible?ownership:`<script>${ownership}</script>`}`):new Response(null,{status:503}));
+  const incomplete=await researchFunding(portfolio.concepts,'KE');
+  const study=incomplete.research.find(s=>s.route==='Africa50');
+  assert.deepEqual(study.matches.map(c=>c.quote),[scope,size]);
+  assert.equal(study.outstanding.length,1);
+  assert.equal(incomplete.matrix.length,0);
+  visible=true;
+  const complete=await researchFunding(portfolio.concepts,'KE');
+  shortlist(complete,portfolio,initialCatalog,'KE',{});
+  assert.deepEqual(complete.matrix.map(r=>r.route),['Africa50']);
+  assert.equal(complete.criteria[2].source,page);
+  assert.equal(complete.matrix[0].fit,'Unknown');
+});
 test('regional rules apply beyond the demo markets and a country match cannot prove eligibility',()=>{
   assert.ok(initialCatalog.every(r=>r.operation && r.instrument));
   for (const [country,bank,outside] of [['PE','IDB','African Development Bank'],['GH','African Development Bank','Asian Development Bank'],['BD','Asian Development Bank','IDB']]) {
@@ -64,8 +97,16 @@ test('shortlist ranks current in-scope criteria before exclusions and caps disti
   assert.equal(funding.matrix.filter(row=>row.route==='Bank 12').length,2);
   assert.ok(!funding.matrix.some(row=>row.route==='Bank 0'));
 });
+test('a late-listed instrument can outrank generic matches but never override geography',()=>{
+  const rules=[...Array.from({length:10},(_,i)=>({...initialCatalog[0],route:`Bank ${i}`})),
+    ...initialCatalog.filter(r=>r.route.includes('(EAAIF)') || r.route==='IDB Invest')];
+  const funding={checked_at:'2026-12-11',matrix:rules.map(({route})=>({route,concept_id:'c',complete_terms:true})),criteria:[],gaps:[]};
+  shortlist(funding,{concepts:[{id:'c',finance_hypotheses:[{instrument:'Senior loan'}]}]},rules,'KE',{});
+  assert.ok(funding.matrix.some(r=>r.route.includes('(EAAIF)')));
+  assert.ok(!funding.matrix.some(r=>r.route==='IDB Invest'));
+});
 test('only dated curated terms with a matching mandate enter the evidence shortlist',()=>{
-  const rule = {...initialCatalog[0],source:'https://example.invalid/terms',countries:['KE'],quote:'Pilot criterion',question:'Verify?',validUntil:'2026-12-31'};
+  const rule = {...initialCatalog[0],route:'Curated programme',source:'https://example.invalid/terms',countries:['KE'],quote:'Pilot criterion',question:'Verify?',validUntil:'2026-12-31'};
   const funding = {checked_at:'2026-12-11',criteria:[],matrix:[]};
   shortlist(funding,portfolio,[rule,{...rule,route:'Expired',validUntil:'2026-01-01'},{...rule,route:'Wrong market',countries:['VN']}],'KE',{});
   assert.deepEqual(funding.matrix.map(r=>r.route),[rule.route]);
@@ -177,7 +218,7 @@ test('editor cannot inject invented text or citations; invalid responses use a f
 });
 
 test('route maturity applies per concept, even when another concept meets the mandate',()=>{
-  const route={...initialCatalog[0],maturity:['structured_concept'],source:'https://example.invalid/terms',
+  const route={...initialCatalog[0],route:'Curated programme',maturity:['structured_concept'],source:'https://example.invalid/terms',
     quote:'Terms',question:'Evidence?',validUntil:'2028-01-01'};
   const funding={checked_at:'2026-12-11',criteria:[],matrix:[]};
   shortlist(funding,{concepts:[{id:'a',readiness:'early_concept'},{id:'b',readiness:'structured_concept'}]},[route],'KE',{});
@@ -330,6 +371,22 @@ test('a positive model verdict cannot introduce a monetary value or prove solven
   assert.equal(output.evidence_checks.find(c=>c.subject==='financial_feasibility').outcome,'insufficient');
   assert.equal(output.portfolio.concepts[0].decision,'hold');
   assert.ok(output.funding.matrix.every(row=>!row.detail));
+});
+
+test('evidence cannot change the currency, multiplier or sign, or drop conditions on a funding term',async t=>{
+  reviewer(t,c=>c.subject==='IFC'?{criterion:'Published term'}:{});
+  for(const [amount,expected] of [['USD 5 million','supported'],['EUR 5 million','insufficient'],['USD 5 billion','insufficient'],['USD -5 million','insufficient']]) {
+    const output=verificationFixture();
+    const excerpt='The institution manages commercial debt of USD 5 million.';
+    output.findings[0].excerpt=output.portfolio.capabilities[0].excerpt=excerpt;
+    output.portfolio.concepts[0].role=`Manager of ${amount}`;
+    output.funding.matrix[0].detail.excerpt=excerpt;
+    output.funding.criteria[0].quote='Published term subject to approval by the board.';
+    await checkEvidence('test',output,{});
+    assert.equal(output.evidence_checks.find(c=>c.kind==='role').outcome,expected);
+    assert.equal(output.evidence_checks.find(c=>c.subject==='IFC').outcome,'insufficient');
+    assert.equal(output.funding.matrix[0].detail,undefined);
+  }
 });
 
 test('activity delivered by a partner is not an applicant capability',async t=>{

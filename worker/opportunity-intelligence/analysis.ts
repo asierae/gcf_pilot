@@ -7,6 +7,7 @@ import { financingStructures } from './financing-structures';
 import { quantities } from './quantities';
 import { mandate } from './mandates';
 import { routeTerms } from './funding';
+import { additions, profiles } from './funding-profiles';
 
 // Catalogue entries are research candidates, not verified offers or evidence of eligibility.
 const groups: Record<string,string[]> = {
@@ -36,6 +37,10 @@ export const initialCatalog: RouteRule[] = Object.entries(groups).flatMap(([cate
     operation:rule.operation || (['FMO','British International Investment','Proparco','DEG','US DFC','Commercial loans','Impact equity','Private equity','Infrastructure funds','Institutional investors'].includes(rule.route)
       ? 'Private sector' : profile.instrument || terms?.type || '')};
 });
+for(const p of additions) initialCatalog.push({
+  route:p.route,category:p.category,source:'https://'+p.page,operation:p.operation,instrument:p.instrument,
+  countries:p.countries?.slice() ?? [],sectors:[],counterparties:[],sizes:[],maturity:[],
+});
 
 export function validCatalog(value: unknown): value is RouteRule[] {
   if (!Array.isArray(value) || !value.length || value.length > 100) return false;
@@ -60,10 +65,12 @@ export function screenLandscape(routes: RouteRule[], country: string | null, pre
   return routes.map(rule => {
     const { route, category, source, operation } = rule;
     const exclusions = preferences['excluded'];
-    const excluded = [operation,rule.instrument,route==='EBRD'?'Commercial debt':''].find(v=>v && Array.isArray(exclusions) && exclusions.includes(v));
+    const research=profiles.get(route);
+    const excluded = [operation,rule.instrument,research?.instrument,route==='EBRD'?'Commercial debt':''].find(v=>v && Array.isArray(exclusions) && exclusions.includes(v));
     const profile=mandate(route);
-    const outside = !!country && !!profile.countries && !profile.countries.includes(country);
-    const filters = {
+    const countries=profile.countries ?? research?.countries;
+    const outside = !!country && !!countries && !countries.includes(country);
+    const filters:Record<string,string> = {
       geography: outside ? 'Mismatch' : match(rule.countries, country ?? undefined),
       theme: match(rule.sectors, preferences['sectors']), counterparty: match(rule.counterparties, preferences['type']),
       operation: operation || 'Unknown', instrument: route==='EBRD'?'Commercial debt':rule.instrument || 'Unknown',
@@ -76,7 +83,7 @@ export function screenLandscape(routes: RouteRule[], country: string | null, pre
       reason: excluded ? `Client excluded ${excluded}.` : misses.length ? `Outside ${misses.join(', ')} criteria for ${country ?? 'this market'}.` :
         'No complete set of verified terms and project evidence.',
       action: excluded || misses.length ? 'Do not shortlist this structure.' :
-        profile.check ?? routeTerms(route)?.question ?? 'Verify current mandate, instruments and access terms before shortlisting.' };
+        research?.checks[0][1] ?? profile.check ?? routeTerms(route)?.question ?? 'Verify current mandate, instruments and access terms before shortlisting.' };
   });
 }
 
@@ -187,6 +194,18 @@ export function assemble(output: ResearchOutput, preferences: IntakeValues, rout
     const rows = funding?.matrix.filter(r=>r.route===candidate.route) ?? [];
     const source = funding?.criteria.find(c=>c.route===candidate.route)?.source;
     if (source) candidate.source = source;
+    const study=funding?.research?.find(r=>r.route===candidate.route);
+    if(study) {
+      candidate.source=study.source;
+      candidate.filters['source checks']=`${study.matches.length}/${study.expected} passages verified`;
+      if(candidate.fit==='insufficient_evidence') {
+        candidate.action=study.outstanding[0] ?? study.matches[0]?.question ?? candidate.action;
+        if(study.outstanding.length) candidate.reason='Published passages missing or changed. Access remains unverified.';
+        else if(study.mode==='restricted') candidate.reason='Restricted access. Excluded from unsolicited applications.';
+        else if(study.mode==='context') candidate.reason='Institutional context only. No specific financing window verified.';
+        else candidate.reason='Published passages verified. Project-specific fit has not been assessed.';
+      }
+    }
     if (rows.length && rows.every(r=>r.exclusion)) {
       candidate.fit = rows[0].fit;
       candidate.reason = rows[0].exclusion!.reason;
@@ -199,6 +218,7 @@ export function assemble(output: ResearchOutput, preferences: IntakeValues, rout
       candidate.reason = 'Published screening criteria retrieved. Project-specific fit is unverified.';
       candidate.action = 'Compare each condition with the project records.';
     }
+    if(study?.mode==='partner') candidate.reason+=' Complementary role only; do not treat as implementation capital.';
   }
   const shortlisted = [...new Set(funding?.matrix.filter(r=>!r.exclusion && r.complete_terms).map(r=>r.route))];
   const concept_strategies:NonNullable<Intelligence['concept_strategies']> = {};

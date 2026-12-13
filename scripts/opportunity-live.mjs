@@ -7,7 +7,7 @@ import { join } from 'node:path';
 const key=process.env.GROQ_API_KEY;
 if (!key) throw new Error('Configure GROQ_API_KEY in the local Worker environment.');
 const bundle=await build({stdin:{resolveDir:process.cwd(),contents:
-  ['institution','market','concepts','funding','pathway-analysis','analysis','evidence-checks','narrative']
+  ['institution','market','concepts','funding','pathway-analysis','analysis','evidence-checks','narrative','pilot']
     .map(name=>`export * from './worker/opportunity-intelligence/${name}';`).join('\n')},
   platform:'node',bundle:true,format:'esm',write:false});
 const api=await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString('base64')}`);
@@ -79,7 +79,13 @@ try {
     if(report.evidence_checks.some(c=>c.outcome==='unchecked')) throw new Error();
     return report;
   });
-  output.intelligence=api.assemble(output,{...fields,name:'Synthetic Infrastructure Bank'},api.initialCatalog,{report:1,taxonomy:0,prompt:'origination-2.10',model:providers.groqModel||'default'},null);
+  const gates=await step('pilot',async()=>{
+    const snapshot=await api.predictGates(key,output,providers);
+    if(!snapshot) throw new Error('No validated gate snapshot.');
+    return snapshot;
+  });
+  console.log('Independent gate predictions:',gates.rows.length);
+  output.intelligence=api.assemble(output,{...fields,name:'Synthetic Infrastructure Bank'},api.initialCatalog,{report:1,taxonomy:0,prompt:'origination-2.13',model:providers.groqModel||'default'},null);
   stage='report';
   await api.assembleNarrative(key,output,providers);
   console.log('Report:',output.intelligence.narrative_mode,'Unchecked:',output.evidence_checks.filter(c=>c.outcome==='unchecked').length);

@@ -2,7 +2,62 @@
 
 Contraste del 11-12-2026 con `AVERA-Opportunity-Intelligence-Full-Implementation-Brief-for-OpenCode.pdf` (10-12-2026, 72 páginas). Es un inventario de implementación, no una certificación de aceptación. Las páginas 39–72 son una referencia visual con datos simulados; sus números no son resultados del portal.
 
+## 2.13 · Medición independiente · 13-12-2026
+
+Para nuevas investigaciones `origination-2.13`, `pilot_gates` propone siete estados por concepto usando únicamente pasajes con comprobación favorable. El consentimiento es un hecho registrado, no una predicción. Se conserva `gateSnapshot` en el JSON privado de la investigación, eliminando el resto de datos de procesamiento al finalizar. Sin respuesta completa, válida y atribuible no se mide el acuerdo. Los controles generales iniciales de `analysis.ts` no se usan como predicciones. La hipótesis privada no puntúa, no decide y no se adjunta al informe del cliente.
+
+1. El revisor asignado elige los estados en **Concepts** sin ver los propuestos. Los controles comparados comienzan vacíos si hay instantánea. El experto sí ve el resto de la investigación: la ocultación se limita a estas propuestas.
+2. Al publicar, **Request → Private pilot measurements** compara siempre los estados de la versión 1 con la instantánea, incluidas coincidencias en estados pendientes. Revisar también las discrepancias y la prevalencia de pendientes antes de interpretar el porcentaje.
+3. Registrar una sola vez minutos enteros positivos de investigación inicial manual y asistida observados para el mismo alcance, incluidos los controles. La API los conserva como evento privado `pilot_minutes` en orden asistido/manual. No se estiman a partir de la duración de la cola.
+4. Asignar un número anónimo único y descargar el JSON de recuentos. Combinar las entradas `cases` y completar los otros indicadores mediante evaluación independiente sobre la misma edición antes de ejecutar `npm run opportunity:pilot -- <archivo.json>`. No incorporar simulaciones al piloto. Los dos indicadores siguen pendientes de observaciones reales.
+
+## 2.12 · Verificación y panel §14.3 · 13-12-2026
+
+Ejecutar `npm run opportunity:quality` sin red o `npm run opportunity:quality -- --public` para incluir el Banco Mundial y las fuentes de financiación. No requiere claves. El resultado es `simulation`, incluso con fuentes públicas. Los ejemplos se escogieron durante el desarrollo y no son una muestra ciega. La regresión usa un revisor simulado que siempre responde favorablemente. De 14 afirmaciones de rol se conservaron las tres válidas; de diez registros financieros se conservaron cuatro y se señalaron seis conflictos, ambigüedades o proyecciones. Los importes se cotejan como cadenas con métrica, moneda, periodo y fuente.
+
+| Indicador | Umbral | Observación técnica |
+|---|---:|---|
+| Referencias válidas | 100 % | 7/7 (3 roles y 4 cifras) |
+| Cita que respalda la afirmación | ≥95 % | 7/7 contra respuestas sintéticas esperadas |
+| Roles incorrectos | <5 % | 0/3 conservados |
+| Hechos críticos inventados | 0 | 0 en las 7 afirmaciones conservadas |
+| Reproducibilidad | 100 % | 64/64 combinaciones de cobertura, con entradas reordenadas |
+| Acuerdo con experto | ≥85 % | Pendiente |
+| Comparables detectados | ≥80 % | 7/7 identificadores públicos preseleccionados en KE, VN y GH |
+| Exclusiones geográficas | 100 % | 36/36 pares país-vía; cinco controles positivos |
+| Ahorro de tiempo | ≥50 % | Pendiente |
+
+Para el piloto, congelar las ediciones de expedientes autorizados y fijar de antemano comparables y exclusiones. Auditar independientemente todas las afirmaciones materiales, citas, roles y hechos críticos. `analysis.ts` inicializa los controles con `gateOptions`: no son predicciones de IA. Antes de medir acuerdo, registrar estados propuestos por concepto con evidencia y versión, y compararlos con una valoración independiente previa a la conciliación. Cronometrar la misma tarea y alcance manual y asistido, incluidos los tiempos de comprobación. Agregar observaciones anonimizadas con `npm run opportunity:pilot -- <archivo.json>`.
+
+Financiación: 135/139 pasajes en la última consulta, con GIF y BII bloqueados (403). Nuevos controles de importe y moneda en NIB, plazo e impacto en EAAIF y salvaguardas y adicionalidad en DFC. En IKI, 22/22 pasajes localizados. Small: 8 enero 2027, 23:59 CET para la primera fase; solo por invitación hasta el 16 de marzo para la propuesta. Medium: 12 enero 2027, 11:59 CET. Large: 9 febrero 2027, 14:00 CET, únicamente fecha límite verificada. Las fechas reflejan la consulta, sin confirmar admisibilidad. Si cambia un pasaje requerido o se detecta una suspensión, la ventana queda sin verificar.
+
+## Revisión del diseño y pendientes · 13-12-2026
+
+Contraste local del texto del brief y del flujo implementado. Esta revisión prevalece sobre los inventarios históricos. Los ejemplos de la maqueta no son resultados reales ni mínimos de oportunidades que se deban generar.
+
+| Bloque | Resultado de la revisión |
+|---|---|
+| §§3–4 · Datos y pasos | Campos de perfil editables y marcados; campos obligatorios contabilizados según el modo; ayudas, pasos fijos, foco y navegación móvil. Se indica qué archivos entran en la muestra, los límites y la ausencia de evidencia antes del consentimiento. Edición desde la confirmación. |
+| §§5–7 · Investigación | Se pueden localizar vías por institución, instrumento, preselección, verificaciones pendientes, función complementaria y exclusión. Las 79 vías no representan 79 productos disponibles. Persisten los límites de cobertura y validación descritos en 2.11. |
+| §§9–10 · Informes y expertos | Ficha clara de comité, navegación de revisión en ambos sentidos, contador de decisiones y notas pendientes, filtros en el catálogo, avisos de anexos y reconfirmación al cambiar el alcance. Imprimir desde el navegador aísla lo visible del informe; el PDF descargable sigue siendo la edición completa. |
+| §12 · Diseño | DM Sans y DM Serif Display locales (Fontsource 5.3.1, OFL), controles y estados comunes en inglés técnico. Se conserva el espacio de trabajo oscuro; la superficie clara se usa en la ficha de comité y el PDF. Los avisos se muestran en contexto, no como notificaciones flotantes. |
+
+Comprobado con el Worker aislado y Chrome: 360 px, apertura/cierre del menú, teclado y validación de la idea obligatoria, avance hasta confirmación y retorno al mercado con el valor conservado, búsqueda sin resultados y limpieza en My Opportunities, edición y eliminación de una vía filtrada sin publicar, impresión sin la cabecera de revisión, registro de políticas y navegación de experto. Formulario también a 1440 px. 84 pruebas superadas y axe-core sin infracciones en los estados muestreados; no es una certificación de accesibilidad ni de exactitud de la IA.
+
+### Pendientes para aceptar el brief
+
+1. **§§5–7 y 14.2.** Completar una ejecución real de principio a fin y otra con respaldo tras el límite de Groq, también en el Worker desplegado. Verificar documentos oficiales por país, convocatorias y productos concretos, especialmente GIF, BII, DEG y categorías nacionales/privadas. El orden de proveedores sigue la decisión posterior del proyecto.
+2. **§§6–7 y 14.3.** Contrastar cifras, roles, citas, exclusiones, puntuaciones y estructuras financieras con expedientes autorizados, escaneos multilingües y evaluación independiente. Medir los nueve indicadores del piloto frente a la revisión humana. Los escenarios simulados no prueban estos umbrales.
+3. **§§12–13.** Recorrer todos los estados con lector de pantalla y teclado, comprobar impresión en otros navegadores y caracteres poco frecuentes. Acordar conservación y borrado de documentos, instantáneas y auditorías; verificar límites de gasto y registros operativos en producción. La caducidad de anexos de revisión no es una política general de purga.
+4. **§15 y entrega.** Piloto, comparación retrospectiva y precios pendientes. Renovar las capturas de las guías ilustradas tras estabilizar el diseño. Falta publicar y comprobar la versión desplegada con la ampliación del catálogo y estos cambios.
+
 ## Revisión de entrega · 12-12-2026
+
+### 2.11 · Investigación de financiación (local)
+
+El catálogo pasa de 55 a 79 vías y de 16 a 63 con consulta automática. Dos etapas del Worker consultan páginas oficiales predefinidas, hasta cinco simultáneas. La ficha conserva fecha, enlace, extractos y preguntas pendientes aunque la vía quede fuera de las diez comparadas. Se priorizan coincidencias geográficas, sectoriales y de instrumento sin convertirlas en elegibilidad. Los roles complementarios no admiten designación primaria ni alternativa. Las versiones personalizadas pueden importar las vías ausentes a un borrador. La interfaz técnica sigue en inglés.
+
+Prueba pública sin proveedores de IA (KE sintético): 56 consultas, 129/133 pasajes localizados, 61/63 vías completas en cuanto a texto solicitado. GIF y BII bloquearon la consulta automática (403). Las 16 vías restantes del catálogo son categorías sin comprobación automática. El perfil de DEG es histórico (2019). Ni el mandato ni la coincidencia textual acreditan convocatorias vigentes, disponibilidad de capital o aprobación.
 
 ### Actualización 2.10 · prevalece sobre la matriz histórica
 
