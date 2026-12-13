@@ -22,6 +22,8 @@ import {
 import { ApiService } from "../../../services/api.service";
 import { AuthService } from "../../../services/auth.service";
 import { UserActivityComponent } from "./user-activity.component";
+import { OpportunitySummaryComponent } from "../opportunity-summary.component";
+import { OpportunityAnalyticsComponent } from "./opportunity-analytics.component";
 import { BreadcrumbService } from "../../../services/breadcrumb.service";
 import {
   AdminStats,
@@ -282,13 +284,13 @@ interface StatusRow {
 @Component({
   selector: "app-overview-dashboard",
   standalone: true,
-  imports: [CommonModule, RouterLink, TranslatePipe, UserActivityComponent],
+  imports: [CommonModule, RouterLink, TranslatePipe, UserActivityComponent, OpportunitySummaryComponent, OpportunityAnalyticsComponent],
   templateUrl: "./overview-dashboard.component.html",
   styleUrl: "./overview-dashboard.component.css",
 })
 export class OverviewDashboardComponent implements OnInit {
   readonly auth = inject(AuthService);
-  showActivity = false;
+  view: 'overview' | 'activity' | 'analytics' = 'overview';
   private readonly destroyRef = inject(DestroyRef);
   private world: WorldCollection | null = null;
   private lastUpdatedAt: Date | null = null;
@@ -370,7 +372,9 @@ export class OverviewDashboardComponent implements OnInit {
     void this.load();
   }
 
+  opportunityRefresh = 0;
   async load(): Promise<void> {
+    this.opportunityRefresh++;
     this.loading = true;
     this.error = "";
     try {

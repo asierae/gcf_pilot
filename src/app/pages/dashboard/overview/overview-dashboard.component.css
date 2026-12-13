@@ -71,6 +71,8 @@
   gap: 0.6rem;
   flex-shrink: 0;
 }
+.ov-views { flex-wrap:wrap; margin-bottom:1.2rem; }
+.ov-views [aria-pressed=true] { border-color:var(--app-accent); color:var(--app-accent); }
 
 .status-pill {
   display: inline-flex;

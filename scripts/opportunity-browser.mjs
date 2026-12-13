@@ -33,13 +33,14 @@ export async function inspectPortal(worker, env, assessment, signedUrl) {
       page.setDefaultTimeout(6000);
       await page.addInitScript(user=>{
         sessionStorage.setItem('current_user',JSON.stringify({id:user,username:user,organizationId:user,role:user==='other'?'expert':user==='admin'?'admin':'applicant',name:user}));
-        sessionStorage.setItem('api_token',user==='admin' && location.pathname==='/settings/opportunity-reviews'?'reviewer-token':user);
+        sessionStorage.setItem('api_token',user==='admin' && ['/settings/opportunity-reviews','/dashboard/overview'].includes(location.pathname)?'reviewer-token':user);
       },id);
       await page.route('**/*',async route=>{
         const request=route.request();
         const url=new URL(request.url());
         if (url.origin!==origin) return route.abort();
-        if (url.pathname.startsWith('/api/opportunity-intelligence/') || url.pathname.startsWith('/api/admin/opportunity-')) {
+        if (url.pathname.startsWith('/api/opportunity-intelligence/') || url.pathname.startsWith('/api/admin/opportunity-')
+          || url.pathname==='/api/organizations/one/dashboard' || url.pathname==='/api/admin/stats') {
           const response=await worker.fetch(new Request(url,{method:request.method(),headers:request.headers(),
             body:request.postDataBuffer() ?? undefined}),env);
           return route.fulfill({status:response.status,headers:Object.fromEntries(response.headers),body:Buffer.from(await response.arrayBuffer())});
@@ -81,6 +82,24 @@ export async function inspectPortal(worker, env, assessment, signedUrl) {
         continue;
       }
       if (id==='admin') {
+        await page.goto(`${origin}/dashboard/overview`);
+        const summary=page.locator('app-opportunity-summary');
+        await summary.locator('.oi-metrics').waitFor();
+        await audit(page,'app-opportunity-summary');
+        await page.locator('.ov-views button').filter({hasText:'Opportunity Intelligence Analytics'}).click();
+        const analytics=page.locator('app-opportunity-analytics');
+        await analytics.getByText('Green Climate Fund (GCF)').waitFor();
+        assert.equal(await analytics.locator('li').count(),3);
+        assert.ok(await analytics.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'360px analytics overflow');
+        await audit(page,'app-opportunity-analytics');
+        await analytics.getByRole('button',{name:'Published expert reviews'}).click();
+        await analytics.locator('.oa-empty').waitFor();
+        await analytics.getByRole('button',{name:'Last 30 days'}).click();
+        await analytics.getByRole('button',{name:'AI research'}).click();
+        await analytics.getByText('Green Climate Fund (GCF)').waitFor();
+        await page.locator('.ov-views button').first().click();
+        await summary.locator('a[href*="filter=Unassigned"]').click();
+        await page.locator('app-expert-review button[aria-pressed=true]').filter({hasText:'Unassigned'}).waitFor();
         await page.goto(`${origin}/settings/opportunity-sources`);
         const registry=page.locator('app-policy-registry');
         await registry.getByRole('combobox',{name:'Target country'}).click();
@@ -211,7 +230,12 @@ export async function inspectPortal(worker, env, assessment, signedUrl) {
       await audit(page,'app-opportunity-intake');
       assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),'360px viewport overflow');
       if(id==='one') {
-        await page.goto(`${origin}/my/opportunities`);
+        await page.goto(`${origin}/dashboard/applicant`);
+        const summary=page.locator('app-opportunity-summary');
+        await summary.locator('.oi-metrics').waitFor();
+        await audit(page,'app-opportunity-summary');
+        assert.ok(await summary.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'360px opportunity dashboard overflow');
+        await summary.locator('a[href="/my/opportunities"]').click();
         const cards=page.locator('app-my-opportunities');
         await cards.locator('.oi-open').first().waitFor();
         const priority=cards.locator('.oi-priorities a').first();

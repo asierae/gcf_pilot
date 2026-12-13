@@ -2,6 +2,7 @@ import { Component, DestroyRef, OnInit, inject } from "@angular/core";
 import { CommonModule } from "@angular/common";
 import { RouterLink } from "@angular/router";
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
+import { OpportunitySummaryComponent } from "../opportunity-summary.component";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { ApiService } from "../../../services/api.service";
 import { AuthService } from "../../../services/auth.service";
@@ -125,7 +126,7 @@ interface BudgetViewRow {
 @Component({
   selector: "app-applicant-dashboard",
   standalone: true,
-  imports: [CommonModule, RouterLink, TranslatePipe],
+  imports: [CommonModule, RouterLink, TranslatePipe, OpportunitySummaryComponent],
   templateUrl: "./applicant-dashboard.component.html",
   styleUrl: "./applicant-dashboard.component.css",
 })
@@ -188,7 +189,9 @@ export class ApplicantDashboardComponent implements OnInit {
     void this.load();
   }
 
+  opportunityRefresh = 0;
   async load(): Promise<void> {
+    this.opportunityRefresh++;
     if (!this.organizationId) return;
 
     this.loading = true;

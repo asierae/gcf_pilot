@@ -1,11 +1,14 @@
 <div class="overview">
-  @if (auth.currentUserValue?.role === 'superadmin') {
-    <div class="header-actions">
-      <button class="btn-refresh" [attr.aria-pressed]="!showActivity" (click)="showActivity = false">{{ 'DASHBOARD.TITLE' | translate }}</button>
-      <button class="btn-refresh" [attr.aria-pressed]="showActivity" (click)="showActivity = true">{{ 'PORTAL_ACTIVITY.ACTIVITY' | translate }}</button>
-    </div>
-  }
-  @if (showActivity && auth.currentUserValue?.role === 'superadmin') {
+  <div class="header-actions ov-views">
+    <button class="btn-refresh" [attr.aria-pressed]="view === 'overview'" (click)="view = 'overview'">{{ 'DASHBOARD.TITLE' | translate }}</button>
+    <button class="btn-refresh" [attr.aria-pressed]="view === 'analytics'" (click)="view = 'analytics'">{{ 'OI_ANALYTICS.tab' | translate }}</button>
+    @if (auth.currentUserValue?.role === 'superadmin') {
+      <button class="btn-refresh" [attr.aria-pressed]="view === 'activity'" (click)="view = 'activity'">{{ 'PORTAL_ACTIVITY.ACTIVITY' | translate }}</button>
+    }
+  </div>
+  @if (view === 'analytics') {
+    <app-opportunity-analytics />
+  } @else if (view === 'activity' && auth.currentUserValue?.role === 'superadmin') {
     <app-user-activity />
   } @else {
   <header class="ov-header">
@@ -27,6 +30,7 @@
     </div>
   </header>
 
+  <app-opportunity-summary [admin]="true" [refresh]="opportunityRefresh" />
   @if (error) {
     <div class="alert" role="alert">
       {{ error }}

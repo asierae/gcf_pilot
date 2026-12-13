@@ -48,6 +48,7 @@
     </div>
   </header>
 
+  <app-opportunity-summary [refresh]="opportunityRefresh" />
   @if (noOrganization) {
     <section class="notice-card">
       <span class="notice-icon" aria-hidden="true">🏢</span>

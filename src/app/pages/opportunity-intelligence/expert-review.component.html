@@ -28,6 +28,7 @@
         <div>
           <small>{{ item.country }} · Revision {{ item.revision }}</small>
           <h3 [id]="'oi-name-'+item.id">{{ item.institution || item.assessment_id }}</h3>
+          <p>Requested {{ item.requested_at }} UTC</p>
           <span class="oi-status" [attr.data-state]="item.status">{{ item.status.replaceAll('_',' ') }}</span>
           @if (item.mine) { · Assigned to you }
           @else if (item.reviewer) { · {{ item.reviewer }} }

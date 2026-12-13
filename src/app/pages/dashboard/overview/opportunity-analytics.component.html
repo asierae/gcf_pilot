@@ -1,0 +1,77 @@
+<header>
+  <div><span>{{ 'NAV.AI_PROJECT_IDEA_TOOL' | translate }}</span>
+    <h1>{{ 'OI_ANALYTICS.title' | translate }}</h1>
+  </div>
+  <div class="oa-options">
+    @for (period of periods; track period) {
+      <button [disabled]="busy" [attr.aria-pressed]="days===period" (click)="load(period)">
+        {{ (period ? 'OI_ANALYTICS.days' : 'OI_ANALYTICS.all') | translate:{n:period} }}
+      </button>
+    }
+    <button [disabled]="busy" (click)="load()">{{ 'DASHBOARD.REFRESH' | translate }}</button>
+  </div>
+</header>
+@if (busy) {
+  <p role="status">{{ 'DASHBOARD.REFRESHING' | translate }}</p>
+} @else if (data) {
+  @let stats = data;
+  @let ranking = stats[source];
+  <section>
+    <div class="oa-options">
+      @for (key of sources; track key) {
+        <button [attr.aria-pressed]="source===key" (click)="source=key; expanded=false">{{ ('OI_ANALYTICS.'+key) | translate }}</button>
+      }
+    </div>
+    <p aria-live="polite">{{ 'OI_ANALYTICS.coverage' | translate:{n:ranking.withRecommendations,total:ranking.projects} }}</p>
+    @if (ranking.institutions.length) {
+      <div class="oa-legend">
+        @for (role of roles; track role) {
+          <span><i [class]="role"></i>{{ ('OI_ANALYTICS.'+role) | translate }}</span>
+        }
+      </div>
+      <ol>
+        @for (row of ranking.institutions.slice(0,expanded ? undefined : 10); track row.name) {
+          <li>
+            <div class="oa-label"><strong>{{ row.name }}</strong>
+              <span>{{ row.total }} · {{ row.total / ranking.projects | percent:'1.0-1' }}</span>
+            </div>
+            <div class="oa-track" aria-hidden="true">
+              @for (role of roles; track role) {
+                <i [class]="role" [style.width.%]="100 * row[role] / ranking.projects"></i>
+              }
+            </div>
+            <div class="oa-values">
+              @for (role of roles; track role) {
+                @if (row[role]) { <span>{{ ('OI_ANALYTICS.'+role) | translate }}: {{ row[role] }}</span> }
+              }
+            </div>
+          </li>
+        }
+      </ol>
+      @if (ranking.institutions.length > 10) {
+        <button [attr.aria-expanded]="expanded" (click)="expanded=!expanded">{{ (expanded ? 'OI_ANALYTICS.top' : 'OI_ANALYTICS.more') | translate:{n:ranking.institutions.length} }}</button>
+      }
+    } @else { <p class="oa-empty">{{ 'OI_ANALYTICS.empty' | translate }}</p> }
+    <p>{{ 'OI_ANALYTICS.method' | translate }}</p>
+  </section>
+  <h2>{{ 'OI_ANALYTICS.usage' | translate }}</h2>
+  <div class="oa-stats">
+    <section>{{ 'OI_ANALYTICS.analyses' | translate }}<strong>{{ stats.analyses }}</strong></section>
+    <section>{{ 'OI_SUMMARY.projects' | translate }}<strong>{{ stats.ai.projects }}</strong></section>
+    <section>{{ 'OI_SUMMARY.total' | translate }}<strong>{{ stats.requests }}</strong></section>
+    <section>{{ 'OI_ANALYTICS.conversion' | translate }}
+      <strong>{{ stats.users ? (stats.requestingUsers / stats.users | percent:'1.0-1') : '—' }}</strong>
+      {{ 'OI_ANALYTICS.users' | translate:{n:stats.requestingUsers,total:stats.users} }}
+    </section>
+  </div>
+  <h2>{{ 'OI_ANALYTICS.focus' | translate }}</h2>
+  <div class="oa-stats">
+    @for (key of focus; track key) {
+      <section>{{ ('OI_ANALYTICS.'+key) | translate }}<strong>{{ stats.focus[key] }}</strong></section>
+    }
+  </div>
+  <p>{{ 'OI_ANALYTICS.period' | translate }}</p>
+} @else {
+  <p role="alert">{{ 'OI_SUMMARY.error' | translate }}</p>
+  <button (click)="load()">{{ 'DASHBOARD.RETRY' | translate }}</button>
+}

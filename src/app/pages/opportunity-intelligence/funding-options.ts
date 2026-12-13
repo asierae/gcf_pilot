@@ -21,7 +21,7 @@ function safeLink(source?:string) {
 
 // Derive both report formats from this edition only. Portfolio shortlisting is
 // not evidence for a specific concept. Never assign expert designations by rank.
-export function fundingOptions(output:ResearchOutput,id:string,review?:ExpertReview) {
+export function fundingOptions(output:ResearchOutput,id:string,review?:Pick<ExpertReview,'version'|'scoring'>) {
   const funding=output.funding;
   const concept=output.portfolio?.concepts.find(c=>c.id===id);
   const details=review?.scoring.details;

@@ -33,6 +33,7 @@ import { validateDetails } from './opportunity-intelligence/review-details';
 import { compareGates, predictGates } from './opportunity-intelligence/pilot';
 import type { ExpertDetails } from '../src/app/models/opportunity-workflow';
 import { opportunityPdf } from '../src/app/pages/opportunity-intelligence/opportunity-pdf';
+import { opportunityAnalytics } from './opportunity-intelligence/analytics';
 import { reportFonts } from './opportunity-intelligence/report-fonts';
 import { TemporaryResearchError, type ResearchProviders } from './opportunity-intelligence/structured-research';
 import { reviewPathways } from './opportunity-intelligence/pathway-review';
@@ -7312,6 +7313,28 @@ async function opportunityIntake(request: Request, env: Env, path: string): Prom
   if (!actor) return json({ error: 'Sign in with an active applicant account.' }, 401);
   // Use separate namespaces so an unassigned account can never share another tenant's drafts.
   const tenant = actor.organization_id ? `organization:${actor.organization_id}` : `account:${actor.id}`;
+  if (path === 'dashboard') {
+    if (request.method !== 'GET') return methodNotAllowed('GET');
+    // Count projects as in My Opportunities, but retain outstanding requests on older revisions.
+    return json(await env.DB.prepare(`WITH owned AS (
+        SELECT id FROM opportunity_assessments WHERE organisation_id=? AND created_by=?
+      ), jobs AS (
+        SELECT r.id,r.status,r.revision,r.assessment_id FROM opportunity_research r
+        JOIN owned ON owned.id=r.assessment_id WHERE r.organisation_id=? AND r.created_by=?
+      ), latest AS (
+        SELECT assessment_id,MAX(revision) AS revision FROM jobs WHERE status='completed' GROUP BY assessment_id
+      )
+      SELECT (SELECT COUNT(*) FROM owned) AS assessments,
+        (SELECT COUNT(*) FROM jobs WHERE status IN ('queued','running')) AS running,
+        (SELECT COALESCE(SUM(json_array_length(r.output,'$.portfolio.concepts')),0)
+         FROM latest JOIN jobs USING(assessment_id,revision) JOIN opportunity_research r ON r.id=jobs.id) AS projects,
+        COUNT(CASE WHEN t.status IN ('requested','assigned','in_review') THEN 1 END) AS pending,
+        COUNT(CASE WHEN t.status='information_required' THEN 1 END) AS replies,
+        COUNT(CASE WHEN t.status='validated' THEN 1 END) AS validated
+      FROM opportunity_tasks t JOIN jobs ON jobs.id=t.research_id
+      WHERE t.organisation_id=? AND t.created_by=? AND jobs.status='completed'`)
+      .bind(tenant,actor.id,tenant,actor.id,tenant,actor.id).first());
+  }
   const gcf = /^reports\/([\w-]+)\/gcf-forms$/.exec(path);
   if (gcf) {
     if (request.method !== 'GET') return methodNotAllowed('GET');
@@ -7763,13 +7786,32 @@ async function handleApi(request: Request, env: Env, path: string): Promise<Resp
     if (!actor) return json({ error: 'An individual reviewer session is required.' },401);
     actors.set(request,actor);
     if (actor.role==='expert' && action==='assign') return json({error:'Assignment requires an administrator.'},403);
+    if (id === 'analytics' && !action) {
+      if (actor.role === 'expert') return json({error:'Administrator required.'},403);
+      if (method !== 'GET') return methodNotAllowed('GET');
+      const days = new URL(request.url).searchParams.get('days') ?? '0';
+      if (!['0','30','90'].includes(days)) return json({error:'Invalid analysis period.'},400);
+      return json(await opportunityAnalytics(env.DB,Number(days)));
+    }
     if (id === 'reviewers' && !action && method === 'GET') {
       if (actor.role !== 'superadmin') return json({error:'Superadmin required for reassignment.'},403);
       return json((await env.DB.prepare(`SELECT username FROM users
         WHERE status='active' AND role IN ('admin','superadmin','expert') AND id<>? ORDER BY username`)
         .bind(actor.id).all()).results);
     }
+    const visibleReviews = `r.status='completed' AND t.organisation_id=r.organisation_id AND t.created_by=r.created_by
+      AND ((t.reviewer_id IS NULL AND ?!='expert') OR t.reviewer_id=? OR ?='superadmin')`;
+    if (id === 'dashboard' && !action && method === 'GET') {
+      return json(await env.DB.prepare(`SELECT COUNT(*) AS total,
+        COUNT(CASE WHEN t.status='requested' THEN 1 END) AS unassigned,
+        COUNT(CASE WHEN t.status IN ('assigned','in_review') THEN 1 END) AS active,
+        COUNT(CASE WHEN t.status='information_required' THEN 1 END) AS waiting,
+        COUNT(CASE WHEN t.status='validated' THEN 1 END) AS validated
+        FROM opportunity_research r JOIN opportunity_tasks t ON r.id=t.research_id WHERE ${visibleReviews}`)
+        .bind(actor.role,actor.id,actor.role).first());
+    }
     if (!id && method === 'GET') return json((await env.DB.prepare(`SELECT r.id,r.revision,r.assessment_id,t.status,
+      t.consent_at AS requested_at,
       u.username AS reviewer,
       CASE t.status WHEN 'validated' THEN 7 WHEN 'requested' THEN 0 WHEN 'assigned' THEN 1 ELSE
         2 + CASE WHEN d.payload IS NULL THEN 0 ELSE
@@ -7803,8 +7845,7 @@ async function handleApi(request: Request, env: Env, path: string): Promise<Resp
       FROM opportunity_research r JOIN opportunity_tasks t ON r.id=t.research_id
       LEFT JOIN users u ON u.id=t.reviewer_id
       LEFT JOIN opportunity_review_drafts d ON d.research_id=r.id AND d.reviewer_id=t.reviewer_id
-      WHERE r.status='completed'
-      AND ((t.reviewer_id IS NULL AND ?!='expert') OR t.reviewer_id=? OR ?='superadmin')
+      WHERE ${visibleReviews}
       ORDER BY t.status='validated', flags DESC,t.updated_at`).bind(actor.id,actor.role,actor.id,actor.role).all()).results);
     if (!id) return methodNotAllowed('GET');
     if (action === 'assign' && method === 'POST') {

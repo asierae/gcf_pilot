@@ -327,6 +327,13 @@ test('an applicant starts, resumes and consents only to their own assessment', a
     const queueGet = (suffix='',user='reviewer-token') => worker.fetch(new Request(
       `https://test.invalid/api/admin/opportunity-reviews${suffix}`, {headers:{Authorization:`Bearer ${user}`}}),env);
     const progress = async () => (await (await queueGet()).json()).find(row=>row.id===firstJob.id).milestones;
+    const reviewCounts = async user => (await (await queueGet('/dashboard',user)).json());
+    const applicantCounts = async user => (await (await call('dashboard','GET',user)).json());
+    assert.deepEqual(await reviewCounts(),{total:1,unassigned:1,active:0,waiting:0,validated:0});
+    assert.equal((await queueGet('/dashboard','one')).status,401);
+    assert.equal((await applicantCounts('one')).projects,1);
+    assert.equal((await applicantCounts('one')).pending,1);
+    assert.equal((await applicantCounts('two')).projects,0);
     db.prepare(`INSERT INTO users(id,username,email,status,role,created_at,updated_at)
       VALUES ('external','external','external@example.invalid','active','expert',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`).run();
     db.prepare(`INSERT INTO staff_sessions VALUES (?,'external',NULL,datetime('now','+1 hour'))`)
@@ -339,6 +346,7 @@ test('an applicant starts, resumes and consents only to their own assessment', a
     assert.equal(await progress(),0);
     assert.equal((await admin('assign',{})).status,200);
     assert.equal(await progress(),1);
+    assert.equal((await reviewCounts()).active,1);
     for (const [id,role] of [['other','expert'],['manager','superadmin']]) {
       db.prepare(`INSERT INTO users(id,username,email,status,role,created_at,updated_at)
         VALUES (?,?,?,'active',?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`).run(id,id,`${id}@example.invalid`,role);
@@ -371,6 +379,8 @@ test('an applicant starts, resumes and consents only to their own assessment', a
     assert.equal(await progress(),4);
     assert.equal((await call(reviewPath,'PATCH','reviewer-token',privateDraft)).status,409);
     assert.equal((await admin('question',{question:'Confirm role'})).status,200);
+    assert.equal((await applicantCounts('one')).replies,1);
+    assert.equal((await reviewCounts()).waiting,1);
     assert.equal((await publish('reviewer-token',0,1)).status,409);
     assert.equal((await admin('assign',{reviewer:'other'})).status,403);
     assert.equal((await admin('assign',{reviewer:'other'},'manager')).status,200);
@@ -410,6 +420,10 @@ test('an applicant starts, resumes and consents only to their own assessment', a
     const delivered = (await (await call(`${root}/validation`,'GET','one')).json()).task;
     assert.equal(delivered.status,'validated');
     assert.equal(delivered.expert_version,2);
+    assert.equal((await reviewCounts()).total,0);
+    assert.equal((await reviewCounts('manager')).validated,1);
+    assert.equal((await reviewCounts('external')).total,0);
+    assert.equal((await applicantCounts('one')).validated,1);
     assert.equal((await formState()).version,2);
     const [listed] = await (await call('my-opportunities','GET','one')).json();
     assert.equal(listed.review_priority,1);
@@ -455,12 +469,50 @@ test('an applicant starts, resumes and consents only to their own assessment', a
       { headers: { Authorization: `Bearer ${user}` } }), env);
     assert.equal((await download('two')).status, 404);
     assert.equal(await (await download('one')).text(), 'key,value');
+    assert.equal((await queueGet('/analytics','other')).status,403);
+    assert.equal((await queueGet('/analytics','one')).status,401);
+    assert.equal((await queueGet('/analytics?days=5','manager')).status,400);
+    const analytics = async (days=0) => (await (await queueGet(`/analytics?days=${days}`,'manager')).json());
+    const baseline = await analytics();
+    assert.equal(baseline.expert.projects,1);
+    assert.equal(baseline.requestingUsers,1);
+    assert.equal(baseline.requests,1);
+    assert.deepEqual(baseline.ai.institutions,[]);
+    const routesForChart=['Green Climate Fund','Simplified Approval Process','Project Preparation Facility','IFC','MIGA','Commercial loans','EBRD'];
+    const snapshot={
+      portfolio:{concepts:[{id:'p',climate_focus:'adaptation',title:'Private project title'}]},
+      intelligence:{landscape:[{route:'IFC',filters:{country:'Matched'}}]},
+      funding:{
+        matrix:routesForChart.map(route=>({route,concept_id:'p',complete_terms:true,questions:[],detail:{criterion:route}})),
+        criteria:routesForChart.map(route=>({route,id:route,quote:'Test condition'})),
+      },
+      evidence_checks:routesForChart.filter(route=>route!=='EBRD').map(subject=>({kind:'pathway',subject,concept_id:'p',outcome:'supported'})),
+    };
+    const insertSample=db.prepare(`INSERT INTO opportunity_research
+      (id,assessment_id,organisation_id,created_by,revision,status,input,output,created_at,model,prompt_version)
+      VALUES (?,?,'organization:test','sample-user',?,'completed','{}',?,datetime('now',?),?,'fixture')`);
+    insertSample.run('chart-old','chart',1,JSON.stringify(snapshot),'-40 days','test');
+    insertSample.run('chart-new','chart',2,JSON.stringify(snapshot),'-1 day','test');
+    insertSample.run('chart-demo','chart-demo',1,JSON.stringify(snapshot),'-1 day','synthetic-demo');
+    const chart = await analytics();
+    assert.equal(chart.analyses,baseline.analyses+2);
+    assert.equal(chart.users,baseline.users+1);
+    assert.equal(chart.ai.projects,baseline.ai.projects+1);
+    assert.equal(chart.focus.adaptation,1);
+    assert.equal((await analytics(30)).analyses,baseline.analyses+1);
+    assert.deepEqual(chart.ai.institutions,[
+      {name:'IFC',primary:1,alternative:0,partner:0,total:1},
+      {name:'Green Climate Fund (GCF)',primary:0,alternative:1,partner:0,total:1},
+      {name:'MIGA',primary:0,alternative:0,partner:1,total:1},
+    ]);
+    assert.doesNotMatch(JSON.stringify(chart),/Private project title|sample-user|Test condition/);
     if (process.env.OI_UI_TEST === '1') {
       const { inspectPortal } = await import('./opportunity-browser.mjs');
       env.API_TOKEN='admin';
       await inspectPortal(worker,env,path,signed.url);
       delete env.API_TOKEN;
     }
+    db.exec("DELETE FROM opportunity_research WHERE created_by='sample-user'");
     const key = Array.from(objects.keys()).find(k=>k.includes(document.id));
     assert.ok(key);
     assert.equal((await worker.fetch(new Request(`https://test.invalid/api/files/${key}`), env)).status, 404);

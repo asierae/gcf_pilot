@@ -2,6 +2,7 @@ import { afterNextRender, Component, ElementRef, Injector, OnInit, inject } from
 import { ResearchReportComponent } from './research-report.component';
 import { OptionSelectComponent } from '../../shared/components/option-select/option-select.component';
 import { FormsModule } from '@angular/forms';
+import { ActivatedRoute } from '@angular/router';
 import { ApiService } from '../../services/api.service';
 import { AuthService } from '../../services/auth.service';
 import { claimActions, conceptStatuses, dispositions, ExpertDetails, gateOptions, maturityStates, RouteRule } from '../../models/opportunity-workflow';
@@ -186,8 +187,9 @@ export class ExpertReviewComponent implements OnInit {
   private readonly api = inject(ApiService);
   queue: Awaited<ReturnType<ApiService['opportunityReviewQueue']>> = [];
   readonly filters = this.external ? ['All','Waiting for client','Validated'] :
-    ['All', 'Unassigned', 'My reviews', 'Waiting for client', 'Validated'];
-  filter = 'All';
+    ['All', 'Unassigned', 'Active', 'My reviews', 'Waiting for client', 'Validated'];
+  private readonly initialFilter = inject(ActivatedRoute).snapshot.queryParamMap.get('filter');
+  filter = this.filters.find(name => name === this.initialFilter) ?? 'All';
   search = '';
   readonly steps = ['Request', 'Research', 'Evidence', 'Concepts', 'Financing', 'Assessment'];
   step = 'Request';
@@ -198,6 +200,7 @@ export class ExpertReviewComponent implements OnInit {
     return this.queue.filter(item => {
       switch (filter) {
         case 'Unassigned': return item.status === 'requested';
+        case 'Active': return item.status === 'assigned' || item.status === 'in_review';
         case 'My reviews': return item.mine && item.status !== 'validated';
         case 'Waiting for client': return item.status === 'information_required';
         case 'Validated': return item.status === 'validated';

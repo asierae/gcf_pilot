@@ -1053,7 +1053,7 @@ export class ApiService {
 
   opportunityReviewQueue() {
     return this.request<{ id: string; assessment_id: string; revision: number; versions: number; status: string; mine: number;
-      reviewer: string | null; milestones: number;
+      reviewer: string | null; milestones: number; requested_at: string;
       institution: string; country: string; concepts: number; pathways: number; confidence:number|null; flags: number | null; tokens: number | null; cost: number | null }[]>(
       '/api/admin/opportunity-reviews', { method: 'GET' }, true);
   }
