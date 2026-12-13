@@ -28,9 +28,11 @@ import { ApiService } from '../../services/api.service';
           <button (click)="download()">Download research PDF</button>
         </div>
       }
-      <details><summary>Review request and messages</summary>
-        <p>Priority projects:</p>
+      <div class="oi-note">
+        <strong>Projects you selected for expert review</strong>
         <ul>@for (id of task.scope.concepts; track id) { <li>{{ titles.get(id) || id }}</li> }</ul>
+      </div>
+      <details><summary>Review request and messages</summary>
         @if (task.scope.questions) { <p>Your questions: {{ task.scope.questions }}</p> }
         @if (task.attachments.length) {
           <p>Additional documents shared with the reviewer:</p>

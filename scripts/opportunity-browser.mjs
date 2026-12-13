@@ -214,12 +214,18 @@ export async function inspectPortal(worker, env, assessment, signedUrl) {
         await page.goto(`${origin}/my/opportunities`);
         const cards=page.locator('app-my-opportunities');
         await cards.locator('.oi-open').first().waitFor();
+        const priority=cards.locator('.oi-priorities a').first();
+        assert.match(await priority.innerText(),/Reviewed activity: Pilot solar pumps on selected farms/);
+        assert.doesNotMatch(await priority.innerText(),/Upgrade water pumps/);
+        assert.match(await priority.innerText(),/Your selection for expert review\s*· Expert: conditional/);
+        assert.equal(await priority.getAttribute('href'),await cards.locator('.oi-open').first().getAttribute('href'));
+        assert.ok(await cards.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'360px priority list overflow');
         await cards.getByRole('searchbox',{name:'Search opportunities'}).fill('nonexistent project');
         await cards.getByRole('button',{name:'Clear filters'}).click();
         await cards.locator('.oi-open').first().waitFor();
         await audit(page,'app-my-opportunities');
         await capture(page,'my-opportunities');
-        await cards.locator('.oi-open').first().click();
+        await priority.click();
         const panel=cards.locator('app-research-report app-funding-options');
         await panel.getByText('Recommended Funding Institutions').waitFor();
         await panel.getByText(/Excluded institutions and routes/).click();
@@ -254,6 +260,7 @@ export async function inspectPortal(worker, env, assessment, signedUrl) {
         await research.getByText(/V1 · c1 · Institutional role/).click();
         assert.match(await research.innerText(),/Manual verification required/);
         // A separate read-only response exercises the positive case without changing the saved edition.
+        let showGcf=false;
         await page.route('**/api/opportunity-intelligence/assessments/*/reports',async route=>{
           const response=await worker.fetch(new Request(route.request().url(),{headers:route.request().headers()}),env);
           const reports=await response.json();
@@ -262,6 +269,12 @@ export async function inspectPortal(worker, env, assessment, signedUrl) {
           output.funding.matrix=[{concept_id:'c1',route:'IFC',fit:'potential_fit_with_conditions',complete_terms:true,purpose:'Private investment',
             questions:['Verify the borrower'],detail:{criterion:'term',rationale:'Documented project activity',owner:'client',next:'Check access'}}];
           output.evidence_checks=[{concept_id:'c1',kind:'pathway',subject:'IFC',outcome:'supported',evidence_ids:['term']}];
+          if(showGcf) {
+            const name='Simplified Approval Process';
+            output.funding.criteria[0].route=name;
+            output.funding.criteria[0].source='https://www.greenclimate.fund/access-funding';
+            output.funding.matrix[0].route=output.evidence_checks[0].subject=name;
+          }
           reports[0].reviews=[];
           return route.fulfill({json:reports});
         });
@@ -271,6 +284,25 @@ export async function inspectPortal(worker, env, assessment, signedUrl) {
         assert.match(await panel.innerText(),/Published test requirement/);
         assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'360px funding card overflow');
         await audit(page,'app-research-report app-funding-options');
+        assert.equal(await panel.locator('app-gcf-forms').count(),0);
+        showGcf=true;
+        await page.route('**/api/opportunity-intelligence/my-opportunities',async route=>{
+          const response=await worker.fetch(new Request(route.request().url(),{headers:route.request().headers()}),env);
+          return route.fulfill({json:(await response.json()).map(row=>({...row,expert_version:null}))});
+        });
+        let forms={screening:'new',accreditation:'locked',readiness:'draft'};
+        await page.route('**/api/opportunity-intelligence/reports/*/gcf-forms',route=>route.fulfill({json:{version:null,forms}}));
+        await page.reload();
+        const gcf=panel.locator('app-gcf-forms');
+        assert.equal(await gcf.getByRole('link',{name:/Start Pre-screening/}).getAttribute('href'),'/stage1');
+        assert.equal(await gcf.getByRole('link',{name:/Continue Readiness/}).getAttribute('href'),'/readiness');
+        assert.equal(await gcf.locator('a[href="/stage2"]').count(),0);
+        await audit(page,'app-gcf-forms');
+        assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'360px GCF links overflow');
+        forms={screening:'passed',accreditation:'draft',readiness:'submitted'};
+        await page.reload();
+        assert.equal(await gcf.getByRole('link',{name:/Continue Accreditation/}).getAttribute('href'),'/stage2');
+        assert.equal(await gcf.locator('a[href="/stage1"],a[href="/readiness"]').count(),0);
       }
       await context.close();
     }

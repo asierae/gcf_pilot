@@ -102,6 +102,8 @@ details { margin: .85rem 0; padding: 0 1rem; background: #08101e59; border: 1px 
 details[open] { padding-bottom: 1rem; }
 summary { padding: .9rem 0; font-weight: 600; cursor: pointer; }
 summary::marker { color: var(--oi-gold); }
+.oi-description { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:3; overflow:hidden; color:#d5dfeb; margin:.35rem 0 .65rem; font-size:.92rem; font-weight:400; line-height:1.5; }
+.oi-description.oi-full { display:block; }
 summary:hover { color: var(--oi-gold); }
 dd { margin: .2rem 0 0; }
 dt { font-size: .78rem; }

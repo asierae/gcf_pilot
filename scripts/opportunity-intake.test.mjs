@@ -259,6 +259,24 @@ test('an applicant starts, resumes and consents only to their own assessment', a
     assert.match(report.result.intelligence.narrative.executive_decision,/Pause concept development/);
     assert.equal(report.result.intelligence.usage.stages.report,0);
     const root = `reports/${firstJob.id}`;
+    const formState = async () => (await call(`${root}/gcf-forms`,'GET','one')).json();
+    assert.equal((await call(`${root}/gcf-forms`,'GET','two')).status,404);
+    assert.equal((await call(`${root}/gcf-forms`,'GET','reviewer-token')).status,401);
+    assert.deepEqual(await formState(),{version:null,forms:{screening:'new',accreditation:'locked',readiness:'new'}});
+    db.exec(`INSERT INTO stage1_drafts VALUES ('one','{}',CURRENT_TIMESTAMP);
+      INSERT INTO readiness_drafts VALUES ('one','{}',CURRENT_TIMESTAMP);
+      INSERT INTO stage2_drafts VALUES ('one',0,'{}',CURRENT_TIMESTAMP);`);
+    assert.deepEqual((await formState()).forms,{screening:'draft',accreditation:'locked',readiness:'draft'});
+    db.exec(`INSERT INTO applicants(id,created_at,updated_at,stage1,admin)
+      VALUES ('one',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,'{}','{"status":"Pending"}')`);
+    assert.equal((await formState()).forms.screening,'submitted');
+    db.exec(`UPDATE applicants SET admin='{"status":"Failed"}' WHERE id='one'`);
+    assert.equal((await formState()).forms.accreditation,'locked');
+    db.exec(`UPDATE applicants SET admin='{"status":"Passed"}' WHERE id='one';
+      INSERT INTO readiness_applications(organization_id,submitted_at,updated_at,data) VALUES ('one',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP,'{}')`);
+    assert.deepEqual((await formState()).forms,{screening:'passed',accreditation:'draft',readiness:'submitted'});
+    db.exec(`UPDATE applicants SET stage2='{}' WHERE id='one'`);
+    assert.equal((await formState()).forms.accreditation,'submitted');
     assert.equal((await call(`${root}/export`,'GET','two')).status,404);
     assert.equal((await call(`${root}/validation`,'GET','two')).status,404);
     const pdf = await call(`${root}/export`,'GET','one');
@@ -278,7 +296,7 @@ test('an applicant starts, resumes and consents only to their own assessment', a
     };
     assert.equal((await request()).status,400);
     const concept = { id:'c1',title:'Fixture',statement_id:'s1',score:{ dimensions:[] },readiness:'early_concept',decision:'hold',
-      role:'Sponsor',activities:[],partner_hypotheses:[],risks:[],missing_evidence:[] };
+      role:'Sponsor',activities:['Upgrade water pumps.'],beneficiaries:'Small farms',partner_hypotheses:[],risks:[],missing_evidence:[] };
     report.result.portfolio.concepts.push(concept);
     report.result.portfolio.statements.push({id:'s1',capability_id:'cap1'});
     report.result.portfolio.capabilities.push({id:'cap1',source_id:'doc1',excerpt:'Documented operations'});
@@ -300,7 +318,7 @@ test('an applicant starts, resumes and consents only to their own assessment', a
       method:'POST', headers:{ Authorization:`Bearer ${user}`, 'Content-Type':'application/json' },
       body:JSON.stringify({ version, draftRevision, assessment:'Please provide documentary evidence. Выручка / 资产 / الإيرادات', decision:'hold', rationale:'Capability unverified.',
         details:{ evidence_notes,claims:[{action:'Accept',note:''},{action:'Accept',note:''}],routes:pathways,scope:'Limited',conditions:'Verify capability',risks:'Missing records',next:'Verify',
-          concepts:[{id:'c1',rank:1,status:'conditional',reason:'Missing evidence',readiness:'early_concept',role:'Sponsor',activities:'',
+          concepts:[{id:'c1',rank:1,status:'conditional',reason:'Missing evidence',readiness:'early_concept',role:'Sponsor',activities:'Pilot solar pumps on selected farms.',
             partners:'',risks:'',indicators:'',blockers:'',gates:{legal:'pending',mandate:'pending',counterparty:'pending',
               country_ownership:'not_initiated',integrity:'pending',safeguards:'pending',additionality:'pending',consent:'pass'}}] } }),
     }), env);
@@ -392,6 +410,13 @@ test('an applicant starts, resumes and consents only to their own assessment', a
     const delivered = (await (await call(`${root}/validation`,'GET','one')).json()).task;
     assert.equal(delivered.status,'validated');
     assert.equal(delivered.expert_version,2);
+    assert.equal((await formState()).version,2);
+    const [listed] = await (await call('my-opportunities','GET','one')).json();
+    assert.equal(listed.review_priority,1);
+    assert.equal(listed.expert_status,'conditional');
+    assert.equal(listed.activity,'Upgrade water pumps.');
+    assert.equal(listed.reviewed_activities,'Pilot solar pumps on selected farms.');
+    assert.equal(listed.unresolved_evidence,1);
     assert.deepEqual(delivered.timeline.map(e=>e.detail).filter(Boolean),['Confirm role','Sponsor','Confirm period','2026']);
     assert.equal((await (await call('prefill','GET','one')).json()).inbox[0].expert_version,2);
     assert.equal((await admin('audit')).status,404);

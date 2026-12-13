@@ -306,13 +306,15 @@
                   <div class="oi-project-links">
                     <h3>Open a project to see funding options and next steps</h3>
                     @for (project of result.portfolio?.concepts; track project.id) {
-                      <a routerLink="/my/opportunities" [queryParams]="{id:research.id,concept:project.id}">{{ project.title }} →</a>
+                      <a routerLink="/my/opportunities" [queryParams]="{id:research.id,concept:project.id}">{{ project.title }} →
+                        @if (projectDescription(project); as description) { <span class="oi-description">{{ description }}</span> }
+                      </a>
                     }
                   </div>
                 } @else {
                   <p class="oi-note">No project could be supported by this evidence. This does not mean funding was refused. Check the institutional findings and market policies below, then update your evidence or target country.</p>
                 }
-                <app-research-report [result]="result" />
+                <app-research-report [result]="result" [applicantReportId]="research.id" />
                 <div class="oi-actions"><button (click)="showOutput(2)">Preview and export</button>
                   <button class="primary" (click)="showOutput(3)">Expert validation</button></div>
               }
@@ -344,11 +346,11 @@
         <button type="button" class="primary" (click)="downloadPdf(edition.output, edition.id, edition.revision)">Download preliminary report (PDF)</button>
         <button type="button" (click)="downloadPdf(edition.output,edition.id,edition.revision,undefined,'json')">Download preliminary report (JSON)</button>
       </div>
-      @for (review of edition.reviews; track review.version) {
+      @for (review of edition.reviews; track review.version; let latestReview = $first) {
         <details [open]="$first"><summary>Expert version {{ review.version }} · {{ review.decision.replaceAll('_',' ') }}</summary>
           @for (c of review.scoring.concepts; track c.id) {
             <h3>{{ c.title }}</h3>
-            <app-funding-options [output]="edition.output" [conceptId]="c.id" [review]="review" />
+            <app-funding-options [output]="edition.output" [conceptId]="c.id" [review]="review" [applicantReportId]="edition.id === latestReportId && latestReview ? edition.id : undefined" />
           }
           <p>{{ review.reviewer }} · {{ review.published_at }}</p><p>{{ review.assessment }}</p>
           <p>Decision or change reason: {{ review.rationale }}</p>

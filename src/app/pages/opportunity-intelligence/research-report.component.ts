@@ -5,6 +5,7 @@ import { narrativeTitles, type FinancingStructure, type NarrativeSection } from 
 import { riskMatrix } from './risk-matrix';
 import { committeeBrief } from './committee-brief';
 import { FundingOptionsComponent } from './funding-options.component';
+import { projectDescription } from './project-description';
 
 @Component({
   selector: 'app-research-report',
@@ -16,7 +17,9 @@ import { FundingOptionsComponent } from './funding-options.component';
 export class ResearchReportComponent implements OnChanges {
   @Input({ required: true }) result!: ResearchOutput;
   @Input() conceptId?: string;
+  @Input() applicantReportId?: string;
   active = 0;
+  readonly projectDescription = projectDescription;
   readonly narrativeSections = (Object.keys(narrativeTitles) as NarrativeSection[]).map(key=>({key,title:narrativeTitles[key]}));
   readonly tabs = ['Decision','Opportunity','Funding pathways','Evidence gaps','Research log'];
   views: Record<string,number> = {};

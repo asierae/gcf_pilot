@@ -42,6 +42,9 @@
           </article>
         }
       </div>
+      @if (applicantReportId && group.key === gcfGroup) {
+        <app-gcf-forms [reportId]="applicantReportId" [version]="review?.version ?? null" />
+      }
     </div>
   }
   @if (options.pending.length) {

@@ -262,7 +262,9 @@
   }
   @for (c of portfolio.concepts; track c.id) {
     @if (!conceptId || conceptId === c.id) {
-    <details [open]="conceptId ? conceptId === c.id : $first"><summary>{{ c.title }}</summary>
+    <details [open]="conceptId ? conceptId === c.id : $first"><summary>{{ c.title }}
+      @if (!conceptId && projectDescription(c); as description) { <span class="oi-description">{{ description }}</span> }
+    </summary>
       @if (disputed.has(c.id)) {
         <p class="oi-note">On hold: the proposed role or policy link needs expert review. See Claim verification for the source checks.</p>
       }
@@ -285,7 +287,7 @@
           } @else { <p>No priority check recorded. Verify the source documents before proceeding.</p> }
         </article>
       }
-      <app-funding-options [output]="result" [conceptId]="c.id" />
+      <app-funding-options [output]="result" [conceptId]="c.id" [applicantReportId]="applicantReportId" />
       <h4>How to read the score</h4>
       <p>Coverage is the share of the score that could be assessed. Confidence measures support from evidence. Neither predicts funding approval.</p>
       <div class="oi-metrics oi-indicators">
@@ -395,7 +397,7 @@
         }
       }
       @case (2) {
-        <app-funding-options [output]="result" [conceptId]="c.id" />
+        <app-funding-options [output]="result" [conceptId]="c.id" [applicantReportId]="applicantReportId" />
         <h4>Financing strategy and open questions</h4>
         @for (hypothesis of c.finance_hypotheses; track $index) { <p>Hypothesis · {{ hypothesis.instrument }}: {{ hypothesis.rationale }}</p> }
         @if (result.intelligence?.concept_strategies?.[c.id]; as strategy) {

@@ -54,7 +54,7 @@ export interface ResearchOutput {
   portfolio?: {
     gaps: string[];
     concepts: { id: string; title: string; statement_id: string; score: ReviewScore; readiness: string;
-      sector?:string; climate_focus?:string; geography?:string|null; indicators?:string[];
+      sector?:string; climate_focus?:string; geography?:string|null; indicators?:string[]; problem_statement?:string;
       finance_hypotheses?:{instrument:string;rationale:string}[]; risk_responses?:{severity:string;mitigation:string}[];
       role: string; activities: string[]; beneficiaries: string; risks: string[]; missing_evidence: string[];
       partner_hypotheses: string[]; decision: string }[];

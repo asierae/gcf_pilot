@@ -10,7 +10,7 @@
   <div>
     <small>{{ 'NAV.INVESTMENT_DEVELOPMENT' | translate }}</small>
     <h1>{{ 'NAV.MY_OPPORTUNITIES' | translate }}</h1>
-    <p>Open a project to see funding options, evidence to collect and your next steps. Each card shows the latest completed AI research for its assessment.</p>
+    <p>Open a project to see funding options, evidence to collect and your next steps.</p>
   </div>
   <a routerLink="/opportunity-intelligence">{{ 'NAV.AI_PROJECT_IDEA_TOOL' | translate }} →</a>
 </header>
@@ -20,6 +20,30 @@
 }
 @if (busy) { <p role="status">Loading…</p> }
 @if (!detail && opportunities.length) {
+  @if (priorities; as projects) {
+    @if (projects.length) {
+      <section class="oi-priorities" aria-labelledby="oi-priority-title">
+        <h2 id="oi-priority-title">Priority projects <span>· {{ projects.length }}</span></h2>
+        <p>Recommendations and projects you selected for expert review. Open a project to see the next steps.</p>
+        @for (project of projects; track project.id + ':' + project.concept_id) {
+          <a routerLink="/my/opportunities" [queryParams]="{id:project.id,concept:project.concept_id}">
+            <span><strong>{{ project.title }}</strong>
+              @if (project.description) { <span class="oi-description">{{ project.description }}</span> }
+              <span class="oi-context">{{ project.country || 'Market unknown' }} · {{ priorityLabel(project) }}
+                @if (project.expert_version && project.expert_status && project.expert_status !== 'recommended') {
+                  · Expert: {{ project.expert_status.replaceAll('_',' ') }}
+                } @else if (!project.expert_version && project.review_priority && project.decision === 'hold') {
+                  · AI: On hold
+                }
+              </span>
+            </span>
+            <span aria-hidden="true">→</span>
+          </a>
+        }
+      </section>
+      <h2>All opportunities</h2>
+    }
+  }
   <details><summary>How to read your results</summary>
     <p><strong>AI decision</strong> suggests whether to proceed, wait for evidence or revise the project. Open the project for the expert’s decision if a review is available.</p>
     <p><strong>Score coverage</strong> shows how much of the assessment could be scored. A range means some evidence is missing. It is not a final ranking.</p>
@@ -42,6 +66,11 @@
     </div>
     @if (detail) { <h1>{{ item.title }}</h1> }
     @else { <h2>{{ item.title }}</h2> }
+    @if (item.description) { <p class="oi-description" [class.oi-full]="detail">{{ item.description }}</p> }
+    @if (priorityLabel(item); as priority) { <strong class="oi-highlight">{{ priority }}</strong> }
+    @if (!detail && item.expert_version && item.expert_status && item.expert_status !== 'recommended') {
+      <p>Expert assessment: {{ item.expert_status.replaceAll('_',' ') }}</p>
+    }
     @if (!detail && item.review_status && !item.expert_version) {
       <p class="oi-note">{{ item.review_status === 'information_required' ? 'Your reviewer needs additional information. Open this project to reply.' : 'Expert review · ' + item.review_status.replaceAll('_',' ') }}</p>
     }
@@ -73,7 +102,7 @@
     </dl>
     }
     @if (edition; as report) {
-      <app-validation [id]="report.id" [output]="report.output" (reviewChanged)="item.review_status=$event.status; item.expert_version=$event.expert_version ?? null" />
+      <app-validation [id]="report.id" [output]="report.output" (reviewChanged)="item.review_status=$event.status; item.review_priority=$event.scope.concepts.includes(item.concept_id) ? 1 : 0; item.expert_version=$event.expert_version ?? null" />
       @if (item.expert_version && (!report.reviews.length || item.expert_version !== report.reviews[0].version)) {
         <button class="primary" (click)="load()">Show latest expert assessment</button>
       }
@@ -111,7 +140,7 @@
               </details>
             }
           }
-          <app-funding-options [output]="report.output" [conceptId]="item.concept_id" [review]="review" />
+          <app-funding-options [output]="report.output" [conceptId]="item.concept_id" [review]="review" [applicantReportId]="$first ? report.id : undefined" />
           <h3>Overall expert assessment</h3>
           <p>{{ review.assessment }}</p><p><strong>Reason for decision:</strong> {{ review.rationale }}</p>
           @if (review.scoring.details; as details) {
@@ -127,7 +156,7 @@
       <h3>Preliminary AI research</h3>
       @if (report.reviews.length) { <p>This is the original analysis. Use the latest expert assessment above where conclusions differ.</p> }
       @else { <p>This research has not yet been validated by an expert.</p> }
-      <app-research-report [result]="report.output" [conceptId]="item.concept_id" />
+      <app-research-report [result]="report.output" [conceptId]="item.concept_id" [applicantReportId]="item.expert_version ? undefined : report.id" />
     } @else {
       <a class="oi-open" routerLink="/my/opportunities" [queryParams]="{id:item.id, concept:item.concept_id}" [attr.aria-label]="'View opportunity: ' + item.title">View opportunity and reports →</a>
     }

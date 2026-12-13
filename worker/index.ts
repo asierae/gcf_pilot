@@ -7312,6 +7312,36 @@ async function opportunityIntake(request: Request, env: Env, path: string): Prom
   if (!actor) return json({ error: 'Sign in with an active applicant account.' }, 401);
   // Use separate namespaces so an unassigned account can never share another tenant's drafts.
   const tenant = actor.organization_id ? `organization:${actor.organization_id}` : `account:${actor.id}`;
+  const gcf = /^reports\/([\w-]+)\/gcf-forms$/.exec(path);
+  if (gcf) {
+    if (request.method !== 'GET') return methodNotAllowed('GET');
+    // Only return navigation state, never the organisation's form contents.
+    const row = await env.DB.prepare(`SELECT
+      (SELECT MAX(version) FROM opportunity_reviews WHERE research_id=r.id) AS version,
+      json_extract(a.admin,'$.status') AS screening,
+      json_type(a.stage1)='object' AS submitted1,
+      (json_type(a.stage2)='object' OR EXISTS(SELECT 1 FROM accreditation_submissions WHERE organization_id=org.id)) AS submitted2,
+      EXISTS(SELECT 1 FROM readiness_applications WHERE organization_id=org.id) AS readiness,
+      EXISTS(SELECT 1 FROM stage1_drafts WHERE organization_id=org.id) AS draft1,
+      EXISTS(SELECT 1 FROM stage2_drafts WHERE organization_id=org.id) AS draft2,
+      EXISTS(SELECT 1 FROM readiness_drafts WHERE organization_id=org.id) AS draftReadiness
+      FROM opportunity_research r CROSS JOIN (SELECT ? AS id) org LEFT JOIN applicants a ON a.id=org.id
+      WHERE r.id=? AND r.organisation_id=? AND r.created_by=? AND r.status='completed'
+      AND NOT EXISTS (SELECT 1 FROM opportunity_research newer WHERE newer.assessment_id=r.assessment_id
+        AND newer.organisation_id=r.organisation_id AND newer.created_by=r.created_by
+        AND newer.status='completed' AND newer.revision>r.revision)`)
+      .bind(actor.organization_id,gcf[1],tenant,actor.id)
+      .first<{version:number|null;screening:string|null;submitted1:number|null;submitted2:number|null;
+        readiness:number;draft1:number;draft2:number;draftReadiness:number}>();
+    if (!row) return json({error:'Current report unavailable.'},404);
+    const state = (submitted:number|null, draft:number) => submitted ? 'submitted' : draft ? 'draft' : 'new';
+    const passed = row.screening === 'Passed';
+    return json({ version:row.version, forms:actor.organization_id ? {
+      screening:passed ? 'passed' : row.screening==='Failed' ? 'failed' : state(row.submitted1,row.draft1),
+      accreditation:row.submitted2 ? 'submitted' : passed ? state(null,row.draft2) : 'locked',
+      readiness:state(row.readiness,row.draftReadiness),
+    } : null });
+  }
   const jobPath = /^jobs\/([\w-]+)$/.exec(path);
   if (jobPath && request.method === 'GET') {
     const job = await env.DB.prepare('SELECT input,status,error,output FROM opportunity_research WHERE id=? AND organisation_id=? AND created_by=?')
@@ -7360,16 +7390,30 @@ async function opportunityIntake(request: Request, env: Env, path: string): Prom
     const rows = await env.DB.prepare(`SELECT r.id, r.assessment_id, r.revision, a.revision AS current_revision,
       json_extract(r.output,'$.generated_at') AS generated_at, json_extract(r.output,'$.market.country') AS country,
       json_extract(c.value,'$.id') AS concept_id, json_extract(c.value,'$.title') AS title,
+      json_extract(c.value,'$.activities[0]') AS activity, json_extract(c.value,'$.beneficiaries') AS beneficiaries,
+      json_extract(c.value,'$.problem_statement') AS problem_statement,
       json_extract(c.value,'$.readiness') AS readiness, json_extract(c.value,'$.decision') AS decision,
       json_extract(c.value,'$.score.coverage') AS coverage, json_extract(c.value,'$.score.final_score') AS final_score,
       json_extract(c.value,'$.score.lower_bound') AS lower_bound, json_extract(c.value,'$.score.upper_bound') AS upper_bound,
-      (SELECT MAX(v.version) FROM opportunity_reviews v WHERE v.research_id=r.id) AS expert_version,
-      (SELECT status FROM opportunity_tasks WHERE research_id=r.id) AS review_status,
+      v.version AS expert_version, t.status AS review_status,
+      EXISTS (SELECT 1 FROM json_each(t.scope,'$.concepts') selected
+        WHERE selected.value=json_extract(c.value,'$.id')) AS review_priority,
+      json_extract(project.value,'$.status') AS expert_status,
+      json_extract(project.value,'$.activities') AS reviewed_activities,
+      EXISTS (SELECT 1 FROM json_each(r.output,'$.evidence_checks') chk
+        WHERE json_extract(chk.value,'$.concept_id')=json_extract(c.value,'$.id')
+        AND json_extract(chk.value,'$.kind') IN ('role','policy')
+        AND json_extract(chk.value,'$.outcome') IS NOT 'supported') AS unresolved_evidence,
       (SELECT json_extract(conf.value,'$.percent') FROM json_each(r.output,'$.intelligence.confidence') conf
         WHERE conf.key=json_extract(c.value,'$.id')) AS confidence
       FROM opportunity_assessments a JOIN opportunity_research r ON r.assessment_id=a.id
         AND r.organisation_id=a.organisation_id AND r.created_by=a.created_by
       JOIN json_each(r.output,'$.portfolio.concepts') c
+      LEFT JOIN opportunity_tasks t ON t.research_id=r.id
+      LEFT JOIN opportunity_reviews v ON v.research_id=r.id AND v.version=(
+        SELECT MAX(latest.version) FROM opportunity_reviews latest WHERE latest.research_id=r.id)
+      LEFT JOIN json_each(v.scoring,'$.details.concepts') project
+        ON json_extract(project.value,'$.id')=json_extract(c.value,'$.id')
       WHERE a.organisation_id=? AND a.created_by=? AND r.status='completed'
         AND r.revision=(SELECT MAX(prev.revision) FROM opportunity_research prev WHERE prev.assessment_id=a.id
           AND prev.organisation_id=a.organisation_id AND prev.created_by=a.created_by AND prev.status='completed')

@@ -10,6 +10,8 @@ import { ResearchReportComponent } from './research-report.component';
 import { ResearchActivityComponent } from './research-activity.component';
 import { PathwayFindingsComponent } from './pathway-findings.component';
 import { FundingOptionsComponent } from './funding-options.component';
+import { GcfFormRequests } from './gcf-forms.component';
+import { projectDescription } from './project-description';
 import { ApiService } from '../../services/api.service';
 import { ValidationComponent } from './validation.component';
 import { stageNames, Progress, ReviewTask } from '../../models/opportunity-workflow';
@@ -33,6 +35,7 @@ interface InstitutionalResearch {
 }
 
 @Component({
+  providers: [GcfFormRequests],
   selector: 'app-opportunity-intake',
   standalone: true,
   imports: [FormsModule, DatePipe, DecimalPipe, KeyValuePipe, ValidationComponent, RouterLink, PathwayFindingsComponent, FundingOptionsComponent, CountrySelectComponent, OptionSelectComponent, ResearchReportComponent, ResearchActivityComponent],
@@ -153,6 +156,7 @@ export class IntakeComponent implements OnInit, OnDestroy {
     idea:'Describe the problem, location, people affected and any work already completed.',
   };
   readonly applies = applies;
+  readonly projectDescription = projectDescription;
   displayValue(value?:string|string[]) {
     return (Array.isArray(value) ? value.join(', ') : value) || 'Not specified';
   }
@@ -226,6 +230,7 @@ export class IntakeComponent implements OnInit, OnDestroy {
   }
 
   editions: import('../../models/opportunity-review').ResearchEdition[] = [];
+  latestReportId?: string;
 
   async openNotice(assessment:string,id:string) {
     await this.open(assessment);
@@ -244,6 +249,7 @@ export class IntakeComponent implements OnInit, OnDestroy {
     await this.perform(async () => {
       const reports = await this.api.opportunityRequest<typeof this.editions>(`assessments/${id}/reports`);
       if (this.draft?.id === id) {
+        this.latestReportId = reports[0]?.id;
         this.editions = reports;
         if (!reports.length) this.message = 'No reports have been published for this assessment.';
         else requestAnimationFrame(()=>{
