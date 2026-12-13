@@ -42,6 +42,7 @@
     @if (item.current_revision !== item.revision) {
       <p class="oi-note">This assessment has changed since the report was issued. These results refer to revision {{ item.revision }}.</p>
     }
+    @if (!detail) {
     <dl>
       <div><dt>Readiness</dt><dd>{{ (item.readiness || 'Unknown').replaceAll('_',' ') }}</dd></div>
       <div><dt>AI decision</dt><dd>{{ (item.decision || 'Unknown').replaceAll('_',' ') }}</dd></div>
@@ -64,31 +65,58 @@
         }
       </div>
     </dl>
+    }
     @if (edition; as report) {
       @for (review of report.reviews; track review.version) {
         <details [open]="$first">
-          <summary>Expert assessment · v{{ review.version }} · {{ review.decision }}</summary>
+          <summary>Expert assessment · v{{ review.version }} · {{ review.decision.replaceAll('_',' ') }}</summary>
           <p>{{ review.reviewer }} · {{ review.published_at | date:'medium' }}</p>
-          <p>{{ review.assessment }}</p><p>{{ review.rationale }}</p>
-          @if (review.scoring.details; as details) {
-            <p>Scope: {{ details.scope }}</p>
-            <p>Conditions: {{ details.conditions }}</p>
-            <p>Risks: {{ details.risks }}</p>
-            <p>Next engagement: {{ details.next }}</p>
-            @for (c of details.concepts; track c.id) {
-              @if (c.id === item.concept_id) { <p>{{ c.status }} · {{ c.readiness }} · {{ c.reason }}</p> }
-            }
-          }
           @for (c of review.scoring.concepts; track c.id) {
             @if (c.id === item.concept_id) {
-              <p>Reviewed concept: {{ c.decision.replaceAll('_',' ') }} · Coverage {{ c.score.coverage }}% · Range {{ c.score.lower_bound }}–{{ c.score.upper_bound }}</p>
+              <dl>
+                <div><dt>Project decision</dt><dd>{{ c.decision.replaceAll('_',' ') }}</dd></div>
+                <div><dt>Score coverage</dt><dd>{{ c.score.coverage == null ? 'Unknown' : c.score.coverage+'%' }}</dd></div>
+                @if (c.score.final_score != null) {
+                  <div><dt>Reviewed score</dt><dd>{{ c.score.final_score }}/100</dd></div>
+                } @else {
+                  <div><dt>Range · No final ranking</dt><dd>{{ c.score.lower_bound == null || c.score.upper_bound == null ? 'Unknown' : c.score.lower_bound+'–'+c.score.upper_bound }}</dd></div>
+                }
+              </dl>
             }
           }
-          <app-pathway-findings [funding]="review.scoring.funding" [details]="review.scoring.details" />
+          @for (c of review.scoring.details?.concepts; track c.id) {
+            @if (c.id === item.concept_id) {
+              <h3>Project assessment · {{ c.status }} · {{ c.readiness.replaceAll('_',' ') }}</h3>
+              <p>{{ c.reason }}</p>
+              @if (c.blockers) { <p><strong>Outstanding issues:</strong> {{ c.blockers }}</p> }
+              <details><summary>Reviewed role, delivery and risks</summary>
+                <p><strong>Role:</strong> {{ c.role }}</p>
+                <p><strong>Activities:</strong> {{ c.activities }}</p>
+                <p><strong>Partners:</strong> {{ c.partners }}</p>
+                <p><strong>Risks:</strong> {{ c.risks }}</p>
+                <p><strong>Indicators:</strong> {{ c.indicators }}</p>
+                <dl>@for (gate of c.gates | keyvalue; track gate.key) {
+                  <div><dt>{{ gate.key.replaceAll('_',' ') }}</dt><dd>{{ gate.value.replaceAll('_',' ') }}</dd></div>
+                }</dl>
+              </details>
+            }
+          }
+          <app-funding-options [output]="report.output" [conceptId]="item.concept_id" [review]="review" />
+          <h3>Overall expert assessment</h3>
+          <p>{{ review.assessment }}</p><p><strong>Reason for decision:</strong> {{ review.rationale }}</p>
+          @if (review.scoring.details; as details) {
+            <p><strong>Scope:</strong> {{ details.scope }}</p>
+            <p><strong>Conditions:</strong> {{ details.conditions }}</p>
+            <p><strong>Risks:</strong> {{ details.risks }}</p>
+            <p class="oi-note"><strong>Next engagement:</strong> {{ details.next }}</p>
+          }
+          <app-pathway-findings [conceptId]="item.concept_id" [funding]="review.scoring.funding" [details]="review.scoring.details" />
           <button (click)="downloadPdf(report.output, report.id, report.revision, review)">Download expert assessment PDF</button>
         </details>
       }
-      <h3>AI Research Report status: preliminary and not expert validated.</h3>
+      <h3>Preliminary AI research</h3>
+      @if (report.reviews.length) { <p>This is the original analysis. Use the latest expert assessment above where conclusions differ.</p> }
+      @else { <p>This research has not yet been validated by an expert.</p> }
       <app-research-report [result]="report.output" [conceptId]="item.concept_id" />
       <app-validation [id]="report.id" [output]="report.output" />
     } @else {

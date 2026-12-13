@@ -305,6 +305,10 @@
       </div>
       @for (review of edition.reviews; track review.version) {
         <details [open]="$first"><summary>Expert version {{ review.version }} · {{ review.decision }}</summary>
+          @for (c of review.scoring.concepts; track c.id) {
+            <h3>{{ c.title }}</h3>
+            <app-funding-options [output]="edition.output" [conceptId]="c.id" [review]="review" />
+          }
           <p>{{ review.reviewer }} · {{ review.published_at }}</p><p>{{ review.assessment }}</p>
           <p>Decision or change reason: {{ review.rationale }}</p>
           @if (review.scoring.details; as details) {

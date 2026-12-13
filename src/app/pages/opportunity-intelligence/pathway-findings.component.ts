@@ -11,7 +11,7 @@ import type { ExpertReview } from '../../models/opportunity-review';
   `],
   template: `
     @if (details?.changes?.length) {
-      <details><summary>Compare preliminary research and expert assessment · {{ details?.changes?.length }} changes</summary>
+      <details><summary>Assessment-wide changes · {{ details?.changes?.length }}</summary>
         @for (change of details?.changes; track $index) {
           <h4>{{ change.item }}</h4>
           <div class="oi-change">
@@ -23,12 +23,15 @@ import type { ExpertReview } from '../../models/opportunity-review';
       </details>
     }
     @for (route of details?.routes; track $index) {
+      @if (!conceptId || route.concept_id === conceptId) {
       <details><summary>{{ route.concept_id }} · {{ route.route }} · {{ route.designation }}</summary>
         <p>{{ route.fitAction }} · {{ route.conditions }}</p>
         <p>Verification owner: {{ route.owner }} · External confirmation: {{ route.external ? 'Required' : 'Not requested' }}</p>
       </details>
+      }
     }
     @for (row of funding?.matrix; track $index) {
+      @if (!conceptId || row.concept_id === conceptId) {
       <details><summary>{{ row.title }} · {{ row.route }} · {{ row.fit }}</summary>
         @if (row.exclusion; as exclusion) {
           <p>{{ exclusion.reason }} <a [href]="exclusion.source">{{ exclusion.quote }}</a></p>
@@ -39,10 +42,12 @@ import type { ExpertReview } from '../../models/opportunity-review';
         }
         @for (question of row.pending; track question) { <p>{{ question }}</p> }
       </details>
+      }
     }
   `,
 })
 export class PathwayFindingsComponent {
+  @Input() conceptId?:string;
   @Input() details?: ExpertReview['scoring']['details'];
   @Input() funding?: ExpertReview['scoring']['funding'];
 }

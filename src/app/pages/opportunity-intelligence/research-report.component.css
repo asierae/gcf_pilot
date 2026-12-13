@@ -14,7 +14,8 @@ nav button[aria-pressed=true] { border-color: #e8c06a99; background: #e8c06a15; 
 .oi-brief .oi-output strong { color:#00655b; }
 .oi-brief h4 { font-size:1.05rem; margin:.6rem 0; }
 .oi-brief dl { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr)); gap:.8rem; }
-.oi-brief dt { color:var(--oi-muted); font-size:.8rem; }
+.oi-brief dt { color:#42556d; font-size:.8rem; }
+.oi-brief .oi-output { margin-top:.7rem; }
 .oi-brief dd { margin:.25rem 0 0; font-weight:600; font-variant-numeric:tabular-nums; }
 .oi-brief dl div:first-child, .oi-brief .oi-meta strong { color:#815408; }
 .oi-brief dl div:nth-child(2) { color:#225892; }

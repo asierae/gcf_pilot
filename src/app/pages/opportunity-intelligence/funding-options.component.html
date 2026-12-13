@@ -1,0 +1,57 @@
+<section class="oi-funders" aria-label="Recommended funding institutions">
+  <h4>Recommended Funding Institutions</h4>
+  <p>{{ options.note }}</p>
+  @if (!options.hasCapital) {
+    <p class="oi-empty">No primary or alternative capital provider established for this project.</p>
+  }
+  @for (group of options.groups; track group.key) {
+    <div [class]="'oi-group '+group.key">
+      <h5>{{ group.label }} · {{ group.cards.length }}</h5>
+      <div class="oi-funder-grid">
+        @for (card of group.cards; track card.route) {
+          <article>
+            <span class="oi-fit">{{ card.fit }}</span>
+            <h6>{{ card.name }}</h6>
+            <strong>{{ card.instrument }}</strong>
+            @if (card.instruments) { <p>{{ card.instruments }}</p> }
+            @if (group.key === 'partner') { <p>Complementary only · Not direct project capital.</p> }
+            @if (!review && card.matched.length) { <p>Matching filters: {{ card.matched.join(', ') }}</p> }
+            <dl>
+              <dt>Why it fits</dt><dd>{{ card.why }}</dd>
+              <dt>Published financing terms</dt>
+              <dd>
+                @for (limit of card.limits; track $index) { <p>{{ limit }}</p> }
+                @empty { No verified amount for this route. }
+              </dd>
+              <dt>Next step · {{ card.owner }}</dt><dd>{{ card.next }}</dd>
+            </dl>
+            @if (card.external) { <p>External confirmation required.</p> }
+            <details>
+              <summary>Conditions and checks</summary>
+              <p>{{ card.conditions }}</p>
+              @if (card.criterion) { <p>Published criterion: “{{ card.criterion }}”</p> }
+              @if (card.evidence?.length) { <p>Evidence: {{ card.evidence?.join(', ') }}</p> }
+              @if (card.checked) { <p>Source checked: {{ card.checked.slice(0,10) }} · Recheck before applying.</p> }
+            </details>
+            <div class="oi-links">
+              @for (link of card.links; track link.url) {
+                <a [href]="link.url" target="_blank" rel="noopener noreferrer">{{ link.label }} ↗</a>
+              }
+              @if (card.website) { <a [href]="card.website" target="_blank" rel="noopener noreferrer">Official website ↗</a> }
+            </div>
+          </article>
+        }
+      </div>
+    </div>
+  }
+  @if (options.pending.length) {
+    <details><summary>Other routes to verify · {{ options.pending.length }}</summary>
+      @for (row of options.pending; track row[0]) { <p><strong>{{ row[0] }}</strong> · {{ row[1] }}</p> }
+    </details>
+  }
+  @if (options.rejected.length) {
+    <details><summary>{{ options.labels.excluded }} · {{ options.rejected.length }}</summary>
+      @for (row of options.rejected; track row[0]) { <p><strong>{{ row[0] }}</strong> · {{ row[1] }}</p> }
+    </details>
+  }
+</section>

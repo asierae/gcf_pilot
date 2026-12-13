@@ -3,13 +3,14 @@ import type { Confidence, NarrativeSection } from '../../models/opportunity-work
 import { createAveraReport, type ReportFonts } from '../../shared/avera-report-pdf';
 import { riskMatrix } from './risk-matrix';
 import { committeeBrief } from './committee-brief';
+import { fundingOptions } from './funding-options';
 
 const label = (value?: string) => value?.replaceAll('_', ' ') || 'Unknown';
 const expertGuide: Record<string,string> = {
   '01':'Expert decision','05':'Expert dispositions','06':'Reviewed financing','10':'Evidence appendix',
 };
 const researchGuide: Record<string,string> = {
-  '01':'Research summary','03':'Country landscape','05':'Project shortlist','07':'Project profiles','09':'Pathway matrix',
+  '01':'Research summary','02':'Institutional evidence','03':'Country landscape','05':'Project shortlist','07':'Project profiles','08':'Funding landscape','09':'Pathway matrix',
   '11':'Financing strategy','12':'Evidence gaps','13':'90-day roadmap','14':'Research log','15':'Limitations',
 };
 
@@ -64,6 +65,37 @@ export function opportunityPdf(output: ResearchOutput, revision: number, review?
       setCursor(top-16);
     }
     setCursor(ensureSpace(0)-7);
+  };
+  const institutions=(conceptId:string,expert?:ExpertReview)=>{
+    const options=fundingOptions(output,conceptId,expert);
+    subhead('Recommended Funding Institutions');
+    paragraph(options.note);
+    if(!options.hasCapital) paragraph('No primary or alternative capital provider established for this project.');
+    for(const group of options.groups) {
+      for(const card of group.cards) {
+        ensureSpace(146);
+        subhead(`${group.label} / ${card.name}`);
+        paragraph(`${card.fit} | ${card.instrument}`);
+        if(card.instruments) paragraph(card.instruments);
+        if(!expert && card.matched.length) paragraph(`Matching filters: ${card.matched.join(', ')}`);
+        paragraph(`Why it fits: ${card.why}`);
+        paragraph(`Published financing terms: ${card.limits.join('\n') || 'No verified amount for this route.'}`);
+        paragraph(`Conditions: ${card.conditions}${card.external ? ' External confirmation required.' : ''}`);
+        if(card.criterion) reference(`Published criterion: "${card.criterion}"`);
+        if(card.evidence?.length) reference(`Evidence: ${card.evidence.join(', ')}`);
+        paragraph(`Next step / ${card.owner}: ${card.next}`);
+        if(card.checked) paragraph(`Source checked: ${card.checked.slice(0,10)}. Recheck before applying.`);
+        for(const link of card.links) reference(`${link.label}: ${link.url}`);
+        if(card.website) reference(`Official website: ${card.website}`);
+      }
+    }
+    if(options.pending.length) paragraph(`Further verification required: ${options.pending.map(([route])=>route).join('; ')}.`);
+    const exclusions=options.rejected.filter(([route])=>funding?.matrix.some(r=>r.concept_id===conceptId && r.route===route));
+    if(exclusions.length) {
+      subhead(options.labels.excluded);
+      for(const [route,reason] of exclusions) paragraph(`${route}: ${reason}`);
+    }
+    if(options.rejected.length>exclusions.length) paragraph('See Funding landscape in the preliminary report for wider exclusions.');
   };
   // Keep each row together when possible. Repeat the column labels on page breaks.
   const table = (headers:string[], widths:number[], data:string[][]) => {
@@ -128,17 +160,20 @@ export function opportunityPdf(output: ResearchOutput, revision: number, review?
       (d.evidence_ids?.length ? wrapRows(`Sources: [${d.evidence_ids.join(', ')}]`,477).length*14 + 7 : 0),confidence ? 83 : 63);
     ensureSpace(profileHeight <= 640 ? profileHeight : 144);
     subhead('Scoring profile  /  0 - 100');
-    if (result.final_score == null) {
+    if (result.final_score == null && (result.lower_bound == null || result.upper_bound == null)) {
+      paragraph('Opportunity score and range unavailable.');
+    } else if (result.final_score == null) {
       meter(`Range: ${result.lower_bound}-${result.upper_bound}  |  No final ranking`, result.upper_bound, GOLD, result.lower_bound);
     } else {
       meter(`Opportunity score: ${result.final_score}/100`, result.final_score, GOLD);
     }
-    meter(`Score coverage: ${result.coverage}%`, result.coverage, '0.22 0.46 0.68');
+    if(result.coverage==null) paragraph('Score coverage: Unknown');
+    else meter(`Score coverage: ${result.coverage}%`, result.coverage, '0.22 0.46 0.68');
     if (confidence) meter(`Evidence confidence: ${confidence.percent}% / ${confidence.band}`, confidence.percent, '0.05 0.46 0.41');
     for (const d of result.dimensions) {
       ensureSpace(d.rationale || d.evidence_ids?.length ? 64 : 20);
-      meter(`${label(d.dimension)} (${d.weight}%): ${d.score ?? 'Unknown'}`, d.score ?? 0, teal);
-      if (d.rationale || d.evidence_ids?.length) paragraph(d.rationale +
+      meter(`${label(d.dimension)}${d.weight==null?'':` (${d.weight}%)`}: ${d.score ?? 'Unknown'}`, d.score ?? 0, teal);
+      if (d.rationale || d.evidence_ids?.length) paragraph((d.rationale || '') +
         (d.evidence_ids?.length ? ` [${d.evidence_ids.join(', ')}]` : ''));
     }
   };
@@ -184,6 +219,10 @@ export function opportunityPdf(output: ResearchOutput, revision: number, review?
         setCursor(top-14);
       }
       const s = c.score;
+      if(s.final_score==null && (s.lower_bound==null || s.upper_bound==null)) {
+        paragraph(`${label(c.decision)} / Score unavailable`);
+        continue;
+      }
       meter(`${label(c.decision)}  /  ${s.final_score ?? `${s.lower_bound} - ${s.upper_bound}`}`,
         s.final_score ?? s.upper_bound,s.final_score == null ? GOLD : teal,s.final_score == null ? s.lower_bound : 0);
     }
@@ -195,7 +234,7 @@ export function opportunityPdf(output: ResearchOutput, revision: number, review?
     : 'This AI Research Report is preliminary and has not been validated by an AVERA expert. It does not establish funder eligibility, government support, financing approval, investment return or guaranteed climate impact. No external party has been contacted and no submission has been made on your behalf.';
   paragraph(disclaimer);
   paragraph('This assessment does not establish unmet need.');
-  const indexTop = ensureSpace(150);
+  const indexTop = ensureSpace(166);
   const indexPage = pageNumber();
   subhead('Report guide  /  Page');
   if (review) {
@@ -224,11 +263,18 @@ export function opportunityPdf(output: ResearchOutput, revision: number, review?
     for (const c of details?.concepts ?? []) paragraph(`${c.id} / ${c.role}\nBlockers: ${c.blockers || 'Not recorded'}`);
     heading('05   Expert concept dispositions');
     for (const c of [...(details?.concepts ?? [])].sort((a,b)=>a.rank-b.rank)) {
-      paragraph(`Review order ${c.rank}: ${c.id} / ${c.status} / ${label(c.readiness)}\n${c.reason}`);
+      const project=review.scoring.concepts.find(item=>item.id===c.id);
+      subhead(`${c.rank}. ${project?.title || c.id} / ${c.id}`);
+      paragraph(`Disposition: ${label(c.status)} | Readiness: ${label(c.readiness)}\n${c.reason}`);
+      if(project) paragraph(`Project decision: ${label(project.decision)}`);
+      institutions(c.id,review);
+      subhead(`Delivery and review checks / ${c.id}`);
       paragraph(`Activities: ${c.activities}\nPartners: ${c.partners}\nRisks: ${c.risks}\nIndicators: ${c.indicators}`);
       table(['Review gate','Expert finding'],[245,254],Object.entries(c.gates).map(([k,v])=>[label(k),label(v)]));
+      if(project) score(project.score);
     }
     for (const c of review.scoring.concepts) {
+      if(details?.concepts.some(d=>d.id===c.id)) continue;
       heading(`Reviewed concept: ${c.id}`);
       paragraph(`${c.title}  |  Decision: ${label(c.decision)}`);
       score(c.score);
@@ -275,7 +321,7 @@ export function opportunityPdf(output: ResearchOutput, revision: number, review?
     paragraph('Decide which checks to commission before committing capital. Ranges are not rankings or funding probabilities.');
     table(['Concept / decision','Score','Coverage','Confidence','Readiness'],[157,78,65,91,108],
       brief.map(r=>[`${r.id}: ${r.title} / ${r.decision}`,r.score,r.coverage,r.confidence,r.readiness]));
-    table(['Concept / critical gaps','Primary pathway','Owner / timing','Next check'],[114,105,98,182],
+    table(['Concept / critical gaps','Investigate first','Owner / timing','Next check'],[114,105,98,182],
       brief.map(r=>[`${r.id} / ${r.critical}`,r.route,`${r.next?.owner || 'Unknown'}${r.days?' / Days '+r.days:''}`,
         r.next ? `${r.next.description} ${r.next.id?'['+r.next.id+']':''} / ${r.next.method}` : 'No check recorded. Verify the source documents.']));
   }
@@ -286,7 +332,7 @@ export function opportunityPdf(output: ResearchOutput, revision: number, review?
     paragraph(info?.strategy ?? 'No verified financing strategy recorded.');
   }
   const first = info?.roadmap[0];
-  subhead(first ? `Next action  /  ${first.owner}  /  Days ${first.days}` : 'Next action');
+  subhead(first ? `First portfolio action  /  ${first.owner}  /  Days ${first.days}` : 'First portfolio action');
   paragraph(first?.action ?? 'Check source evidence before advancing.');
   if (first?.deliverable) paragraph(`Expected output: ${first.deliverable}`);
   subhead('How to read the assessment');
@@ -303,8 +349,9 @@ export function opportunityPdf(output: ResearchOutput, revision: number, review?
     const source=output.scan.provider==='local'?'On-device OCR (applicant supplied)':output.scan.provider==='gemini'?'Gemini visual review':'Google Cloud Vision';
     paragraph(`${source}: ${output.scan.transcribed_pages} of ${output.scan.requested_pages} pages transcribed. Check the original pages. Transcripts are excluded from automated conclusions and scores.`);
   }
-  if (info?.financial_facts?.length) {
-    paragraph('Reported financial figures / Original currency, full units. These amounts do not establish available project funding.');
+    if (info?.financial_facts?.length) {
+    subhead('Reported financial figures');
+    paragraph('Original currency, full units. These amounts do not establish available project funding.');
     for (const f of info.financial_facts) {
       reference(`${label(f.metric)} / ${f.period}: ${f.currency} ${f.value} [${f.evidence_ids.join(', ')}]`);
       for (const location of f.locations ?? []) reference(`Table reference: ${location}`);
@@ -336,9 +383,11 @@ export function opportunityPdf(output: ResearchOutput, revision: number, review?
       for (const quote of [p.status_quote, p.period_quote, p.territory_quote]) if (quote) reference(`Policy evidence: ${quote}`);
       for (const [field,value] of Object.entries(p.context ?? {})) if (value) paragraph(`${label(field)}: ${value}`);
     }
+    subhead(`Comparable projects / ${market.projects?.length ?? 0} records`);
+    paragraph('These records help check overlap. They do not establish unmet demand or interest in this project.');
     for (const p of market.projects ?? []) {
       subhead(`Comparable project: ${p.title}`);
-      reference(`[${p.id}] ${p.status ?? 'Unknown'} / ${p.approval_date ?? 'Unknown'}\n"${p.excerpt}"\n${p.url}`);
+      reference(`[${p.id}] Status: ${p.status || 'Unknown'} / Approval date: ${p.approval_date || 'Unknown'}\n${p.excerpt ? '"'+p.excerpt+'"\n' : ''}${p.url}`);
     }
     list('Market gap', market.gaps);
   }
@@ -347,7 +396,8 @@ export function opportunityPdf(output: ResearchOutput, revision: number, review?
     narrative('portfolio_overview');
     for (const c of portfolio.capabilities ?? []) reference(`${c.id} [${c.source_id}]: ${c.excerpt}`);
     for (const s of portfolio.statements ?? []) {
-      paragraph(`${s.id} / ${s.capability_id} / Policy: ${s.priority_id}\nHypothesis: ${s.problem}\nAffected group: ${s.affected_group}\nBarrier: ${s.barrier}\nClimate rationale: ${s.climate_rationale}`);
+      subhead(`${s.id} / Capability: ${s.capability_id} / Policy: ${s.priority_id}`);
+      paragraph(`Problem to validate: ${s.problem || 'Not recorded'}\nAffected group: ${s.affected_group || 'Not recorded'}\nPotential barrier: ${s.barrier || 'Not recorded'}\nClimate rationale: ${s.climate_rationale || 'Not recorded'}`);
       if (s.institutional_relevance) paragraph(`Institutional role hypothesis: ${s.institutional_relevance}`);
       list('Validate', s.validation_questions);
     }
@@ -355,7 +405,7 @@ export function opportunityPdf(output: ResearchOutput, revision: number, review?
     if (!portfolio.concepts.length) paragraph('Insufficient evidence for a shortlist.');
     table(['Project','Readiness','Score','Coverage','Confidence'],[165,102,65,68,99],portfolio.concepts.map(c=>{
       const confidence = info?.confidence?.[c.id];
-      return [c.title,label(c.readiness),String(c.score.final_score ?? 'Incomplete'),`${c.score.coverage}%`,confidence ? `${confidence.percent}% ${confidence.band}` : 'Unknown'];
+      return [c.title,label(c.readiness),String(c.score.final_score ?? 'Incomplete'),c.score.coverage==null?'Unknown':`${c.score.coverage}%`,confidence ? `${confidence.percent}% ${confidence.band}` : 'Unknown'];
     }));
     for (const c of portfolio.concepts) {
       const confidence = info?.confidence[c.id];
@@ -372,8 +422,19 @@ export function opportunityPdf(output: ResearchOutput, revision: number, review?
         paragraph('The proposed role or policy link requires expert review. See the claim checks in section 14.');
       }
       paragraph(`Opportunity: ${c.statement_id}  |  Readiness: ${label(c.readiness)}  |  Preliminary decision: ${label(c.decision)}`);
-      paragraph(`Role: ${c.role}  |  Beneficiaries: ${c.beneficiaries}`);
-      if (c.sector) paragraph(`${c.sector} / ${c.climate_focus} / ${c.geography}`);
+      const summary=brief.find(item=>item.id===c.id);
+      if(summary?.next) {
+        const gap=summary.next;
+        paragraph(`Next check / ${gap.owner}${summary.days ? ' / Days '+summary.days : ''}: ${gap.description}\nHow to verify: ${gap.method}`);
+      }
+      institutions(c.id);
+      subhead('Project rationale and delivery');
+      const statement=portfolio.statements?.find(s=>s.id===c.statement_id);
+      if(statement?.problem) paragraph(`Problem to validate: ${statement.problem}`);
+      if(statement?.climate_rationale) paragraph(`Climate rationale: ${statement.climate_rationale} [${statement.priority_id}]`);
+      if(statement?.barrier) paragraph(`Potential barrier: ${statement.barrier}`);
+      paragraph(`Proposed role: ${c.role || 'Not established'}  |  Beneficiaries: ${c.beneficiaries || 'Not established'}`);
+      if (c.sector) paragraph(`${c.sector} / ${label(c.climate_focus)} / ${c.geography || 'Location to verify'}`);
       list('Proposed indicator',c.indicators);
       for (const f of c.finance_hypotheses ?? []) paragraph(`Financing hypothesis: ${f.instrument} / ${f.rationale}`);
       list('Activity', c.activities);
@@ -408,7 +469,10 @@ export function opportunityPdf(output: ResearchOutput, revision: number, review?
         paragraph(`Risk (${response?.severity ?? 'unknown'} severity): ${risk}` +
           (response ? `\nMitigation: ${response.mitigation}` : ''));
       });
+      if(c.missing_evidence?.length || summary?.timeline.length) subhead('Evidence and preparation');
       list('Missing evidence', c.missing_evidence);
+      if(summary?.timeline.length) table(['Days','Owner','Deliverable','Checks in section 12'],[64,112,215,108],
+        summary.timeline.map(s=>[s.days,s.owner,s.deliverable,s.related.map(g=>g.id).join(', ')]));
       score(c.score, info?.confidence?.[c.id]);
     }
   }

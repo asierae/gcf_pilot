@@ -7,9 +7,10 @@ import { AuthService } from '../../services/auth.service';
 import { claimActions, conceptStatuses, dispositions, ExpertDetails, gateOptions, maturityStates, RouteRule } from '../../models/opportunity-workflow';
 import { DimensionOverride, PathwayCheck, pathwayEvidence, ResearchEdition } from '../../models/opportunity-review';
 import { PathwayFindingsComponent } from './pathway-findings.component';
+import { FundingOptionsComponent } from './funding-options.component';
 
 @Component({
-  selector: 'app-expert-review', standalone: true, imports: [FormsModule, ResearchReportComponent, OptionSelectComponent, PathwayFindingsComponent],
+  selector: 'app-expert-review', standalone: true, imports: [FormsModule, ResearchReportComponent, OptionSelectComponent, PathwayFindingsComponent, FundingOptionsComponent],
   templateUrl: './expert-review.component.html', styleUrls: ['./intake.component.css', './expert-review.component.css'],
 })
 export class ExpertReviewComponent implements OnInit {

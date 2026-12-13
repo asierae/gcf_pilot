@@ -1,5 +1,5 @@
 import { Component, OnInit, inject } from '@angular/core';
-import { DatePipe } from '@angular/common';
+import { DatePipe, KeyValuePipe } from '@angular/common';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { TranslatePipe } from '@ngx-translate/core';
@@ -8,6 +8,7 @@ import { ApiService } from '../../services/api.service';
 import { ValidationComponent } from './validation.component';
 import { ResearchReportComponent } from './research-report.component';
 import { PathwayFindingsComponent } from './pathway-findings.component';
+import { FundingOptionsComponent } from './funding-options.component';
 
 interface Opportunity {
   id: string;
@@ -32,7 +33,7 @@ interface Opportunity {
 @Component({
   selector: 'app-my-opportunities',
   standalone: true,
-  imports: [DatePipe, RouterLink, TranslatePipe, ResearchReportComponent, PathwayFindingsComponent, ValidationComponent],
+  imports: [DatePipe, KeyValuePipe, RouterLink, TranslatePipe, ResearchReportComponent, PathwayFindingsComponent, ValidationComponent, FundingOptionsComponent],
   templateUrl: './my-opportunities.component.html',
   styleUrls: ['./intake.component.css', './my-opportunities.component.css'],
 })

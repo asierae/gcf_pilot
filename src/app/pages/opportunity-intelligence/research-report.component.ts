@@ -4,11 +4,12 @@ import type { ResearchOutput } from '../../models/opportunity-review';
 import { narrativeTitles, type FinancingStructure, type NarrativeSection } from '../../models/opportunity-workflow';
 import { riskMatrix } from './risk-matrix';
 import { committeeBrief } from './committee-brief';
+import { FundingOptionsComponent } from './funding-options.component';
 
 @Component({
   selector: 'app-research-report',
   standalone: true,
-  imports: [DatePipe, KeyValuePipe, NgTemplateOutlet],
+  imports: [DatePipe, KeyValuePipe, NgTemplateOutlet, FundingOptionsComponent],
   templateUrl: './research-report.component.html',
   styleUrls: ['./intake.component.css', './research-report.component.css'],
 })
@@ -47,6 +48,8 @@ export class ResearchReportComponent implements OnChanges {
     }) ?? [];
   }
   brief: ReturnType<typeof committeeBrief> = [];
+  byConcept = new Map<string,ReturnType<typeof committeeBrief>[number]>();
+  documents = new Map<string,string>();
   readonly structureLabels: Record<FinancingStructure['kind'],string> = {
     blended:'Blended finance hypothesis', preparation:'Preparation sequence',
     risk_cover:'Risk cover hypothesis', debt_equity:'Debt and equity alternative',
@@ -56,6 +59,8 @@ export class ResearchReportComponent implements OnChanges {
   ngOnChanges() {
     const info = this.result.intelligence;
     this.brief = committeeBrief(this.result);
+    this.byConcept=new Map(this.brief.map(row=>[row.id,row]));
+    this.documents=new Map(this.result.document_sources?.map(d=>[d.id,`${d.name} · ${d.section}`]));
     this.phaseGaps = info?.roadmap.map(step => {
       const ids = new Set(step.gap_ids);
       return info.gaps.filter(gap => gap.id && ids.has(gap.id));
@@ -76,7 +81,7 @@ export class ResearchReportComponent implements OnChanges {
     }
     this.matrices = new Map(portfolio?.concepts.map(c => [c.id, riskMatrix(this.result, c)]));
     this.screened = new Set([...(this.result.intelligence?.landscape ?? []),...(funding?.matrix ?? [])].map(r=>r.route)).size;
-    this.priority = new Set(funding?.matrix.filter(r=>r.fit==='priority_pathway').map(r=>r.route)).size;
+    this.priority = new Set(this.brief.flatMap(row=>row.priorityRoutes)).size;
     this.active = this.conceptId && portfolio ? 2 : 0;
     this.sections = [
       { title: 'Institutional findings', count: findings?.length ?? 0 },

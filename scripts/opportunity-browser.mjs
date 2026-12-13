@@ -217,6 +217,41 @@ export async function inspectPortal(worker, env, assessment, signedUrl) {
         await cards.locator('.oi-open').first().waitFor();
         await audit(page,'app-my-opportunities');
         await capture(page,'my-opportunities');
+        await cards.locator('.oi-open').first().click();
+        const panel=cards.locator('app-research-report app-funding-options');
+        await panel.getByText('Recommended Funding Institutions').waitFor();
+        await panel.getByText(/Excluded institutions and routes/).click();
+        assert.match(await panel.innerText(),/Route B/);
+        assert.equal(await panel.locator('article').count(),0,'disputed role cannot produce a funding recommendation');
+        await audit(page,'app-research-report app-funding-options');
+        assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'360px funding panel overflow');
+        const research=cards.locator('app-research-report');
+        for(const [tab,title] of [['Opportunity','Delivery plan'],['Evidence gaps','Checks by priority'],['Research log','Project claim verification']]) {
+          await research.getByRole('button',{name:tab,exact:true}).click();
+          await research.getByText(title,{exact:false}).first().waitFor();
+          assert.ok(await research.evaluate(el=>el.scrollWidth<=el.clientWidth+1),`${tab} overflow`);
+          await audit(page,'app-research-report');
+        }
+        await research.getByText(/V1 · c1 · Institutional role/).click();
+        assert.match(await research.innerText(),/Manual verification required/);
+        // A separate read-only response exercises the positive case without changing the saved edition.
+        await page.route('**/api/opportunity-intelligence/assessments/*/reports',async route=>{
+          const response=await worker.fetch(new Request(route.request().url(),{headers:route.request().headers()}),env);
+          const reports=await response.json();
+          const output=reports[0].output;
+          output.funding.criteria=[{id:'term',route:'IFC',quote:'Published test requirement',source:'https://www.ifc.org/en/what-we-do/products-and-services/how-to-apply-for-financing'}];
+          output.funding.matrix=[{concept_id:'c1',route:'IFC',fit:'potential_fit_with_conditions',complete_terms:true,purpose:'Private investment',
+            questions:['Verify the borrower'],detail:{criterion:'term',rationale:'Documented project activity',owner:'client',next:'Check access'}}];
+          output.evidence_checks=[{concept_id:'c1',kind:'pathway',subject:'IFC',outcome:'supported',evidence_ids:['term']}];
+          reports[0].reviews=[];
+          return route.fulfill({json:reports});
+        });
+        await page.reload();
+        await panel.getByRole('link',{name:/How to apply/}).waitFor();
+        await panel.getByText('Conditions and checks').click();
+        assert.match(await panel.innerText(),/Published test requirement/);
+        assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'360px funding card overflow');
+        await audit(page,'app-research-report app-funding-options');
       }
       await context.close();
     }

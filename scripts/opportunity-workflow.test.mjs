@@ -13,9 +13,11 @@ const bundle = await build({ stdin: { contents: `
   export { assessPriorities } from './worker/opportunity-intelligence/market';
   export { assessFunding, shortlist } from './worker/opportunity-intelligence/pathway-analysis';
   export { validateDetails } from './worker/opportunity-intelligence/review-details';
+  export { fundingOptions } from './src/app/pages/opportunity-intelligence/funding-options';
+  export { committeeBrief } from './src/app/pages/opportunity-intelligence/committee-brief';
   export { opportunityPdf } from './src/app/pages/opportunity-intelligence/opportunity-pdf';`,
   resolveDir:process.cwd() }, bundle:true,write:false,format:'esm' });
-const { assemble, assembleNarrative, checkEvidence, researchInstitution, researchFunding, officeSections, screenLandscape, initialCatalog, validCatalog, assessPriorities, confidence, assessFunding, shortlist, validateDetails, opportunityPdf } =
+const { assemble, assembleNarrative, checkEvidence, researchInstitution, researchFunding, officeSections, screenLandscape, initialCatalog, validCatalog, assessPriorities, confidence, assessFunding, shortlist, validateDetails, opportunityPdf, fundingOptions, committeeBrief } =
   await import(`data:text/javascript;base64,${Buffer.from(bundle.outputFiles[0].contents).toString('base64')}`);
 
 test('regional bank mandates and sovereign exclusions are applied to distinct operations',()=>{
@@ -201,6 +203,7 @@ test('seven cited sections, concept-specific strategy and roadmap survive PDF ex
   assert.match(pdf,/Limited credit/);
   assert.match(pdf,/Dated lending policy/);
   assert.match(pdf,/Investment committee brief/);
+  assert.match(pdf,/Recommended Funding Institutions/);
   assert.match(pdf,/Concept \/ critical gaps/);
   assert.doesNotMatch(pdf,/undefined%|NaN%/);
 });
@@ -245,6 +248,53 @@ function pairedFixture() {
       change:'Document counterparties',owner:'client',next:'Check the records'}}));
   return output;
 }
+
+test('the project brief selects a relevant critical action and limits phases to project and shared gaps',()=>{
+  const output=narrativeFixture();
+  const info=output.intelligence;
+  info.gaps=[{id:'G1',concept:'other',criticality:'critical'},{id:'G2',concept:'All',criticality:'high'},
+    {id:'G3',concept:'c',criticality:'critical'},{id:'G4',concept:'c',criticality:'critical'}];
+  info.roadmap=[{days:'1–15',gap_ids:['G1']},{days:'15–30',gap_ids:['G4','G1']},{days:'30–60',gap_ids:['G2','G3']}];
+  const [row]=committeeBrief(output);
+  assert.equal(row.next.id,'G4');
+  assert.equal(row.days,'15–30');
+  assert.deepEqual(row.timeline.map(step=>step.related.map(g=>g.id)),[['G4'],['G3','G2']]);
+  assert.deepEqual(info.gaps.map(g=>g.id),['G1','G2','G3','G4']);
+});
+
+test('funding cards isolate concepts, rank investigation by matching filters and protect complementary roles',()=>{
+  const output=pairedFixture();
+  const rows=output.funding.matrix;
+  const cap=output.funding.criteria.find(t=>t.id==='sap-contribution');
+  cap.quote='requires a GCF contribution of up to USD 25 million';
+  output.intelligence.landscape=[{route:'IFC',filters:{geography:'Matched'}}];
+  output.evidence_checks=rows.map(r=>({kind:'pathway',subject:r.route,concept_id:'c',outcome:'supported',evidence_ids:[r.detail.criterion]}));
+  rows.push({...rows[0],concept_id:'other',route:'Other institution'});
+  const grouped=()=>fundingOptions(output,'c').groups.map(g=>[g.key,g.cards.map(c=>c.route)]);
+  assert.deepEqual(grouped(),[['primary',['IFC']],['alternative',['Simplified Approval Process']],
+    ['partner',['Blended finance','Project Preparation Facility']]]);
+  assert.deepEqual(fundingOptions(output,'c').groups[1].cards[0].limits,[cap.quote]);
+  output.intelligence.landscape=[];
+  assert.deepEqual(grouped()[0],['primary',['IFC','Simplified Approval Process']]);
+  output.evidence_checks[0].outcome='insufficient';
+  assert.equal(fundingOptions(output,'c').pending[0][0],'IFC');
+  rows[3].exclusion={reason:'Outside scope'};
+  assert.equal(fundingOptions(output,'c').hasCapital,false);
+  assert.deepEqual(fundingOptions(output,'c').rejected,[[rows[3].route,'Outside scope']]);
+});
+
+test('expert cards use the published designation and preserve reviewed exclusions instead of inheriting AI priorities',()=>{
+  const output=pairedFixture();
+  const review={version:2,scoring:{details:{concepts:[{id:'c',status:'recommended'}],next:'Check full terms',
+    routes:[{concept_id:'c',route:'IFC',designation:'Excluded',conditions:'No sponsor'},
+      {concept_id:'c',route:'Simplified Approval Process',designation:'Alternative',conditions:'Check scope'}]},
+    funding:{matrix:[{concept_id:'c',route:'Simplified Approval Process',fit:'Screened criteria met',findings:[],pending:[]}]}}};
+  const options=fundingOptions(output,'c',review);
+  assert.deepEqual(options.groups.map(g=>g.key),['alternative']);
+  assert.deepEqual(options.rejected,[['IFC','No sponsor']]);
+  assert.equal(options.groups[0].cards[0].next,'Check full terms');
+  assert.equal(fundingOptions(output,'c').hasCapital,false);
+});
 
 test('two complementary routes are linked only within one concept and preparation is not project capital',()=>{
   const output=pairedFixture();
